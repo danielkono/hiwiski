@@ -47,7 +47,29 @@ class SceneShot(
   final double width = sceneWidth,
   final bool server = false,
   final Future<void> Function(WidgetTester tester, Demo demo, L l)? open,
-});
+}) {
+  /// This scene as [name], on a screen of [width] by [height].
+  ///
+  /// Everything else is taken over, so the copy shows what the scene shows: a copy
+  /// without [server] showed the settings' "server not reachable" instead of the
+  /// backup, one without [open] the list instead of its share sheet.
+  SceneShot resized(
+    String name, {
+    required double width,
+    required double height,
+  }) => .new(
+    name,
+    height,
+    location,
+    calendarView: calendarView,
+    prepare: prepare,
+    stage: stage,
+    handshake: handshake,
+    width: width,
+    server: server,
+    open: open,
+  );
+}
 
 const sceneWidth = 720.0;
 
