@@ -26,7 +26,9 @@ void main() {
   });
 
   for (final language in const ['de', 'en']) {
-    for (final shot in [...sceneShots, ..._tiles]) {
+    // The tiles only when the pictures are written: they read the website's pages,
+    // which an ordinary test run does not need.
+    for (final shot in [...sceneShots, if (out != null) ..._tiles]) {
       for (final brightness in Brightness.values) {
         testWidgets(
           '${shot.name} · $language · ${brightness.name}',
@@ -50,28 +52,28 @@ void main() {
 
 const _pixelRatio = 2.0;
 
-/// The pictures of the feature overview's cards: all of one size, as on a larger
-/// screen, so the cards line up (2).
-const _tileScenes = {
-  'tasks-overview',
-  'calendar-week',
-  'wiki-page',
-  'start-board',
-  'search',
-  'sharing',
-  'settings-backup',
-};
+/// The pictures of the feature overview's cards and of a page's link preview: the
+/// scene each page names in its front matter (`scene: pinboard`), all of one size,
+/// as on a larger screen, so the cards line up.
+///
+/// Taken from the pages rather than listed here, so a new feature page cannot go
+/// without its card; a scene a page names that does not exist fails the run.
+Iterable<SceneShot> get _tiles {
+  final names = {
+    for (final file in Directory(_siteContent).listSync(recursive: true))
+      if (file is File && file.path.endsWith('.md'))
+        for (final match in _sceneParam.allMatches(file.readAsStringSync()))
+          match.group(1) ?? '',
+  };
+  return [
+    for (final name in names.toList()..sort())
+      sceneShots
+          .firstWhere((shot) => shot.name == name)
+          .resized('$name-tile', width: 1000, height: 625),
+  ];
+}
 
-Iterable<SceneShot> get _tiles => [
-  for (final shot in sceneShots)
-    if (_tileScenes.contains(shot.name))
-      SceneShot(
-        '${shot.name}-tile',
-        625,
-        shot.location,
-        calendarView: shot.calendarView,
-        prepare: shot.prepare,
-        stage: shot.stage,
-        width: 1000,
-      ),
-];
+/// The website's pages, from `app/`, where the tests run.
+const _siteContent = '../site/content';
+
+final _sceneParam = RegExp(r'^scene:\s*(\S+)\s*$', multiLine: true);
