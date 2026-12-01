@@ -74,7 +74,11 @@ class DashboardSyncTypes {
                         // The token travels along: the address has to be displayable on
                         // every device of the owner -- that is exactly why it is stored
                         // in plain text.
-                        SyncField.text("token", BOARD.TOKEN));
+                        SyncField.text("token", BOARD.TOKEN),
+                        // The pinboard shown instead of the tiles. Any page id is taken:
+                        // what the board shows of it is decided where it is read, by
+                        // the owner's access, as for the ids in a tile's configuration.
+                        SyncField.uuid("pinboardId", BOARD.PINBOARD_ID));
             }
 
             /**

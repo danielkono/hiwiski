@@ -69,6 +69,13 @@ PublicBoardContent:
       every data tile on the kiosk was empty, or showed whatever member happened to be
       signed in on that browser.
 
+      A board that shows a pinboard (`pinboardId`) delivers the pinboard instead: its
+      page, its elements and connections, and what they show -- the items its link
+      elements point to (a list with its tasks, a task with its list, a page, an event
+      with its calendar) and the calendars of its weeks with their events. With it come
+      `access`, what the board may tick off, and `members`, whom its member elements and
+      the tasks' assignees name.
+
       Only what the board's owner may see, as a pull would deliver it to them: the same
       envelopes, so the device stores them the way it stores synced items.
     security: []
@@ -85,5 +92,117 @@ PublicBoardContent:
           application/json:
             schema:
               $ref: '../components/dashboard.yaml#/BoardContent'
+      '404':
+        $ref: '../components/errors.yaml#/responses/NotFound'
+
+PublicBoardPush:
+  post:
+    tags: [dashboard]
+    operationId: pushToBoard
+    summary: Ticks off what a board's pinboard shows
+    description: |
+      The wall tablet's one way to change something: it ticks a task off or back on, and
+      moves a card to another column of a board -- the *check off* level, in the board
+      owner's name, and only on what the board's pinboard shows.
+
+      The mutations are the sync's own (`Mutation`) and go through the same checks a
+      push does: visibility, the owner's level, conflicts field by field, the archive.
+      On top of them, a mutation is applied only when it changes an existing task (`TODO`,
+      `upsert`) whose list one of the pinboard's link elements points to -- or the task
+      itself --, and only its check-off fields (`status`, `columnId`, `doneAt`,
+      `doneBy`). Anything else is `rejected` with `access.denied`, a task the owner cannot
+      see as well: the same answer as for a task that does not exist. A board that shows
+      no pinboard ticks nothing off.
+
+      At most 200 mutations per call; more is a `400` for the whole call. An unknown or
+      regenerated address is a `404` (`dashboard.board_not_found`).
+    security: []
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/dashboard.yaml#/BoardPush'
+    responses:
+      '200':
+        description: One result per mutation, in their order
+        content:
+          application/json:
+            schema:
+              $ref: '../components/sync.yaml#/PushResponse'
+      '400':
+        $ref: '../components/errors.yaml#/responses/BadRequest'
+      '404':
+        $ref: '../components/errors.yaml#/responses/NotFound'
+
+PublicBoardImage:
+  get:
+    tags: [boardImages]
+    operationId: getBoardImage
+    summary: An image of what the board shows, the original
+    description: |
+      The wall tablet has no session to fetch images with. Under the board's address it
+      gets an image when its carrier is among what the board's content delivers (the
+      pinboard's page, a page, list, task or event it shows) and its owner may see that
+      carrier, or when it is a member's picture. Anything else answers as an image that
+      does not exist (`404`, `media.image_not_found`), as does an unknown or regenerated
+      address (`dashboard.board_not_found`).
+    security: []
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '200':
+        description: The bytes
+        content:
+          image/*:
+            schema:
+              type: string
+              format: binary
+      '404':
+        $ref: '../components/errors.yaml#/responses/NotFound'
+
+PublicBoardImagePreview:
+  get:
+    tags: [boardImages]
+    operationId: getBoardImagePreview
+    summary: An image of what the board shows, the preview (longest edge 640)
+    description: The same rules as `getBoardImage`.
+    security: []
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '200':
+        description: The bytes
+        content:
+          image/*:
+            schema:
+              type: string
+              format: binary
       '404':
         $ref: '../components/errors.yaml#/responses/NotFound'

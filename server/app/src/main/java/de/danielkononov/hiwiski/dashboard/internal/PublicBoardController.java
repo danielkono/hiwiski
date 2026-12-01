@@ -1,27 +1,24 @@
 package de.danielkononov.hiwiski.dashboard.internal;
 
-import static de.danielkononov.hiwiski.db.generated.Tables.BOARD;
-import static de.danielkononov.hiwiski.db.generated.Tables.CALENDAR;
-import static de.danielkononov.hiwiski.db.generated.Tables.EVENT;
-import static de.danielkononov.hiwiski.db.generated.Tables.MEMBER;
-import static de.danielkononov.hiwiski.db.generated.Tables.TODO;
-import static de.danielkononov.hiwiski.db.generated.Tables.TODO_LIST;
 import static de.danielkononov.hiwiski.db.generated.Tables.WIDGET;
-import static de.danielkononov.hiwiski.db.generated.Tables.WIKI_PAGE;
 
+import de.danielkononov.hiwiski.access.AccessLevel;
 import de.danielkononov.hiwiski.api.DashboardApi;
 import de.danielkononov.hiwiski.api.model.BoardContent;
+import de.danielkononov.hiwiski.api.model.BoardPush;
 import de.danielkononov.hiwiski.api.model.BoardView;
-import de.danielkononov.hiwiski.api.model.ChangeEnvelope;
 import de.danielkononov.hiwiski.api.model.DashboardTicket;
+import de.danielkononov.hiwiski.api.model.Mutation;
+import de.danielkononov.hiwiski.api.model.MutationResult;
+import de.danielkononov.hiwiski.api.model.MutationStatus;
+import de.danielkononov.hiwiski.api.model.PushResponse;
 import de.danielkononov.hiwiski.api.model.WidgetView;
-import de.danielkononov.hiwiski.platform.HiwiskiException;
-import de.danielkononov.hiwiski.sync.VisibleItems;
+import de.danielkononov.hiwiski.platform.ChangeSequence;
+import de.danielkononov.hiwiski.sync.AddressPushes;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.jooq.Condition;
 import org.jooq.DSLContext;
-import org.jooq.impl.DSL;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.ObjectMapper;
@@ -48,19 +45,35 @@ import tools.jackson.databind.ObjectMapper;
 @RestController
 class PublicBoardController implements DashboardApi {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(PublicBoardController.class);
+
     private final DSLContext db;
     private final DashboardAddresses addresses;
-    private final VisibleItems visible;
-    private static final String DASHBOARD = "DASHBOARD";
+    private final BoardByAddress boards;
+    private final BoardPinboard pinboard;
+    private final BoardTiles tiles;
+    private final AddressPushes pushes;
+    private final ChangeSequence sequence;
 
     /** The application's mapper: one of its own ignored the configured modules. */
     private final ObjectMapper mapper;
 
     PublicBoardController(
-            DSLContext db, DashboardAddresses addresses, VisibleItems visible, ObjectMapper mapper) {
+            DSLContext db,
+            DashboardAddresses addresses,
+            BoardByAddress boards,
+            BoardPinboard pinboard,
+            BoardTiles tiles,
+            AddressPushes pushes,
+            ChangeSequence sequence,
+            ObjectMapper mapper) {
         this.db = db;
         this.addresses = addresses;
-        this.visible = visible;
+        this.boards = boards;
+        this.pinboard = pinboard;
+        this.tiles = tiles;
+        this.pushes = pushes;
+        this.sequence = sequence;
         this.mapper = mapper;
     }
 
@@ -93,6 +106,9 @@ class PublicBoardController implements DashboardApi {
                 board.getColumns(),
                 widgets);
         view.setName(board.getName());
+        // As chosen, whether or not its owner can still see it: the tablet then says the
+        // pinboard is not there instead of showing the tiles it was set up not to show.
+        view.setPinboardId(board.getPinboardId());
         return ResponseEntity.ok(view);
     }
 
@@ -105,97 +121,79 @@ class PublicBoardController implements DashboardApi {
     @Override
     public ResponseEntity<BoardContent> getPublicBoardContent(String token) {
         var board = board(token);
-        var calendars = new Wanted();
-        var lists = new Wanted();
-        var pages = new Wanted();
-        boolean recipes = false;
-        for (var row : db.selectFrom(WIDGET)
-                .where(WIDGET.BOARD_ID.eq(board.getId()))
-                .and(WIDGET.DELETED_AT.isNull())
-                .fetch()) {
-            Map<String, Object> config = config(row.getConfig());
-            switch (row.getKind()) {
-                case "CALENDAR", "CALENDAR_WEEK" -> calendars.addAll(ids(config.get("calendarIds")));
-                case "TODO_LISTS" -> lists.addAll(ids(config.get("listIds")));
-                case "TODO_LIST", "SHOPPING_LIST", "KANBAN_BOARD" -> lists.add(id(config.get("listId")));
-                case "WIKI_PAGE" -> pages.add(id(config.get("pageId")));
-                case "RECIPE" -> recipes = true;
-                default -> {
-                    // A clock or a note shows nothing it would have to read.
-                }
-            }
+        if (board.getPinboardId() != null) {
+            // The pinboard instead of the tiles: what its elements show, and nothing the
+            // tiles would have named besides.
+            var shown = pinboard.of(board);
+            var content = new BoardContent(shown.items());
+            content.setAccess(shown.access());
+            content.setMembers(pinboard.members());
+            return ResponseEntity.ok(content);
         }
-
-        UUID owner = board.getOwnerId();
-        var items = new java.util.ArrayList<ChangeEnvelope>();
-        if (calendars.asked()) {
-            items.addAll(visible.visibleTo(owner, "CALENDAR", calendars.of(CALENDAR.ID)));
-            items.addAll(visible.visibleTo(owner, "EVENT", calendars.of(EVENT.CALENDAR_ID)));
-        }
-        if (lists.asked()) {
-            items.addAll(visible.visibleTo(owner, "TODO_LIST", lists.of(TODO_LIST.ID)));
-            items.addAll(visible.visibleTo(owner, "TODO", lists.of(TODO.LIST_ID)));
-        }
-        if (pages.asked() || recipes) {
-            Condition wanted = DSL.falseCondition();
-            if (pages.asked()) {
-                wanted = wanted.or(pages.of(WIKI_PAGE.ID));
-            }
-            if (recipes) {
-                wanted = wanted.or(WIKI_PAGE.KIND.eq("RECIPE"));
-            }
-            items.addAll(visible.visibleTo(owner, "WIKI_PAGE", wanted));
-        }
-        return ResponseEntity.ok(new BoardContent(items));
+        return ResponseEntity.ok(new BoardContent(tiles.of(board)));
     }
 
     /**
-     * The items of one kind the tiles ask for: some by ID, or -- a tile without a
-     * choice -- all of them.
+     * Ticking off on the wall tablet: the board owner's push, cut down to what a board
+     * may do -- the check-off fields of a task its pinboard shows. A mutation beyond
+     * that is refused before it reaches the sync; what is left goes through the sync's
+     * own checks, so the owner's level, the archive and conflicts apply as on their
+     * phone.
      */
-    private static final class Wanted {
-        private final java.util.Set<UUID> ids = new java.util.LinkedHashSet<>();
-        private boolean asked;
-        private boolean all;
-
-        void add(UUID id) {
-            asked = true;
-            if (id != null) {
-                ids.add(id);
+    @Override
+    public ResponseEntity<PushResponse> pushToBoard(String token, BoardPush request) {
+        var board = board(token);
+        var shown = pinboard.of(board);
+        var mutations = request.getMutations();
+        List<Mutation> allowed = mutations.stream()
+                .filter(mutation -> checksOff(mutation, shown))
+                .toList();
+        var applied = new java.util.ArrayDeque<>(
+                allowed.isEmpty() ? List.<MutationResult>of() : pushes.push(board.getOwnerId(), allowed));
+        // In the order they came: the device matches each answer to its mutation.
+        List<MutationResult> results = new java.util.ArrayList<>(mutations.size());
+        for (Mutation mutation : mutations) {
+            if (checksOff(mutation, shown)) {
+                results.add(applied.removeFirst());
+                continue;
+            }
+            // A task the board does not show answers like one that does not exist.
+            var result = new MutationResult(mutation.getMutationId(), MutationStatus.REJECTED);
+            result.setEntityId(mutation.getEntityId());
+            result.setCode(ACCESS_DENIED);
+            results.add(result);
+        }
+        // What the tablet sent and the server did not take is said in the log, by its
+        // ids: the tablet drops it and shows the server's state, so nobody would ever
+        // learn why a box did not stay ticked.
+        for (MutationResult result : results) {
+            if (result.getStatus() != MutationStatus.APPLIED && result.getStatus() != MutationStatus.DUPLICATE) {
+                log.info(
+                        "board {} mutation {} on {} {}: {}",
+                        board.getId(),
+                        result.getMutationId(),
+                        result.getEntityId(),
+                        result.getStatus().getValue(),
+                        result.getCode());
             }
         }
-
-        /** An empty choice is "all". */
-        void addAll(java.util.List<UUID> chosen) {
-            asked = true;
-            if (chosen.isEmpty()) {
-                all = true;
-            }
-            ids.addAll(chosen);
-        }
-
-        boolean asked() {
-            return asked;
-        }
-
-        Condition of(org.jooq.Field<UUID> column) {
-            return all ? DSL.trueCondition() : column.in(ids);
-        }
+        return ResponseEntity.ok(new PushResponse(results, sequence.current()));
     }
 
-    private static UUID id(Object value) {
-        try {
-            return value instanceof String text ? UUID.fromString(text) : null;
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
+    private static final String ACCESS_DENIED = "access.denied";
+    private static final String TASK = "TODO";
+    private static final String UPSERT = "upsert";
 
-    private static java.util.List<UUID> ids(Object value) {
-        if (!(value instanceof java.util.List<?> values)) {
-            return java.util.List.of();
-        }
-        return values.stream().map(PublicBoardController::id).filter(java.util.Objects::nonNull).toList();
+    /** A change of a task the pinboard shows, in nothing but its check-off fields. */
+    private static boolean checksOff(Mutation mutation, BoardPinboard.Shown shown) {
+        return TASK.equals(mutation.getEntityType())
+                && mutation.getOp() != null
+                && UPSERT.equals(mutation.getOp().getValue())
+                && mutation.getEntityId() != null
+                && mutation.getFields() != null
+                && !mutation.getFields().isEmpty()
+                && AccessLevel.CHECK_FIELDS.containsAll(mutation.getFields().keySet())
+                && shown.mayCheck(mutation.getEntityId());
     }
 
     @Override
@@ -207,28 +205,8 @@ class PublicBoardController implements DashboardApi {
         return ResponseEntity.ok(new DashboardTicket(issued.value(), issued.expiresAt()));
     }
 
-    /**
-     * A newly generated token kills the old address immediately -- and disabling the
-     * owner does too: the address can do nothing its owner cannot, and a member who left
-     * the household keeps no wall tablet showing the family's board.
-     */
     private de.danielkononov.hiwiski.db.generated.tables.records.BoardRecord board(String token) {
-        var board = db.select(BOARD.fields())
-                .from(BOARD)
-                .join(MEMBER)
-                .on(MEMBER.ID.eq(BOARD.OWNER_ID))
-                .where(BOARD.TOKEN.eq(token))
-                // Only a dashboard has an address; a token on another board, synced
-                // by a broken client, opens nothing.
-                .and(BOARD.KIND.eq(DASHBOARD))
-                .and(BOARD.DELETED_AT.isNull())
-                .and(MEMBER.DISABLED_AT.isNull())
-                .fetchOneInto(BOARD);
-        if (board == null) {
-            // A revoked address looks like a made-up one.
-            throw HiwiskiException.notFound("dashboard.board_not_found");
-        }
-        return board;
+        return boards.find(token);
     }
 
     /**
