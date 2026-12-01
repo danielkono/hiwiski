@@ -11,6 +11,7 @@ import '../../../core/common/command.dart';
 import '../../../core/common/wire.dart';
 import '../../../domain/board/board_items.dart';
 import '../../../domain/board/widget_kinds.dart';
+import '../../../domain/wiki/wiki_page.dart';
 
 part 'dashboard_view_model.g.dart';
 
@@ -32,6 +33,9 @@ class const DashboardState({
 
   /// Where the tablet opens it.
   required final String serverAddress,
+
+  /// The pinboards the board may show instead of its tiles.
+  final List<WikiPage> pinboards = const [],
 });
 
 @riverpod
@@ -41,6 +45,10 @@ Stream<List<Board>> _boards(Ref ref) =>
 @riverpod
 Stream<List<BoardWidget>> _widgets(Ref ref, String boardId) =>
     ref.watch(boardRepositoryProvider).watchWidgets(boardId);
+
+@riverpod
+Stream<List<WikiPage>> _pinboards(Ref ref) =>
+    ref.watch(wikiRepositoryProvider).watchPinboards();
 
 @riverpod
 class DashboardViewModel extends _$DashboardViewModel {
@@ -58,12 +66,19 @@ class DashboardViewModel extends _$DashboardViewModel {
     );
     // Too early to tell: rebuilt as soon as the sync answers or the board arrives.
     if (board == null) return Completer<DashboardState>().future;
+    final widgets = ref.watch(_widgetsProvider(board.id).future);
+    final pinboards = ref.watch(_pinboardsProvider.future);
     return DashboardState(
       board: board,
-      widgets: await ref.watch(_widgetsProvider(board.id).future),
+      widgets: await widgets,
       serverAddress: serverAddress,
+      pinboards: await pinboards,
     );
   }
+
+  /// Shows the pinboard [pageId] instead of the tiles — `null`: the tiles again.
+  Future<void> setPinboard(Board board, String? pageId) =>
+      ref.read(boardRepositoryProvider).setPinboard(board, pageId);
 
   /// A new tile of [kind], placed in the first free cell.
   Future<void> addWidget(WidgetKind kind) async {

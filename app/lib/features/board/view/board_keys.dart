@@ -7,6 +7,9 @@ abstract final class BoardKeys {
   static const widgetKanbanOneColumn = ValueKey('widget-kanban-one-column');
   static const widgetNoteText = ValueKey('widget-note-text');
 
+  /// The board's choice of a pinboard, in the settings of start and dashboard.
+  static const pinboardField = ValueKey('board-pinboard-field');
+
   static const _widgetKanbanCard = 'widget-kanban-card-';
   static ValueKey<String> widgetKanbanCard(String id) =>
       .new('$_widgetKanbanCard$id');

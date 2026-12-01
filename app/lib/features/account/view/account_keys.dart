@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 abstract final class AccountKeys {
   static const avatarPick = ValueKey('avatar-pick');
   static const displayName = ValueKey('display-name');
+  static const startPage = ValueKey('account-customize-start-page');
   static const keepFilters = ValueKey('keep-filters');
   static const doneLast = ValueKey('done-last');
   static const keepAreas = ValueKey('keep-areas');

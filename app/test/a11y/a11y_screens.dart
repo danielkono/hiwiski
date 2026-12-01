@@ -10,6 +10,7 @@ import 'package:hiwiski/features/archive/view/archive_screen.dart';
 import 'package:hiwiski/features/board/dashboard/view/dashboard_screen.dart';
 import 'package:hiwiski/features/board/kiosk/view/kiosk_screen.dart';
 import 'package:hiwiski/features/board/start/view/start_screen.dart';
+import 'package:hiwiski/features/board/start_setup/view/start_setup_screen.dart';
 import 'package:hiwiski/features/calendar/event/view/event_screen.dart';
 import 'package:hiwiski/features/calendar/manage_calendars/view/manage_calendars_screen.dart';
 import 'package:hiwiski/features/calendar/overview/view/calendar_overview_screen.dart';
@@ -41,6 +42,7 @@ import 'a11y_world.dart';
 final screenCases = <String, (SessionState, Widget Function(A11yWorld))>{
   'start': (annaSession, (_) => const StartScreen()),
   'dashboard setup': (annaSession, (_) => const DashboardScreen()),
+  'start page setup': (annaSession, (_) => const StartSetupScreen()),
   'wall tablet': (
     signedOutSession,
     (_) => const KioskScreen(token: kioskToken),

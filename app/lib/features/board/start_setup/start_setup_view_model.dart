@@ -1,0 +1,83 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:meta/meta.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../app/repositories.dart';
+import '../../../app/stores.dart';
+import '../../../core/common/wire.dart';
+import '../../../domain/board/board_items.dart';
+import '../../../domain/board/widget_kinds.dart';
+import '../../../domain/wiki/wiki_page.dart';
+
+part 'start_setup_view_model.g.dart';
+
+/// Setting up the start board — under *Customise*, not on the start page itself:
+/// its tiles, or a pinboard it shows instead.
+@immutable
+class const StartSetupState({
+  required final Board board,
+  required final List<BoardWidget> widgets,
+
+  /// The pinboards the board may show instead of its tiles.
+  final List<WikiPage> pinboards = const [],
+});
+
+@riverpod
+Stream<List<Board>> _boards(Ref ref) =>
+    ref.watch(boardRepositoryProvider).watchBoards();
+
+@riverpod
+Stream<List<BoardWidget>> _widgets(Ref ref, String boardId) =>
+    ref.watch(boardRepositoryProvider).watchWidgets(boardId);
+
+@riverpod
+Stream<List<WikiPage>> _pinboards(Ref ref) =>
+    ref.watch(wikiRepositoryProvider).watchPinboards();
+
+@riverpod
+class StartSetupViewModel extends _$StartSetupViewModel {
+  @override
+  Future<StartSetupState> build() async {
+    final answered = ref.watch(syncStatusProvider.select((s) => s.answered));
+    final repository = ref.watch(boardRepositoryProvider);
+    final board = await repository.boardOf(
+      BoardKinds.start,
+      await ref.watch(_boardsProvider.future),
+      answered: answered,
+    );
+    // Too early to tell: rebuilt as soon as the sync answers or the board arrives.
+    if (board == null) return Completer<StartSetupState>().future;
+    final widgets = ref.watch(_widgetsProvider(board.id).future);
+    final pinboards = ref.watch(_pinboardsProvider.future);
+    return StartSetupState(
+      board: board,
+      widgets: await widgets,
+      pinboards: await pinboards,
+    );
+  }
+
+  /// Shows the pinboard [pageId] instead of the tiles — `null`: the tiles again.
+  Future<void> setPinboard(String? pageId) async {
+    final current = state.value;
+    if (current == null) return;
+    await ref.read(boardRepositoryProvider).setPinboard(current.board, pageId);
+  }
+
+  /// A new tile of [kind], placed after the others.
+  Future<void> addWidget(WidgetKind kind) async {
+    final current = state.value;
+    if (current == null) return;
+    await ref
+        .read(boardRepositoryProvider)
+        .addWidget(
+          board: current.board,
+          kind: kind.id,
+          existing: current.widgets,
+        );
+  }
+
+  Future<void> deleteWidget(BoardWidget widget) =>
+      ref.read(boardRepositoryProvider).deleteWidget(widget);
+}

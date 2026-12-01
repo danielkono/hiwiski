@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show BooleanExpressionOperators, OrderingTerm;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hiwiski/core/sync/sync_engine.dart';
 import 'package:hiwiski/app/demo.dart';
 import 'package:hiwiski/app/repositories.dart';
 import 'package:hiwiski/components/sharing/view/share_sheet.dart';
@@ -127,6 +128,11 @@ final sceneShots = [
   SceneShot('wiki-edit', 560, (demo, _) async => _page(demo, 'page:wifi')),
   SceneShot('recipe', 600, (demo, _) async => _page(demo, 'page:spaetzle')),
   SceneShot('start-board', 560, (_, _) async => const HomeRoute().location),
+  SceneShot(
+    'start-setup',
+    560,
+    (_, _) async => const StartSetupRoute().location,
+  ),
   // The holiday's pinboard, full screen — its photos decoded before the picture.
   SceneShot(
     'pinboard',
@@ -395,5 +401,25 @@ class SceneKiosk implements KioskRepository {
   Stream<int> changes(String token) => const .empty();
 
   @override
+  Stream<void> get written => const .empty();
+
+  @override
+  SyncTrigger get trigger => const _NoSend();
+
+  @override
+  void setReadOnly({required bool readOnly}) {}
+
+  @override
+  Stream<AccessLevel?> watchLevel(ItemRef target) => .value(AccessLevel.read);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The tablet's writes go nowhere here.
+class _NoSend implements SyncTrigger {
+  const _NoSend();
+
+  @override
+  Future<void> syncNow() async {}
 }

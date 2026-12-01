@@ -8,11 +8,11 @@ import '../../../app/repositories.dart';
 import '../../../app/stores.dart';
 import '../../../core/common/wire.dart';
 import '../../../domain/board/board_items.dart';
-import '../../../domain/board/widget_kinds.dart';
 
 part 'start_view_model.g.dart';
 
-/// The start board: the member's own tiles, greeted by name.
+/// The start board: the member's own tiles or pinboard, greeted by name. Set up on a
+/// screen of its own (`StartSetupViewModel`).
 @immutable
 class const StartState({
   required final Board board,
@@ -52,20 +52,4 @@ class StartViewModel extends _$StartViewModel {
       name: name,
     );
   }
-
-  /// A new tile of [kind], placed after the others.
-  Future<void> addWidget(WidgetKind kind) async {
-    final current = state.value;
-    if (current == null) return;
-    await ref
-        .read(boardRepositoryProvider)
-        .addWidget(
-          board: current.board,
-          kind: kind.id,
-          existing: current.widgets,
-        );
-  }
-
-  Future<void> deleteWidget(BoardWidget widget) =>
-      ref.read(boardRepositoryProvider).deleteWidget(widget);
 }
