@@ -149,3 +149,37 @@ The demo has a pinboard (`app/assets/demo/demo-<lang>.json`, the page whose entr
 `Demo` places them as the pinboard's screen does; a new kind or field can be shown
 there, and `demo_seed_test.dart` checks that every element arrives. The pinboard is the
 website's scene `pinboard` too ([website.md](website.md)).
+
+## On a board
+
+A board — the start page, the dashboard on the wall tablet — can show a pinboard
+instead of its tiles (`pinboardId` on the board, chosen in the setup of each: the
+start page's under *Customise*, the dashboard's under *Account*). The tiles stay on the
+board meanwhile. What the board shows is the pinboard's canvas, never edited
+(`PinboardOnBoard`, reached from the board's screens through
+`core/routing/board_pinboard.dart`): it opens with the whole map in view, is moved and
+zoomed freely, and its button brings the whole map back.
+
+On the start page it is read as on the pinboard's own page: a tap on an element does
+what it does there (`openPinboardElement`, shared by both), a note's boxes tick, a
+calendar's event opens. On the wall tablet nothing opens and no text changes. That is
+not passed down to each element but said once around the canvas
+(`core/ui/board_reading.dart`); the places that open or tick a text's box ask for it
+themselves — `openLinkTarget`, `openOccurrence`, a link chip, a link in a text, the
+boxes in `LinkedMarkdown` and `LinkedFlow` — so whatever an element shows inside it, a
+list, a page, a task, a week, follows without being told. What stays is ticking a task
+off and moving a card: those are the item's own fields, not a text.
+
+On the wall tablet the pinboard is read from the board's content
+(`getPublicBoardContent`): its page, its elements and connections, and what they show
+— the items its link elements point to, the calendars of its weeks — with the
+family's members and what the board may tick off. The server decides all three in one
+place (`BoardPinboard` in `dashboard`), so that what the tablet is shown, what it may
+tick off (`pushToBoard`) and which images it may fetch under its address cannot drift
+apart. On the tablet the same repositories write the same way as on a phone
+(`LocalWrites`); their sync trigger sends to the board's address instead
+(`KioskRepository.push`). While the server is out of reach the board shows what it had
+and ticks nothing off.
+
+A new element kind that shows an item of its own has to be named in `BoardPinboard` as
+well, or the wall tablet shows it empty.
