@@ -64,6 +64,26 @@ docs/releasing.md).
   *Upgrade notes:* update the server before the apps. An older app shows a pinboard as
   an ordinary page and leaves its canvas alone; an older server refuses the elements
   an app places, and they wait in the app's list of changes that could not sync.
+- **A pinboard as the start page or on the wall tablet.** In the start page's setup
+  (*Account › Customise › Start page*) and in the dashboard's (*Account › Dashboard*) a
+  pinboard can be chosen to show instead of the widgets; the widgets stay as they are
+  for when the choice goes back to them. The pinboard opens with all of it in view, is
+  moved around and zoomed freely, and the button in its corner brings all of it back
+  into view; nothing on it is edited. On the start page it is read as on the pinboard
+  itself — links, pictures and events open, checklists tick. On the wall tablet
+  nothing opens and no text changes: the tasks of the lists and shopping lists on it
+  are ticked off and the cards of a Kanban board moved, through the dashboard's
+  address, in the name of the dashboard's member and no further than they may tick
+  off; its pictures and members show there as well. Without a connection the wall
+  tablet shows the pinboard as it was, to look at only, with when it was last up to
+  date. A chosen pinboard that is deleted, archived or no longer shared shows a notice
+  in its place.
+
+  *Upgrade notes:* update the server first: an older server does not keep the choice
+  of a pinboard, and its wall tablet shows the widgets.
+- **The start page shows only what it is for.** Setting it up — its widgets, or a
+  pinboard instead — moved from the start page to *Account › Customise › Start page*;
+  the start page keeps its greeting and what you chose to see, without buttons.
 - **Release candidates.** Every version is now tested before its release, as a release
   candidate. Its server image is `ghcr.io/danielkono/hiwiski:<version>-rc.<n>`, with
   the setup files in a pre-release on GitHub; the apps come through preview groups in
@@ -76,6 +96,8 @@ docs/releasing.md).
 
 ### Fixed
 
+- The pictures on the wall tablet's widgets — a recipe's, a page's — show there. The
+  tablet has no sign-in, and fetched them as if it had one: they stayed empty.
 - **A picture in a format the server does not take is no longer lost.** A HEIC
   chosen from the files — in the browser, on a Mac, on Android — showed in a page or
   on a pinboard at first, was refused by the server and then given up; in the

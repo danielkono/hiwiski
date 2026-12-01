@@ -58,9 +58,27 @@ class ImageClient {
   }
 
   /// `GET /api/v1/images/{id}` or `…/preview`.
-  Future<Uint8List> fetch(String id, {required bool preview}) async {
+  Future<Uint8List> fetch(String id, {required bool preview}) =>
+      _bytes(preview ? '$_path/$id/$_preview' : '$_path/$id');
+
+  /// `GET /api/v1/boards/{token}/images/{id}` or `…/preview` — an image of what a
+  /// board shows, for the wall tablet, which has no session
+  /// (`api/paths/dashboard.yaml`, tag `boardImages`).
+  Future<Uint8List> fetchFromBoard(
+    String token,
+    String id, {
+    required bool preview,
+  }) {
+    final path = '$_boards/$token/$_boardImages/$id';
+    return _bytes(preview ? '$path/$_preview' : path);
+  }
+
+  static const _boards = '/api/v1/boards';
+  static const _boardImages = 'images';
+
+  Future<Uint8List> _bytes(String path) async {
     final response = await _dio.get<List<int>>(
-      preview ? '$_path/$id/$_preview' : '$_path/$id',
+      path,
       options: Options(responseType: .bytes),
     );
     return Uint8List.fromList(

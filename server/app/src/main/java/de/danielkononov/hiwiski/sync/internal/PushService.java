@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
  * them again.
  */
 @Service
-class PushService {
+class PushService implements de.danielkononov.hiwiski.sync.AddressPushes {
 
     private static final Logger log = LoggerFactory.getLogger(PushService.class);
 
@@ -33,6 +33,15 @@ class PushService {
 
     PushService(MutationApplier applier) {
         this.applier = applier;
+    }
+
+    /**
+     * Without a device and without administrator rights: an address acts as its owner's
+     * restricted session, never as one of their devices.
+     */
+    @Override
+    public List<MutationResult> push(java.util.UUID memberId, List<Mutation> mutations) {
+        return apply(mutations, new CurrentUser.Principal(memberId, null, false, false));
     }
 
     List<MutationResult> apply(List<Mutation> mutations, CurrentUser.Principal principal) {

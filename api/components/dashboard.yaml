@@ -19,6 +19,16 @@ BoardView:
       type: array
       items:
         $ref: '#/WidgetView'
+    pinboardId:
+      type: string
+      format: uuid
+      description: |
+        The pinboard the board shows instead of its tiles: a page of the kind
+        `PINBOARD`, chosen in the board's settings (the synced field `pinboardId` of the
+        `BOARD`). The tiles stay on the board for when it is taken off. Absent, the
+        board shows its tiles; an app that does not know the field shows them too. A
+        page the owner cannot see (any more) or that is gone shows a notice instead,
+        not the tiles: the board was set up to show the pinboard.
 
 WidgetView:
   type: object
@@ -68,3 +78,44 @@ BoardContent:
       description: Containers before their content -- a calendar before its events.
       items:
         $ref: './sync.yaml#/ChangeEnvelope'
+    access:
+      type: array
+      description: |
+        What the board may do with the lists and tasks a pinboard shows: `CHECK` where
+        its owner may tick their tasks off (`pushToBoard`), `READ` where they may only
+        see them. Never more than `CHECK`: a board is looked at and ticked off, nothing on
+        it is edited. Only for a board that shows a pinboard; its page and everything
+        else it shows are `READ`.
+      items:
+        $ref: '#/BoardItemAccess'
+    members:
+      type: array
+      description: |
+        The family's members, as its member list shows them to the board's owner -- whom
+        a pinboard's member elements and the tasks' assignees name. Only for a board
+        that shows a pinboard.
+      items:
+        $ref: './identity.yaml#/Member'
+
+BoardItemAccess:
+  type: object
+  required: [itemType, itemId, level]
+  properties:
+    itemType:
+      type: string
+    itemId:
+      type: string
+      format: uuid
+    level:
+      $ref: './access.yaml#/AccessLevel'
+
+BoardPush:
+  type: object
+  required: [mutations]
+  properties:
+    mutations:
+      type: array
+      maxItems: 200
+      description: At most 200 per call, as for a push; more is a `400` for the call.
+      items:
+        $ref: './sync.yaml#/Mutation'

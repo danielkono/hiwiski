@@ -1320,6 +1320,11 @@ class BoardCodec extends EntityCodec {
               WireFields.token,
               (value) => value as String?,
             ),
+            pinboardId: EntityCodec.optional(
+              fields,
+              WireFields.pinboardId,
+              (value) => value as String?,
+            ),
             deletedAt: const Value(null),
           ),
         );
@@ -1358,6 +1363,7 @@ class BoardCodec extends EntityCodec {
         WireFields.name: row.name,
         WireFields.layout: row.layout,
         WireFields.columns: row.columns,
+        WireFields.pinboardId: ?row.pinboardId,
       },
     );
   }

@@ -197,21 +197,8 @@ class AccessVisibility implements ChangeVisibility {
         if (level.atLeast(AccessLevel.WRITE)) {
             return true;
         }
-        return level == AccessLevel.CHECK && CHECKABLE_FIELDS.contains(field);
+        return level == AccessLevel.CHECK && AccessLevel.CHECK_FIELDS.contains(field);
     }
-
-    /**
-     * The fields that <em>check off</em> covers.
-     *
-     * <p>They live here and not in the domain module because the level itself defines
-     * them: "toggle a task's status, move a card to another column of a board and check
-     * off occurrences of a series" — on a board the column is the progress, and moving a
-     * card into the done column is ticking it off. If a module
-     * came along with a check-off field of its own, it would belong here — and the list
-     * would stay readable in one place.
-     */
-    private static final java.util.Set<String> CHECKABLE_FIELDS =
-            java.util.Set.of("status", "columnId", "doneAt", "doneBy", "skipped", "occurrenceDate");
 
     /**
      * A just-written item gets its share immediately.

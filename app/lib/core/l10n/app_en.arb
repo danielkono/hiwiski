@@ -802,7 +802,6 @@
   "recipeStaple": "Staple",
   "recipeNoIngredients": "No ingredients yet.",
   "recipeAddIngredient": "Add ingredient",
-  "boardCustomize": "Customise start",
   "boardDone": "Done",
   "boardEditHint": "Tap a widget to configure it. Only your own dashboard changes.",
   "boardEmpty": "Nothing here yet. Set up what you want to see when you open the app.",
@@ -831,6 +830,24 @@
       }
     }
   },
+  "boardReadOnly": "No connection — view only · as of {time}",
+  "@boardReadOnly": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "boardPinboard": "Pinboard",
+  "boardPinboardNone": "None — show the widgets",
+  "boardPinboardHint": "Shows the pinboard instead of the widgets. The widgets stay as they are.",
+  "boardPinboardMissing": "No longer there",
+  "boardPinboardNoneYet": "No pinboard yet — make a wiki page a pinboard first.",
+  "pinboardBoardGone": "The chosen pinboard is no longer there — deleted, archived or no longer shared.",
+  "startSetupTitle": "Start page",
+  "startSetupHint": "What you see when you open the app: your widgets, or a pinboard instead.",
+  "startSetupWidgets": "Widgets",
+  "startSetUp": "Set up the start page",
   "widgetClock": "Clock",
   "widgetCalendar": "Calendar",
   "widgetTodoLists": "Tasks",
@@ -1128,7 +1145,6 @@
   "wikiTreeShow": "Show page tree",
   "searchTypeRecipes": "Recipes",
   "pullForFilter": "Pull for filters",
-  "pullToCustomize": "Pull to customize",
   "inviteFor": "For",
   "inviteValid": "Valid",
   "recipeImagePick": "Choose picture",

@@ -14,6 +14,7 @@ enum Scene {
   wikiEdit('wiki-edit'),
   recipe('recipe'),
   startBoard('start-board'),
+  startSetup('start-setup'),
   search('search'),
   pinboard('pinboard');
 
@@ -48,6 +49,7 @@ enum Scene {
     wikiEdit => WikiRoute(pageId: demo.idOf(_wifi)).location,
     recipe => WikiRoute(pageId: demo.idOf(_spaetzle)).location,
     startBoard => const HomeRoute().location,
+    startSetup => const StartSetupRoute().location,
     search => const SearchRoute().location,
     pinboard => PinboardRoute(pageId: demo.idOf(_sardinia) ?? '').location,
   };

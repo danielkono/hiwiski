@@ -17,6 +17,7 @@ import '../../rich_text/view/image_stack.dart';
 import '../links_view_model.dart';
 import 'link_chip.dart';
 import 'task_list_syntax.dart';
+import '../../../core/ui/board_reading.dart';
 import '../../../core/ui/tap_target.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 
@@ -46,6 +47,11 @@ class LinkedMarkdown extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // On the wall tablet the boxes are shown and not ticked: ticking them edits the
+    // text.
+    final onToggleTask = BoardReading.within(context)
+        ? null
+        : this.onToggleTask;
     if (!renderableAsMarkdown(data)) {
       // A block the markdown package would take seconds to minutes to parse, on
       // every render: shown as it was written.
@@ -78,12 +84,12 @@ class LinkedMarkdown extends ConsumerWidget {
               // A box to tick off a packing list with a finger: the tap area is
               // a full target, and a screen reader hears a checkbox.
               return TapTarget(
-                onTap: () => onToggleTask?.call(position),
+                onTap: () => onToggleTask(position),
                 child: Semantics(
                   checked: checked,
                   label: L.of(context).wikiTaskToggle,
                   child: InkWell(
-                    onTap: () => onToggleTask?.call(position),
+                    onTap: () => onToggleTask(position),
                     child: Padding(
                       padding: const .only(right: HiwiskiMetrics.space6),
                       child: Icon(
@@ -331,6 +337,9 @@ class _WebLink extends StatelessWidget {
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
             onTap: () {
+              // On the wall tablet nothing opens: one that left for a browser tab
+              // had nobody to bring it back.
+              if (BoardReading.within(context)) return;
               // A device with nothing to open the address with stays where it
               // is. The reader has seen the address and can copy it.
               launchUrl(uri, mode: .externalApplication).ignore();

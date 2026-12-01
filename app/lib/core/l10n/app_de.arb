@@ -608,7 +608,6 @@
   "recipeStaple": "Vorrat",
   "recipeNoIngredients": "Noch keine Zutaten.",
   "recipeAddIngredient": "Zutat hinzufügen",
-  "boardCustomize": "Start anpassen",
   "boardDone": "Fertig",
   "boardEditHint": "Widget antippen, um es einzurichten. Nur dein eigenes Dashboard wird geändert.",
   "boardEmpty": "Hier ist noch nichts. Leg dir an, was du beim Öffnen sehen willst.",
@@ -637,6 +636,24 @@
       }
     }
   },
+  "boardReadOnly": "Keine Verbindung — nur zum Ansehen · Stand {time}",
+  "@boardReadOnly": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "boardPinboard": "Pinnwand",
+  "boardPinboardNone": "Keine — Widgets zeigen",
+  "boardPinboardHint": "Zeigt die Pinnwand statt der Widgets. Die Widgets bleiben erhalten.",
+  "boardPinboardMissing": "Nicht mehr da",
+  "boardPinboardNoneYet": "Noch keine Pinnwand — leg zuerst eine Wiki-Seite als Pinnwand an.",
+  "pinboardBoardGone": "Die gewählte Pinnwand ist nicht mehr da — gelöscht, archiviert oder nicht mehr geteilt.",
+  "startSetupTitle": "Startseite",
+  "startSetupHint": "Was du beim Öffnen der App siehst: deine Widgets oder stattdessen eine Pinnwand.",
+  "startSetupWidgets": "Widgets",
+  "startSetUp": "Startseite einrichten",
   "widgetClock": "Uhr",
   "widgetCalendar": "Kalender",
   "widgetTodoLists": "Aufgaben",
@@ -857,7 +874,6 @@
   "wikiTreeShow": "Seitenbaum einblenden",
   "searchTypeRecipes": "Rezepte",
   "pullForFilter": "Ziehen für Filter",
-  "pullToCustomize": "Ziehen zum Anpassen",
   "inviteFor": "Für",
   "inviteValid": "Gültig",
   "recipeImagePick": "Bild wählen",

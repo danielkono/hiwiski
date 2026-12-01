@@ -89,6 +89,11 @@ tags:
     The wall tablet board under its own address -- without login.
   name: dashboard
 - description: |
+    The images of what a board shows, under the board's address. Excluded from the
+    Dart generation for the same reason as `images`: a binary body becomes
+    `dart:io File` there.
+  name: boardImages
+- description: |
     Search across everything the asker may see -- and the history of an item.
   name: search
 - description: |
@@ -2951,6 +2956,13 @@ paths:
         every data tile on the kiosk was empty, or showed whatever member happened to be
         signed in on that browser.
 
+        A board that shows a pinboard (`pinboardId`) delivers the pinboard instead: its
+        page, its elements and connections, and what they show -- the items its link
+        elements point to (a list with its tasks, a task with its list, a page, an event
+        with its calendar) and the calendars of its weeks with their events. With it come
+        `access`, what the board may tick off, and `members`, whom its member elements and
+        the tasks' assignees name.
+
         Only what the board's owner may see, as a pull would deliver it to them: the same
         envelopes, so the device stores them the way it stores synced items.
       operationId: getPublicBoardContent
@@ -2979,6 +2991,140 @@ paths:
       summary: What this board's tiles show
       tags:
       - dashboard
+  /api/v1/boards/{token}/push:
+    post:
+      description: |
+        The wall tablet's one way to change something: it ticks a task off or back on, and
+        moves a card to another column of a board -- the *check off* level, in the board
+        owner's name, and only on what the board's pinboard shows.
+
+        The mutations are the sync's own (`Mutation`) and go through the same checks a
+        push does: visibility, the owner's level, conflicts field by field, the archive.
+        On top of them, a mutation is applied only when it changes an existing task (`TODO`,
+        `upsert`) whose list one of the pinboard's link elements points to -- or the task
+        itself --, and only its check-off fields (`status`, `columnId`, `doneAt`,
+        `doneBy`). Anything else is `rejected` with `access.denied`, a task the owner cannot
+        see as well: the same answer as for a task that does not exist. A board that shows
+        no pinboard ticks nothing off.
+
+        At most 200 mutations per call; more is a `400` for the whole call. An unknown or
+        regenerated address is a `404` (`dashboard.board_not_found`).
+      operationId: pushToBoard
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BoardPush"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushResponse"
+          description: "One result per mutation, in their order"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Invalid in domain terms
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Does not exist **or** is not visible. The same answer for both -- a `403` would
+            give away that it exists.
+      security: []
+      summary: Ticks off what a board's pinboard shows
+      tags:
+      - dashboard
+  /api/v1/boards/{token}/images/{id}:
+    get:
+      description: |
+        The wall tablet has no session to fetch images with. Under the board's address it
+        gets an image when its carrier is among what the board's content delivers (the
+        pinboard's page, a page, list, task or event it shows) and its owner may see that
+        carrier, or when it is a member's picture. Anything else answers as an image that
+        does not exist (`404`, `media.image_not_found`), as does an unknown or regenerated
+        address (`dashboard.board_not_found`).
+      operationId: getBoardImage
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            image/*:
+              schema:
+                format: binary
+                type: string
+          description: The bytes
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Does not exist **or** is not visible. The same answer for both -- a `403` would
+            give away that it exists.
+      security: []
+      summary: "An image of what the board shows, the original"
+      tags:
+      - boardImages
+  /api/v1/boards/{token}/images/{id}/preview:
+    get:
+      description: The same rules as `getBoardImage`.
+      operationId: getBoardImagePreview
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            image/*:
+              schema:
+                format: binary
+                type: string
+          description: The bytes
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Does not exist **or** is not visible. The same answer for both -- a `403` would
+            give away that it exists.
+      security: []
+      summary: "An image of what the board shows, the preview (longest edge 640)"
+      tags:
+      - boardImages
   /api/v1/search:
     get:
       description: |
@@ -5444,6 +5590,7 @@ components:
           gridW: 5
           gridH: 5
           position: 2
+        pinboardId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
       properties:
         boardId:
           format: uuid
@@ -5464,6 +5611,16 @@ components:
           items:
             $ref: "#/components/schemas/WidgetView"
           type: array
+        pinboardId:
+          description: |
+            The pinboard the board shows instead of its tiles: a page of the kind
+            `PINBOARD`, chosen in the board's settings (the synced field `pinboardId` of the
+            `BOARD`). The tiles stay on the board for when it is taken off. Absent, the
+            board shows its tiles; an app that does not know the field shows them too. A
+            page the owner cannot see (any more) or that is gone shows a notice instead,
+            not the tiles: the board was set up to show the pinboard.
+          format: uuid
+          type: string
       required:
       - boardId
       - columns
@@ -5555,14 +5712,181 @@ components:
           version: 6
           entityKey: TD-14
           ownerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        access:
+        - itemType: itemType
+          itemId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          level: READ
+        - itemType: itemType
+          itemId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          level: READ
+        members:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          username: anna
+          displayName: Anna
+          isAdmin: true
+          colorToken: BLUE
+          groupIds:
+          - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          disabled: true
+          createdAt: 2000-01-23T04:56:07.000+00:00
+          avatarImageId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          username: anna
+          displayName: Anna
+          isAdmin: true
+          colorToken: BLUE
+          groupIds:
+          - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          disabled: true
+          createdAt: 2000-01-23T04:56:07.000+00:00
+          avatarImageId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
       properties:
         items:
           description: Containers before their content -- a calendar before its events.
           items:
             $ref: "#/components/schemas/ChangeEnvelope"
           type: array
+        access:
+          description: |
+            What the board may do with the lists and tasks a pinboard shows: `CHECK` where
+            its owner may tick their tasks off (`pushToBoard`), `READ` where they may only
+            see them. Never more than `CHECK`: a board is looked at and ticked off, nothing on
+            it is edited. Only for a board that shows a pinboard; its page and everything
+            else it shows are `READ`.
+          items:
+            $ref: "#/components/schemas/BoardItemAccess"
+          type: array
+        members:
+          description: |
+            The family's members, as its member list shows them to the board's owner -- whom
+            a pinboard's member elements and the tasks' assignees name. Only for a board
+            that shows a pinboard.
+          items:
+            $ref: "#/components/schemas/Member"
+          type: array
       required:
       - items
+      type: object
+    BoardItemAccess:
+      example:
+        itemType: itemType
+        itemId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        level: READ
+      properties:
+        itemType:
+          type: string
+        itemId:
+          format: uuid
+          type: string
+        level:
+          $ref: "#/components/schemas/AccessLevel"
+      required:
+      - itemId
+      - itemType
+      - level
+      type: object
+    BoardPush:
+      example:
+        mutations:
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          entityType: entityType
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          containerType: containerType
+          containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          op: upsert
+          baseVersion: 0
+          fields:
+            key: ""
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          entityType: entityType
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          containerType: containerType
+          containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          op: upsert
+          baseVersion: 0
+          fields:
+            key: ""
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          entityType: entityType
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          containerType: containerType
+          containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          op: upsert
+          baseVersion: 0
+          fields:
+            key: ""
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          entityType: entityType
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          containerType: containerType
+          containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          op: upsert
+          baseVersion: 0
+          fields:
+            key: ""
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          entityType: entityType
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          containerType: containerType
+          containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          op: upsert
+          baseVersion: 0
+          fields:
+            key: ""
+      properties:
+        mutations:
+          description: "At most 200 per call, as for a push; more is a `400` for the\
+            \ call."
+          items:
+            $ref: "#/components/schemas/Mutation"
+          maxItems: 200
+          type: array
+      required:
+      - mutations
+      type: object
+    PushResponse:
+      example:
+        results:
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          status: applied
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          version: 0
+          entityKey: entityKey
+          conflictFields:
+          - conflictFields
+          - conflictFields
+          serverFields:
+            key: ""
+          baseFields:
+            key: ""
+          code: todo.list_not_found
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          status: applied
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          version: 0
+          entityKey: entityKey
+          conflictFields:
+          - conflictFields
+          - conflictFields
+          serverFields:
+            key: ""
+          baseFields:
+            key: ""
+          code: todo.list_not_found
+        latestSeq: 6
+      properties:
+        results:
+          items:
+            $ref: "#/components/schemas/MutationResult"
+          type: array
+        latestSeq:
+          format: int64
+          type: integer
+      required:
+      - latestSeq
+      - results
       type: object
     SearchResult:
       example:
@@ -5870,7 +6194,7 @@ components:
           containerType: containerType
           containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           op: upsert
-          baseVersion: 6
+          baseVersion: 0
           fields:
             key: ""
         - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -5879,7 +6203,7 @@ components:
           containerType: containerType
           containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           op: upsert
-          baseVersion: 6
+          baseVersion: 0
           fields:
             key: ""
         - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -5888,7 +6212,7 @@ components:
           containerType: containerType
           containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           op: upsert
-          baseVersion: 6
+          baseVersion: 0
           fields:
             key: ""
         - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -5897,7 +6221,7 @@ components:
           containerType: containerType
           containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           op: upsert
-          baseVersion: 6
+          baseVersion: 0
           fields:
             key: ""
         - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -5906,7 +6230,7 @@ components:
           containerType: containerType
           containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           op: upsert
-          baseVersion: 6
+          baseVersion: 0
           fields:
             key: ""
       properties:
@@ -5931,48 +6255,6 @@ components:
       required:
       - deviceId
       - mutations
-      type: object
-    PushResponse:
-      example:
-        results:
-        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          status: applied
-          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          version: 0
-          entityKey: entityKey
-          conflictFields:
-          - conflictFields
-          - conflictFields
-          serverFields:
-            key: ""
-          baseFields:
-            key: ""
-          code: todo.list_not_found
-        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          status: applied
-          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          version: 0
-          entityKey: entityKey
-          conflictFields:
-          - conflictFields
-          - conflictFields
-          serverFields:
-            key: ""
-          baseFields:
-            key: ""
-          code: todo.list_not_found
-        latestSeq: 6
-      properties:
-        results:
-          items:
-            $ref: "#/components/schemas/MutationResult"
-          type: array
-        latestSeq:
-          format: int64
-          type: integer
-      required:
-      - latestSeq
-      - results
       type: object
     EventTicket:
       description: |
@@ -6520,11 +6802,6 @@ components:
       - seq
       - version
       type: object
-    TodoStatus:
-      enum:
-      - OPEN
-      - DONE
-      type: string
     Mutation:
       example:
         mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -6533,7 +6810,7 @@ components:
         containerType: containerType
         containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         op: upsert
-        baseVersion: 6
+        baseVersion: 0
         fields:
           key: ""
       properties:
@@ -6634,6 +6911,11 @@ components:
       - mutationId
       - status
       type: object
+    TodoStatus:
+      enum:
+      - OPEN
+      - DONE
+      type: string
     TodoListKind:
       description: |
         Cannot be changed after creation: a shopping list has amounts and aisles, a task

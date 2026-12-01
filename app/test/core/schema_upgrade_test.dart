@@ -58,4 +58,48 @@ void main() {
     // And the snapshot fetches what the older app skipped as a type it did not know.
     expect(await db.snapshotFrom, isNotNull);
   });
+
+  group('21 brings the pinboard a board shows', () {
+    Future<Set<String>> boardColumns(HiwiskiDatabase db) async => {
+      for (final column
+          in await db.customSelect('PRAGMA table_info(boards)').get())
+        column.read<String>('name'),
+    };
+
+    test('to a device on 20', () async {
+      final dir = await Directory.systemTemp.createTemp('hiwiski_schema');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/hiwiski.sqlite');
+
+      final old = HiwiskiDatabase(NativeDatabase(file));
+      await old.customStatement('ALTER TABLE boards DROP COLUMN pinboard_id');
+      await old.customStatement('PRAGMA user_version = 20');
+      await old.close();
+
+      final db = HiwiskiDatabase(NativeDatabase(file));
+      addTearDown(db.close);
+      expect(await boardColumns(db), contains('pinboard_id'));
+      // And the snapshot fetches what the older app dropped as a field it did not
+      // know.
+      expect(await db.snapshotFrom, isNotNull);
+    });
+
+    // The background sync opens the file through a connection of its own and may
+    // have added the column already, or been stopped right after it.
+    test('without failing where the step ran half', () async {
+      final dir = await Directory.systemTemp.createTemp('hiwiski_schema');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/hiwiski.sqlite');
+
+      final old = HiwiskiDatabase(NativeDatabase(file));
+      await old.customStatement('PRAGMA user_version = 20');
+      await old.close();
+
+      final db = HiwiskiDatabase(NativeDatabase(file));
+      addTearDown(db.close);
+      expect(await boardColumns(db), contains('pinboard_id'));
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.read<int>('user_version'), equals(db.schemaVersion));
+    });
+  });
 }
