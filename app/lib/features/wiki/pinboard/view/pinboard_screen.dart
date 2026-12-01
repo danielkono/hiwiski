@@ -8,12 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../components/links/view/link_picker.dart';
 import '../../../../components/rich_text/view/image_files.dart';
-import '../../../../components/rich_text/view/image_gallery.dart';
 import '../../../../components/sync_banner/view/sync_banner.dart';
 import '../../../../core/api/generated/export.dart';
 import '../../../../core/common/wire.dart';
 import '../../../../core/l10n/generated/app_localizations.dart';
-import '../../../../core/routing/item_navigation.dart';
 import '../../../../core/routing/leave_for_target.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../../core/shell/breakpoints.dart';
@@ -41,6 +39,7 @@ import 'pinboard_color_sheet.dart';
 import 'pinboard_conflict_bar.dart';
 import 'pinboard_corner.dart';
 import 'pinboard_keys.dart';
+import 'pinboard_open.dart';
 import 'pinboard_results.dart';
 import 'pinboard_sheets.dart';
 
@@ -425,6 +424,13 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
     await _kindTools[node.kind]?.open?.call(node);
   }
 
+  /// A link followed, a picture opened large — as on a pinboard on the start page.
+  Future<void> _openRead(PinboardNode node) async {
+    final state = _state;
+    if (state == null) return;
+    await openPinboardElement(context, ref, state, node, leave: _back);
+  }
+
   /// Asks for an element's new content and writes it. As in [_place], the map may
   /// have been left while the choice was made — and with it the ViewModel the change
   /// goes through, which then throws.
@@ -509,20 +515,7 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
           ),
         );
       },
-      open: (node) async {
-        final id = node.imageId;
-        if (id == null) return;
-        await showImageGallery(
-          context,
-          imageIds: [id],
-          initial: 0,
-          heroTag: (_) => PinboardElementView.pictureTagOf(node.id),
-          aspects: {id: node.width / node.height},
-          previewWidth: (node.width * MediaQuery.devicePixelRatioOf(context))
-              .round(),
-          onShown: (_) {},
-        );
-      },
+      open: _openRead,
     ),
     PinboardKinds.link: _KindTool(
       icon: HiwiskiSymbols.link,
@@ -557,15 +550,7 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
           await _viewModel.setFields(node, {WireFields.target: target});
         }
       },
-      open: (node) async {
-        final item = switch (node.target) {
-          final target? => _state?.targetOf(target),
-          null => null,
-        };
-        if (item != null) {
-          await openLinkTarget(context, ref, item, leave: _back);
-        }
-      },
+      open: _openRead,
     ),
     PinboardKinds.calendar: _KindTool(
       icon: HiwiskiSymbols.calendarViewWeek,

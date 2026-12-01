@@ -831,6 +831,7 @@
       }
     }
   },
+  "pinboardBoardGone": "The chosen pinboard is no longer there — deleted, archived or no longer shared.",
   "widgetClock": "Clock",
   "widgetCalendar": "Calendar",
   "widgetTodoLists": "Tasks",

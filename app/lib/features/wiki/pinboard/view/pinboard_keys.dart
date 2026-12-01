@@ -7,6 +7,9 @@ abstract final class PinboardKeys {
   static const search = ValueKey('pinboard-search');
   static const searchField = ValueKey('pinboard-search-field');
   static const fit = ValueKey('pinboard-fit');
+
+  /// "Fit" on a pinboard a board shows.
+  static const boardFit = ValueKey('pinboard-board-fit');
   static const picture = ValueKey('pinboard-picture');
   static const edgeTool = ValueKey('pinboard-edge-tool');
   static const snap = ValueKey('pinboard-snap');

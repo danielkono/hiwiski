@@ -8,6 +8,7 @@ import 'package:markdown/markdown.dart' as md;
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/theme/hiwiski_metrics.dart';
 import '../../../core/theme/hiwiski_symbols.dart';
+import '../../../core/ui/board_reading.dart';
 import '../../../core/ui/flowing_text.dart';
 import '../../../domain/links/link_index.dart';
 import '../../../domain/wiki/markdown_limits.dart';
@@ -63,13 +64,16 @@ class _LinkedFlowState extends ConsumerState<LinkedFlow> {
     final index = ref.watch(linksViewModelProvider);
     final base = DefaultTextStyle.of(context).style;
     final rule = Theme.of(context).colorScheme.outline;
+    // On the wall tablet the boxes are shown and not ticked: ticking them edits the
+    // text.
+    final ticks = widget.onToggleTask != null && !BoardReading.within(context);
     final madeOf = (
       widget.data,
       widget.styleSheet,
       base,
       rule,
       LinkedMarkdown.shownTargetsOf(index, widget.data),
-      widget.onToggleTask != null,
+      ticks,
     );
     if (madeOf != _madeOf) {
       _madeOf = madeOf;
@@ -79,7 +83,7 @@ class _LinkedFlowState extends ConsumerState<LinkedFlow> {
         rule: rule,
         index: index,
         onOpen: _open,
-        onToggleTask: widget.onToggleTask == null ? null : _toggle,
+        onToggleTask: ticks ? _toggle : null,
       ).of(widget.data);
     }
     return FlowingText(

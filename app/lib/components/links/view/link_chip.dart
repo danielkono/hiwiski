@@ -6,6 +6,7 @@ import '../../../core/theme/hiwiski_metrics.dart';
 import '../../../core/theme/hiwiski_symbols.dart';
 import '../../../core/theme/hiwiski_tokens.dart';
 import '../../../domain/links/link_index.dart';
+import '../../../core/ui/board_reading.dart';
 
 /// The icon of the target type — a link carries it so you know where it leads before
 /// tapping.
@@ -77,7 +78,8 @@ class LinkChip extends StatelessWidget {
     );
 
     final onOpen = this.onOpen;
-    if (onOpen == null) return chip;
+    // On the wall tablet nothing opens: the chip is a name to read there.
+    if (onOpen == null || BoardReading.within(context)) return chip;
     return InkWell(
       onTap: () => onOpen(target),
       borderRadius: const .all(.circular(HiwiskiMetrics.radiusChip)),
