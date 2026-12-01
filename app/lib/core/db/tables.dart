@@ -505,6 +505,10 @@ class Boards extends Table with SyncedItem {
   /// Dashboard only. In **plain text** like the ICS token: the address has to be
   /// showable again so it can be typed into the wall tablet.
   TextColumn get token => text().nullable()();
+
+  /// The pinboard the board shows instead of its tiles — a page of the kind
+  /// `PINBOARD`; `null`: the tiles. They stay on the board meanwhile.
+  TextColumn get pinboardId => text().nullable()();
 }
 
 /// A tile.

@@ -56,8 +56,9 @@ class HiwiskiDatabase extends _$HiwiskiDatabase {
   /// them; each change since has its step in [migration].
   ///
   /// 20: a pinboard's elements and connections.
+  /// 21: the pinboard a board shows instead of its tiles.
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   @override
   MigrationStrategy get migration => .new(
@@ -76,6 +77,11 @@ class HiwiskiDatabase extends _$HiwiskiDatabase {
         // older app skipped as a type it did not know.
         await m.createTable(pinboardNodes);
         await m.createTable(pinboardEdges);
+      }
+      if (from < 21 && !await _hasColumn(boards, boards.pinboardId)) {
+        // Asked first: the background sync opens the file through a connection of
+        // its own and may have added the column already, or been stopped after it.
+        await m.addColumn(boards, boards.pinboardId);
       }
       await requestSnapshot();
     },
@@ -97,6 +103,19 @@ class HiwiskiDatabase extends _$HiwiskiDatabase {
       await Migrator(this).createAll();
     },
   );
+
+  /// Whether [table] has [column] already — a step that adds one may have run half.
+  Future<bool> _hasColumn(
+    TableInfo<Table, Object?> table,
+    GeneratedColumn<Object> column,
+  ) async {
+    final columns = await customSelect('$_tableInfo(${table.actualTableName})')
+        .get();
+    return columns.any((row) => row.read<String>(_columnName) == column.name);
+  }
+
+  static const _tableInfo = 'PRAGMA table_info';
+  static const _columnName = 'name';
 
   // --- The sync state ----------------------------------------------------------
 

@@ -55,6 +55,9 @@ abstract final class WireFields {
   static const archivedBy = 'archivedBy';
   static const token = 'token';
 
+  /// The pinboard a board shows instead of its tiles.
+  static const pinboardId = 'pinboardId';
+
   // Lists and to-dos.
   static const assignees = 'assignees';
   static const columns = 'columns';

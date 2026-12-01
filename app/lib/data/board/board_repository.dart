@@ -137,6 +137,13 @@ class BoardRepository {
   Future<void> regenerateToken(Board board) =>
       _updateBoard(board, {WireFields.token: newToken()});
 
+  /// Shows the pinboard [pageId] instead of the tiles — `null`: the tiles again.
+  /// The tiles stay on the board either way.
+  Future<void> setPinboard(Board board, String? pageId) =>
+      board.pinboardId == pageId
+      ? .value()
+      : _updateBoard(board, {WireFields.pinboardId: pageId});
+
   /// Changes a board — each field only if given.
   Future<void> updateBoard(
     Board board, {
@@ -172,6 +179,9 @@ class BoardRepository {
               : const Value.absent(),
           token: fields.containsKey(WireFields.token)
               ? Value(fields[WireFields.token] as String?)
+              : const Value.absent(),
+          pinboardId: fields.containsKey(WireFields.pinboardId)
+              ? Value(fields[WireFields.pinboardId] as String?)
               : const Value.absent(),
         ),
         id: board.id,
@@ -424,6 +434,7 @@ extension on BoardRow {
     layout: layout,
     columns: columns,
     token: token,
+    pinboardId: pinboardId,
   );
 }
 

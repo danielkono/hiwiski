@@ -130,6 +130,7 @@ void main() {
         WireFields.name: 'Flur',
         WireFields.layout: 'GRID',
         WireFields.columns: 6,
+        WireFields.pinboardId: 'p1',
       },
     ),
     EntityTypes.widget: (

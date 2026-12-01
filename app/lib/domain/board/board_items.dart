@@ -14,6 +14,7 @@ class Board {
     required this.layout,
     required this.columns,
     this.token,
+    this.pinboardId,
   });
 
   final String id;
@@ -25,6 +26,9 @@ class Board {
   final String layout;
   final int columns;
   final String? token;
+
+  /// The pinboard shown instead of the tiles; `null`: the tiles.
+  final String? pinboardId;
 
   @override
   bool operator ==(Object other) =>
@@ -38,7 +42,8 @@ class Board {
           other.name == name &&
           other.layout == layout &&
           other.columns == columns &&
-          other.token == token;
+          other.token == token &&
+          other.pinboardId == pinboardId;
 
   @override
   int get hashCode => Object.hashAll([
@@ -51,6 +56,7 @@ class Board {
     layout,
     columns,
     token,
+    pinboardId,
   ]);
 }
 
