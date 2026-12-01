@@ -31,6 +31,7 @@ import '../data/wiki/pinboard_repository.dart';
 import '../data/wiki/wiki_repository.dart';
 import '../core/common/date_patterns.dart';
 import '../core/db/hiwiski_database.dart';
+import '../core/sync/local_writes.dart';
 import '../core/l10n/generated/app_localizations.dart';
 import '../domain/calendar/calendar_reminders.dart';
 import 'data_providers.dart';
@@ -179,8 +180,15 @@ HiwiskiDatabase kioskDatabase(Ref ref) {
 /// The container the kiosk's tiles read from: the same repositories and providers,
 /// over [kioskDatabaseProvider] instead of the signed-in device's database. A nested
 /// override would not reach them — they do not declare the database as a dependency.
+///
+/// What the board [token] shows of a pinboard is ticked off through the same
+/// repositories as on a phone; their writes go to the board's address
+/// ([KioskRepository.push]) instead of the sync, the levels they ask for are the
+/// board's, and the family and the images come with the board as well — the tablet
+/// has no session to fetch them with.
 @Riverpod(keepAlive: true)
-ProviderContainer kioskTileContainer(Ref ref) {
+ProviderContainer kioskTileContainer(Ref ref, String token) {
+  final kiosk = ref.read(kioskRepositoryProvider);
   // Read only when a tile needs them — a board of clocks needs none.
   final container = ProviderContainer(
     retry: noRetry,
@@ -193,6 +201,39 @@ ProviderContainer kioskTileContainer(Ref ref) {
         (_) => ref.read(deviceTimeZoneProvider),
       ),
       hiwiskiApiProvider.overrideWith((_) => ref.read(hiwiskiApiProvider)),
+      localWritesProvider.overrideWith(
+        (tiles) => LocalWrites(
+          db: tiles.watch(databaseProvider),
+          outbox: tiles.watch(outboxProvider),
+          sync: kiosk.trigger,
+        ),
+      ),
+      accessRepositoryProvider.overrideWith(
+        (tiles) => AccessRepository(
+          api: tiles.watch(hiwiskiApiProvider),
+          pendingShares: tiles.watch(pendingSharesProvider),
+          settings: tiles.watch(localSettingsProvider),
+          sync: kiosk.trigger,
+          fixed: kiosk.watchLevel,
+        ),
+      ),
+      // The family as the board brought it, in the tablet's own database.
+      familyRepositoryProvider.overrideWith(
+        (tiles) => FamilyRepository(
+          tiles.watch(hiwiskiApiProvider),
+          db: tiles.watch(databaseProvider),
+          serverless: true,
+        ),
+      ),
+      mediaRepositoryProvider.overrideWith(
+        (tiles) => MediaRepository(
+          tiles.watch(hiwiskiApiProvider),
+          localImages: tiles.watch(localImageStoreProvider),
+          outbox: tiles.watch(outboxProvider),
+          serverless: false,
+          board: token,
+        ),
+      ),
     ],
   );
   ref.onDispose(container.dispose);

@@ -831,6 +831,14 @@
       }
     }
   },
+  "boardReadOnly": "No connection — view only · as of {time}",
+  "@boardReadOnly": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "pinboardBoardGone": "The chosen pinboard is no longer there — deleted, archived or no longer shared.",
   "widgetClock": "Clock",
   "widgetCalendar": "Calendar",

@@ -29,12 +29,18 @@ class AccessRepository {
     required this._pendingShares,
     required this._settings,
     required this._sync,
+    this._fixed,
   });
 
   final HiwiskiApi _api;
   final PendingShares _pendingShares;
   final LocalSettings _settings;
   final SyncTrigger _sync;
+
+  /// What the reader may do with each item, as someone else decided it — the wall
+  /// tablet's board, which has no session to ask for share sheets and may tick off at
+  /// most. `null`: the server's sheets.
+  final Stream<AccessLevel?> Function(ItemRef target)? _fixed;
 
   // Fetched whenever something shows it, not kept for the session: a share changed on
   // another device is what the server says next time, and a sheet kept from before
@@ -44,7 +50,18 @@ class AccessRepository {
 
   /// The share sheet of [target] while it is shown — one request for all that show
   /// it, fetched again after a change here.
-  Stream<ShareSheet> watchShareSheet(ItemRef target) => _sheets.watch(target);
+  Stream<ShareSheet> watchShareSheet(ItemRef target) => switch (_fixed) {
+    null => _sheets.watch(target),
+    final fixed => fixed(target).map(
+      (level) => ShareSheet(
+        itemType: target.type,
+        itemId: target.id,
+        mayEdit: false,
+        entries: const [],
+        myLevel: level,
+      ),
+    ),
+  };
 
   /// After a sync run: a sheet asked for before the server knew its item — just
   /// created here, still in the outbox — failed with "not found" and stayed that way:

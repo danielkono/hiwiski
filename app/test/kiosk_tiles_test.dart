@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hiwiski/core/sync/sync_engine.dart';
+import 'package:hiwiski/domain/common/item_ref.dart';
 import 'package:hiwiski/app/data_providers.dart';
 import 'package:hiwiski/app/repositories.dart';
 import 'package:hiwiski/core/api/generated/export.dart';
@@ -106,7 +108,7 @@ class _FakeKiosk implements KioskRepository {
   /// What the server would send: written through the kiosk's own repositories.
   @override
   Future<void> refreshTiles(String token) async {
-    final tiles = container.read(kioskTileContainerProvider);
+    final tiles = container.read(kioskTileContainerProvider('t'));
     await tiles
         .read(todoRepositoryProvider)
         .createList(name: 'Family chores', kind: ListKinds.standard);
@@ -116,5 +118,25 @@ class _FakeKiosk implements KioskRepository {
   Stream<int> changes(String token) => const .empty();
 
   @override
+  Stream<void> get written => const .empty();
+
+  @override
+  SyncTrigger get trigger => const _NoSend();
+
+  @override
+  void setReadOnly({required bool readOnly}) {}
+
+  @override
+  Stream<AccessLevel?> watchLevel(ItemRef target) => .value(AccessLevel.read);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The tablet's writes go nowhere here.
+class _NoSend implements SyncTrigger {
+  const _NoSend();
+
+  @override
+  Future<void> syncNow() async {}
 }

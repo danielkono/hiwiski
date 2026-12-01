@@ -30,6 +30,7 @@ class MediaRepository {
     required this._localImages,
     required this._outbox,
     required this._serverless,
+    this._board,
   });
 
   static const _previewSuffix = '-preview';
@@ -38,6 +39,10 @@ class MediaRepository {
   final LocalImageStore _localImages;
   final Outbox _outbox;
   final bool _serverless;
+
+  /// The token of the board whose images these are — the wall tablet's, which has no
+  /// session and fetches them under the board's address instead.
+  final String? _board;
 
   /// Images the server would not take now, though they are no less the family's:
   /// kept on the device, and not uploaded again until the app starts anew.
@@ -68,8 +73,11 @@ class MediaRepository {
     } catch (error) {
       debugPrint('hiwiski: image cache not read: $error');
     }
+    final board = _board;
     final bytes = await HiwiskiApi.run(
-      () => _api.images.fetch(id, preview: preview),
+      () => board == null
+          ? _api.images.fetch(id, preview: preview)
+          : _api.images.fetchFromBoard(board, id, preview: preview),
     );
     try {
       await ImageDiskCache.write(key, bytes);

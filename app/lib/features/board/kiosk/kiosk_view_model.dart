@@ -21,7 +21,8 @@ class const KioskState({
   final BoardView? board,
   final DateTime? lastUpdate,
 
-  /// The server is gone: the board shown is the last one fetched.
+  /// The server is gone: the board shown is the last one fetched, and nothing on it
+  /// can be ticked off until it is back.
   final bool stale = false,
 
   /// Why there is no board at all — only when nothing has ever been fetched.
@@ -37,6 +38,18 @@ class const KioskState({
 class KioskViewModel extends _$KioskViewModel {
   Timer? _retry;
   StreamSubscription<int>? _events;
+  StreamSubscription<void>? _written;
+
+  /// A tick on its way to the server. The board is loaded once it has arrived, not
+  /// meanwhile: loaded meanwhile, it showed the box unticked for a moment.
+  bool _pushing = false;
+  bool _pushAgain = false;
+
+  /// A load under way — and whether another was asked for meanwhile. **One at a
+  /// time**: two loads at once could end in the wrong order, and the one fetched
+  /// before a tick arrived put the box back after the newer one had shown it ticked.
+  bool _loading = false;
+  bool _loadAgain = false;
 
   @override
   KioskState build(String token) {
@@ -45,19 +58,45 @@ class KioskViewModel extends _$KioskViewModel {
     ref
       ..onCancel(_stop)
       ..onResume(() => unawaited(_load()))
-      ..onDispose(_stop);
+      ..onDispose(_stop)
+      ..onDispose(() => unawaited(_written?.cancel()));
+    // What the tablet ticks off goes out at once, under the board's address.
+    unawaited(_written?.cancel());
+    _written = ref
+        .read(kioskRepositoryProvider)
+        .written
+        .listen((_) => unawaited(_push()));
     // After build: the first load sets the state this build has not returned yet.
     Future.microtask(_load);
-    return KioskState(tiles: ref.watch(kioskTileContainerProvider));
+    return KioskState(tiles: ref.watch(kioskTileContainerProvider(token)));
   }
 
   Future<void> _load() async {
+    if (_pushing) return;
+    if (_loading) {
+      _loadAgain = true;
+      return;
+    }
+    _loading = true;
+    try {
+      await _loadOnce();
+    } finally {
+      _loading = false;
+    }
+    if (_loadAgain && ref.mounted) {
+      _loadAgain = false;
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _loadOnce() async {
     final kiosk = ref.read(kioskRepositoryProvider);
     try {
       final board = await kiosk.publicBoard(token);
       // Fetches what the tiles show into the tiles' own database.
       await kiosk.refreshTiles(token);
       if (!ref.mounted) return;
+      kiosk.setReadOnly(readOnly: false);
       state = KioskState(
         tiles: state.tiles,
         board: board,
@@ -66,18 +105,55 @@ class KioskViewModel extends _$KioskViewModel {
       _listen();
     } on HiwiskiFailure catch (failure) {
       if (!ref.mounted) return;
-      // An address that opens nothing any more is not "offline": the old board stays
-      // up no longer, the tablet says the address is gone.
-      state = state.board == null || failure.status == 404
-          ? KioskState(tiles: state.tiles, error: failure.code)
-          : KioskState(
-              tiles: state.tiles,
-              board: state.board,
-              lastUpdate: state.lastUpdate,
-              stale: true,
-            );
-      _scheduleRetry();
+      _offline(failure);
     }
+  }
+
+  /// An address that opens nothing any more is not "offline": the old board stays up
+  /// no longer, the tablet says the address is gone. Otherwise the board stays as it
+  /// was, to be looked at only.
+  void _offline(HiwiskiFailure failure) {
+    ref.read(kioskRepositoryProvider).setReadOnly(readOnly: true);
+    state = state.board == null || failure.status == 404
+        ? KioskState(tiles: state.tiles, error: failure.code)
+        : KioskState(
+            tiles: state.tiles,
+            board: state.board,
+            lastUpdate: state.lastUpdate,
+            stale: true,
+          );
+    _scheduleRetry();
+  }
+
+  /// Sends what was ticked off, then shows the server's state — also where the server
+  /// did not take a tick, which no change event would ever correct. Out of reach, the
+  /// tick is taken back where it was made and the board is only looked at until the
+  /// server is back.
+  Future<void> _push() async {
+    if (_pushing) {
+      // Written as the last send ended: it goes out right after.
+      _pushAgain = true;
+      return;
+    }
+    _pushing = true;
+    _pushAgain = false;
+    final kiosk = ref.read(kioskRepositoryProvider);
+    try {
+      // Ticked again while one was on its way: that goes out too, before the board
+      // is loaded.
+      while (await kiosk.push(token)) {}
+    } on HiwiskiFailure catch (failure) {
+      if (ref.mounted) _offline(failure);
+      return;
+    } finally {
+      _pushing = false;
+    }
+    if (!ref.mounted) return;
+    if (_pushAgain) {
+      unawaited(_push());
+      return;
+    }
+    unawaited(_load());
   }
 
   /// The stream needs a ticket: an SSE connection cannot send a header along.

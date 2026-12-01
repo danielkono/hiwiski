@@ -637,6 +637,14 @@
       }
     }
   },
+  "boardReadOnly": "Keine Verbindung — nur zum Ansehen · Stand {time}",
+  "@boardReadOnly": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "pinboardBoardGone": "Die gewählte Pinnwand ist nicht mehr da — gelöscht, archiviert oder nicht mehr geteilt.",
   "widgetClock": "Uhr",
   "widgetCalendar": "Kalender",
