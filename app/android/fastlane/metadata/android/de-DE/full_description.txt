@@ -28,4 +28,4 @@ DEINE DATEN BLEIBEN BEI DIR
 • Fang allein auf einem Gerät an. Wenn die Familie mitmachen soll, richtest du deinen eigenen Hiwiski-Server ein – zum Beispiel auf einem NAS – und alles kommt mit.
 • Alle Daten lassen sich als verschlüsseltes Backup exportieren – kein Lock-in.
 
-Hiwiski ist ein Hobbyprojekt, frei für die private und nicht kommerzielle Nutzung. Mehr unter https://hiwiski.app
+Hiwiski ist ein Hobbyprojekt. Mehr unter https://hiwiski.app
