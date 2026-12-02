@@ -51,7 +51,7 @@ abstract class JooqCodegenTask : DefaultTask() {
         group = "build"
         description = "Generates jOOQ classes from the Flyway migrations against a Postgres in a container"
         packageName.convention("de.danielkononov.hiwiski.db.generated")
-        postgresImage.convention("postgres:18-alpine")
+        postgresImage.convention("postgres:19-alpine")
     }
 
     @TaskAction

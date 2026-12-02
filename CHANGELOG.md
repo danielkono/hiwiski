@@ -94,6 +94,17 @@ docs/releasing.md).
   goes back from one like after any update; the apps go back from a candidate only by
   being deleted and installed again.
 
+### Changed
+
+- **Postgres 19.** The compose file sets up a new server with Postgres 19 instead of
+  18; Hiwiski runs on both.
+
+  *Upgrade notes:* a server set up before needs nothing and stays on Postgres 18 — an
+  update changes only `HIWISKI_VERSION`. If you take this version's
+  `docker-compose.yml`, keep your line `image: postgres:18-alpine` in it: Postgres 19
+  does not start on the data of 18. Moving the database to 19 is optional, with a dump
+  and a restore; the website's update guide shows how, under *Postgres 19*.
+
 ### Fixed
 
 - The pictures on the wall tablet's widgets — a recipe's, a page's — show there. The

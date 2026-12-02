@@ -45,6 +45,51 @@ alter database hiwiski owner to hiwiski_app;
 3. In `.env`: rename `HIWISKI_DB_USER` and `HIWISKI_DB_PASSWORD` to `HIWISKI_DB_ADMIN_USER` and `HIWISKI_DB_ADMIN_PASSWORD`, keeping their values, and add `HIWISKI_DB_USER=hiwiski_app` and `HIWISKI_DB_PASSWORD=` with the new password.
 4. `docker compose up -d`.
 
+## Postgres 19 (optional)
+
+Since 2026.1.16 the compose file names Postgres 19. A server set up before stays on Postgres 18 and keeps working unchanged: an update changes only `HIWISKI_VERSION`. If you take a newer `docker-compose.yml` from a release, keep its line `image: postgres:18-alpine` — or move the database over.
+
+A new major version of Postgres does not take over the data of the one before: Postgres 19 does not start while the volume still holds the database of 18, and its log says *"there appears to be PostgreSQL data in: /var/lib/postgresql/18/docker"*. Moving takes a dump and a restore, a few minutes for a family; the app is not reachable meanwhile. In the instance's directory:
+
+1. Back up first (*Back up now*), then `docker compose stop app`.
+2. Dump the database, still with Postgres 18:
+
+   ```sh
+   docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > hiwiski-18.dump
+   ```
+
+   The file holds all of the family's data. It stays here until step 6.
+3. Stop Postgres and set the data of 18 aside in its volume, where it stays for the way back:
+
+   ```sh
+   docker compose stop postgres
+   docker compose run --rm --no-deps --entrypoint mv postgres /var/lib/postgresql/18/docker /var/lib/postgresql/18/before-19
+   ```
+
+4. Download the current `docker-compose.yml` from the release, or put `image: postgres:19-alpine` in yours, then `docker compose up -d postgres`: an empty Postgres 19 with the roles from your `.env`.
+5. Restore the dump and start the server:
+
+   ```sh
+   docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error' < hiwiski-18.dump
+   docker compose up -d
+   ```
+
+6. Once Hiwiski works as before, delete the dump and the old data:
+
+   ```sh
+   rm hiwiski-18.dump
+   docker compose run --rm --no-deps --entrypoint rm postgres -rf /var/lib/postgresql/18
+   ```
+
+**Back to Postgres 18**, before step 6: `docker compose stop app postgres`, then
+
+```sh
+docker compose run --rm --no-deps --entrypoint rm postgres -rf /var/lib/postgresql/19
+docker compose run --rm --no-deps --entrypoint mv postgres /var/lib/postgresql/18/before-19 /var/lib/postgresql/18/docker
+```
+
+`image: postgres:18-alpine` in `docker-compose.yml` again, and `docker compose up -d`. What was written after the move is not there.
+
 ## The apps
 
 Apps and server may be of different versions. Not every device has to update at once.

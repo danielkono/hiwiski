@@ -95,7 +95,7 @@ class. Gradle's `-q` hides the test summary: the results are in
 ```sh
 docker run -d --name hiwiski-dev-db -p 55432:5432 \
   -e POSTGRES_DB=hiwiski -e POSTGRES_USER=hiwiski -e POSTGRES_PASSWORD=hiwiski \
-  postgres:18-alpine
+  postgres:19-alpine
 ```
 
 The same major version as `deploy/docker-compose.yml`. The server migrates the schema
