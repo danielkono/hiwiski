@@ -10,6 +10,10 @@ in this repository and is checked like the code.
 | App Store | `app/ios/fastlane/metadata/{de-DE,en-US}/` — name, subtitle, promotional text, description, keywords, URLs |
 | Google Play | `app/android/fastlane/metadata/android/{de-DE,en-US}/` — title, short and full description |
 
+The apps are sold in the stores, and on Google Play the public tests' app and the paid
+one share one listing ([`releasing.md`](../releasing.md), "The paid app on Google
+Play"): no text may say the app is free.
+
 The release notes are the same text for every version: the app keeps growing, and
 what changed is on the website's "What's new" (`release_notes.txt`, and Play's
 `changelogs/default.txt`, which goes up with every build).
@@ -80,7 +84,7 @@ A release tag uploads the listing (`release.yml`, the jobs `store-*`):
 | | When | What |
 | --- | --- | --- |
 | `store-pictures` | every tag | draws the pictures, if the goldens, the store texts or the icon changed since the last release tag |
-| `store-play` | when they changed | `fastlane metadata` in `app/android`: texts, screenshots, feature graphic, icon |
+| `store-play` | when they changed | `fastlane metadata` in `app/android`: texts, screenshots, feature graphic, icon; for a release also `paid:true`, the paid app's, once it is set up |
 | `store-apple` | every tag | `fastlane metadata` in `app/ios`: texts and release notes of the new version, the screenshots when they changed |
 
 Apple keeps texts and pictures per version: the lane edits the version being
@@ -94,6 +98,7 @@ cd app && STORE_OUT=build/store flutter test test/store
 tool/store_pictures.py app/build/store          # where fastlane looks for them
 cd app/android && fastlane metadata check:true  # Play only checks
 cd app/android && fastlane metadata
+cd app/android && fastlane metadata paid:true  # the paid app
 cd app/ios && fastlane metadata version:2026.2.0 screenshots:true
 ```
 

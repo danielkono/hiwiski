@@ -12,6 +12,16 @@ TEST_TRACKS = {
   "preview" => "Public preview test",
 }.freeze
 
+# The app sold on Google Play: a second app in the Play Console, built from the same
+# code with an ID of its own (android/app/build.gradle.kts). The Appfile's package is
+# the free one, the public tests'. A lane given `paid:true` builds or lists this one
+# (docs/releasing.md, "The paid app on Google Play").
+PAID_PACKAGE = "de.danielkononov.hiwiski.paid"
+
+def paid?(options)
+  options[:paid].to_s == "true"
+end
+
 # A release's notes are changelogs/default.txt; a release candidate's point to the
 # website's preview page instead (changelogs/candidate.txt). supply takes the notes of a
 # version code from <code>.txt where there is one, so for a candidate the block runs with
@@ -41,6 +51,7 @@ end
 platform :android do
   # fastlane internal version:2026.2.0-dev.7 build:57
   # fastlane internal version:2026.2.0-dev.7 build:57 status:draft   -- while the app has never been rolled out
+  # fastlane internal version:2026.2.0 build:57 paid:true            -- the paid app, a release only
   #
   # Run by the release workflow, which passes the version it read from the tags and its
   # run number.
@@ -57,15 +68,25 @@ platform :android do
     # Play takes every version code once; the run number the build number comes from
     # rises with every run, so it does as long as every upload comes from one.
     version_code = version_code_from(options)
-    UI.message("Version #{version_name} (#{version_code})")
+
+    # The paid app gets releases only: its buyers are no testers, and Play would
+    # offer a candidate to them as soon as it reached production.
+    paid = paid?(options)
+    if paid && !version_name.match?(/\A\d+\.\d+\.\d+\z/)
+      UI.user_error!("version:#{version_name} is no release -- the paid app gets releases only")
+    end
+    package = paid ? PAID_PACKAGE : CredentialsManager::AppfileConfig.try_fetch_value(:package_name)
+    UI.message("#{package}: version #{version_name} (#{version_code})")
 
     Dir.chdir(APP_DIR) do
       sh("flutter", "build", "appbundle", "--release",
-         "--build-name=#{version_name}", "--build-number=#{version_code}")
+         "--build-name=#{version_name}", "--build-number=#{version_code}",
+         *(paid ? ["--android-project-arg=hiwiski.paid=true"] : []))
     end
 
     with_release_notes(version_name, version_code) do
       upload_to_play_store(
+        package_name: package,
         track: "internal",
         aab: BUNDLE,
         release_status: options[:status] || "completed",
@@ -122,20 +143,25 @@ platform :android do
 
   # fastlane metadata                 -- texts, screenshots, feature graphic and icon
   # fastlane metadata check:true      -- only ask Play whether it would take them
+  # fastlane metadata paid:true       -- the same listing for the paid app
   #
   # The store listing, no build: the texts from fastlane/metadata/android, the
   # pictures from its images/ folders (drawn by app/test/store, laid out by
-  # tool/store_pictures.py). Only pictures that changed are sent again.
+  # tool/store_pictures.py). Only pictures that changed are sent again. Both apps show
+  # the same listing, so nothing in it may say the app is free.
   desc "Upload the Google Play listing: texts, screenshots, feature graphic and icon"
   lane :metadata do |options|
+    package = paid?(options) ? PAID_PACKAGE : CredentialsManager::AppfileConfig.try_fetch_value(:package_name)
+
     # supply looks for a release on a track even when it sends no bundle and no
     # release notes, and the default track, production, has none while the app is in
     # testing. The listing belongs to the app, not to a release: any build will do,
     # so the newest on the internal track, where every build goes.
-    codes = google_play_track_version_codes(track: "internal")
-    UI.user_error!("No build on the internal track yet: fastlane internal first") if codes.empty?
+    codes = google_play_track_version_codes(package_name: package, track: "internal")
+    UI.user_error!("#{package} has no build on the internal track yet: fastlane internal first") if codes.empty?
 
     upload_to_play_store(
+      package_name: package,
       track: "internal",
       version_code: codes.max,
       skip_upload_apk: true,

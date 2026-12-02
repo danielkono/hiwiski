@@ -40,8 +40,10 @@ defaultContentLanguageInSubdir = true
     # the link offers it.
     test = 'https://testflight.apple.com/join/MhTFxGNk'
   [params.apps.android]
+    # The paid app's page, de.danielkononov.hiwiski.paid: the one sold is an app of its
+    # own on Google Play (docs/releasing.md, "The paid app on Google Play").
     store = ''
-    # Google Play's opt-in page; the same address serves a closed and an open test.
+    # The free app's opt-in page; the same address serves a closed and an open test.
     test = 'https://play.google.com/apps/testing/de.danielkononov.hiwiski'
     # A closed test admits only the members of this group, which anyone may join. Empty
     # once the test is open to everyone: the step that asks to join then disappears.
