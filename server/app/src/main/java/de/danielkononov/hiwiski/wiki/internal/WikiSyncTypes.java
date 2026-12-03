@@ -186,12 +186,21 @@ class WikiSyncTypes {
             }
 
             /**
-             * Whether the image was uploaded for this page (no reuse).
+             * Whether the image may be this page's: uploaded for it, or not uploaded yet
+             * (no reuse).
              *
              * <p>An image lives as long as its carrier, and who may see it follows the
              * carrier. Set on another page, the weekly cleanup took it away after a day
              * -- clearing that page's image too -- and readers of the other page who could
              * not see the carrier got a 404.
+             *
+             * <p>An id no image has yet is taken, as in a page's text: the app keeps a
+             * picture on the device first -- an import's recipe picture -- and uploads
+             * it under the id the field names once the page is on the server. Refused
+             * until then, the change stayed stuck on the device, and the upload, which
+             * waits for the page's changes to go through, never came. An upload under
+             * that id later meets the upload's own check: the page names the id, so a
+             * member who sees the page but may not change it cannot take it.
              */
             private boolean imageOf(UUID pageId, Object imageId) {
                 UUID image;
@@ -200,11 +209,12 @@ class WikiSyncTypes {
                 } catch (IllegalArgumentException notAnId) {
                     return false;
                 }
-                return db.fetchExists(db.selectOne()
+                var carrier = db.select(MEDIA.ITEM_TYPE, MEDIA.ITEM_ID)
                         .from(MEDIA)
                         .where(MEDIA.ID.eq(image))
-                        .and(MEDIA.ITEM_TYPE.eq(PAGE_TYPE))
-                        .and(MEDIA.ITEM_ID.eq(pageId)));
+                        .fetchOne();
+                return carrier == null
+                        || (PAGE_TYPE.equals(carrier.value1()) && pageId.equals(carrier.value2()));
             }
 
             /**

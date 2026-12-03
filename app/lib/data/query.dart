@@ -67,10 +67,38 @@ class Query<K, V> {
   }
 
   /// Fetches again every watched answer whose last fetch failed — an item the server
-  /// did not know yet, asked for before the sync had brought it there.
-  void refreshFailed() {
+  /// did not know yet, asked for before the sync had brought it there. One whose next
+  /// try is already waiting ([retryAfter]) is left to it.
+  ///
+  /// [rounds]: how often one answer is fetched again this way while it keeps
+  /// failing, each time with its tries anew; left out, as often as asked. Called
+  /// after every sync, an image that never comes would otherwise be asked for again
+  /// with every sync for as long as it is shown.
+  ///
+  /// [spread]: how long each one waits first. A pinboard whose pictures all failed
+  /// would otherwise ask for every one of them in the same moment.
+  void refreshFailed({int? rounds, Duration Function()? spread}) {
     for (final MapEntry(:key, :value) in [..._entries.entries]) {
-      if (value.failed && value.watchers.isNotEmpty) _load(key, value);
+      if (!value.failed || value.watchers.isEmpty || value.retry != null) {
+        continue;
+      }
+      if (rounds != null && value.rounds >= rounds) continue;
+      value
+        ..rounds += 1
+        ..tries = 0;
+      final Duration wait = spread?.call() ?? .zero;
+      // One under way may have been asked for before the server had it: it is
+      // fetched once more after it ([_load]).
+      if (value.loading || wait <= .zero) {
+        unawaited(_load(key, value));
+        continue;
+      }
+      // Waiting like a retry: cancelled with it when nobody watches any more, and not
+      // started twice.
+      value.retry = Timer(wait, () {
+        value.retry = null;
+        if (value.watchers.isNotEmpty) unawaited(_load(key, value));
+      });
     }
   }
 
@@ -88,6 +116,7 @@ class Query<K, V> {
       entry.last = (value: value);
       entry.failed = false;
       entry.tries = 0;
+      entry.rounds = 0;
       for (final watcher in [...entry.watchers]) {
         watcher.add(value);
       }
@@ -128,4 +157,8 @@ class _Entry<V> {
   /// The failed fetches in a row, and the next try waiting.
   int tries = 0;
   Timer? retry;
+
+  /// How often [Query.refreshFailed] has started the tries again since the last
+  /// answer.
+  int rounds = 0;
 }

@@ -259,8 +259,8 @@ class PageViewModel extends _$PageViewModel {
   /// — the editor puts them into the text at the cursor at once. They go up with the
   /// sync, after the page: offline too, and for a page not on the server yet.
   ///
-  /// Not so the recipe picture ([uploadImage]): the server only takes an `imageId` it
-  /// already has, while it reads nothing from the images in a text.
+  /// The recipe picture goes up at once instead ([uploadImage]): it is then on the
+  /// server before its field reaches the other devices.
   @command
   Future<List<String>> addContentImages(
     WikiPage page,

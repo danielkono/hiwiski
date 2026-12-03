@@ -133,8 +133,11 @@ sees, including the sharing filter.
 `hiwiski.*` properties (`platform/internal/HiwiskiProperties`). Every path is set
 explicitly; **the server does not start if a required variable is missing**, and names
 it (`MissingConfigurationFailureAnalyzer`), nor if the media or backup directory is not
-writable. The variables, for operators, are documented in `deploy/.env.example` and on
-the website's setup pages.
+writable. An image whose file is gone from the media directory while its row stays
+answers 404, and the log says so once per file (`MediaStore.present`): a directory
+emptied under the running server otherwise looked like an app that cannot load images.
+The variables, for operators, are documented in `deploy/.env.example` and on the
+website's setup pages.
 
 Instance settings that the administrator changes in the app (family name, time zone,
 key prefixes, retention, backup schedule) live in `instance_setting`, not in variables

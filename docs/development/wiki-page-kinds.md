@@ -42,8 +42,9 @@ class ContactKind implements WikiKind {
   Types: `text`, `integer`, `decimal`, `flag`, `uuid`, `json` (a list or object,
   replaced as a whole). **Names are unique across all kinds** — the server refuses to
   start otherwise — and never one of the page's columns (`title`, `content`, …).
-- `imageProperties()` — properties that hold an image uploaded for the page: checked
-  to be the page's own, kept by the weekly cleanup.
+- `imageProperties()` — properties that hold an image uploaded for the page: an
+  uploaded one is checked to be the page's own, one not uploaded yet is taken (an
+  import keeps its pictures on the device first); kept by the weekly cleanup.
 - `keyType()` — only for a range of numbers of its own (`REC-12`). Without it the kind
   counts as a page (`WIKI-3`). A range of its own needs an entry in `KeyedEntityType`,
   its setting key in `SettingKey`, the counter row in a migration and the prefix in the

@@ -158,6 +158,43 @@ class MediaIT {
         assertThat(own.getFirst().get("status")).isNotEqualTo("rejected");
     }
 
+    /**
+     * A recipe's picture the app kept on the device first -- an import's -- is named by
+     * its page before it is uploaded. Refused, the change stayed stuck on the device, and
+     * the picture, which goes up once the page's changes are through, never came.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void aPagesPictureMayArriveBeforeItsUpload() throws IOException {
+        var id = UUID.randomUUID();
+
+        var named = new SyncClient(rest, anna)
+                .push(SyncClient.mutation("WIKI_PAGE", recipe, null, Map.of("imageId", id.toString())));
+        assertThat(named.getFirst().get("status")).isEqualTo("applied");
+
+        // Ben reads the recipe and so knows the id: he may not take it for a page of his.
+        rest.put()
+                .uri("/api/v1/items/WIKI_PAGE/" + recipe + "/shares")
+                .headers(anna.auth())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("shares", java.util.List.of(Map.of(
+                        "subjectType", "MEMBER", "subjectId", ben.memberId().toString(), "level", "READ"))))
+                .exchange()
+                .expectStatus()
+                .is2xxSuccessful();
+        var bens = UUID.randomUUID();
+        new SyncClient(rest, ben).push(SyncClient.mutation("WIKI_PAGE", bens, null, Map.of("title", "Bens Seite")));
+        upload(ben, "WIKI_PAGE", bens, id, png(10, 10))
+                .expectStatus()
+                .isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("media.id_taken");
+
+        upload(anna, "WIKI_PAGE", recipe, id, png(20, 20)).expectStatus().isCreated();
+        rest.get().uri("/api/v1/images/" + id).headers(ben.auth()).exchange().expectStatus().isOk();
+    }
+
     /** One's own picture: uploaded with oneself as carrier, set on the profile, seen by all. */
     @Test
     @SuppressWarnings("unchecked")

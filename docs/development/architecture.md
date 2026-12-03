@@ -524,10 +524,16 @@ photos still take a moment to be read in (on an iPhone they are converted first)
 meanwhile "Save" is greyed out (`MarkdownTextController.addingImagesAnywhere`), and
 every save of a text waits for `MarkdownTextController.imagesAdded` as well. Until an
 image is up, it counts among the changes waiting, which signing out names. Another
-device that shows the text before the upload shows the image as missing until the item
-is opened again. A recipe's picture is uploaded at once instead: the server checks that
-a field's image exists when the field arrives, while it reads nothing from the images in
-a text.
+device that shows the text before the upload shows the image as missing and asks for it
+again, ever less often, for about five minutes (`imageRetryAfter`, each wait a little
+longer by chance, so a page's images do not come back all at once); an image that got
+no answer at all — a connection that broke off on the way — is asked for again the same
+way. Once those tries are over, each sync asks once more for the images still shown that
+gave up, a few times per image and each a moment apart (`MediaRepository.refreshFailed`);
+the wall tablet does so with each load of its board. A recipe's picture is uploaded at
+once instead, so that it is on the server before its field reaches the other devices.
+An import keeps it on the device like a text's images: the server takes a field naming
+an image that is not uploaded yet, and refuses only one that belongs to another item.
 
 **Colors are tokens** (`BLUE`, `RUST`, `VIOLET`, `GREEN`, `PINK`, `OCHRE`, `TEAL`,
 `SLATE`), never color values: the client maps each to a color for the light and the dark
