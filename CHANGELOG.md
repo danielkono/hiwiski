@@ -124,6 +124,22 @@ docs/releasing.md).
 - A picture added on another device shows as soon as its upload is through, instead of
   an error until the app was reloaded; and a picture or a backup that cannot be loaded
   says why, instead of "The server had a problem".
+- **Pictures on pinboards and in the recipe overview come back by themselves.** One
+  whose connection broke off on the way — the phone changed networks or came back from
+  the background — showed an error sign until the page was opened again; it is now
+  asked for again, a few times and a little apart, like one not uploaded yet. A picture
+  uploaded only after those tries were over shows after the next sync, and on the wall
+  tablet with its next update, instead of never while the page stayed open.
+- **An imported recipe's picture reaches the other devices.** The server refused the
+  picture until it was uploaded, and the app uploaded it only once the recipe had gone
+  through: the change stayed stuck, and the picture showed only on the device that
+  imported it. A recipe stuck like this goes through with *Try again* under *Not
+  applied*, once the server runs this version.
+- **The server's log names a picture whose file is gone.** A picture whose file was
+  missing from the media directory — a volume not mounted, or a folder the system
+  cleans — answered like one that never existed: the apps showed an error sign, and
+  the log said nothing. It now says once per file which one is missing and in which
+  directory it was looked for; a backup brings the files back.
 - **Apply anyway** on a conflict about something deleted on the device since no longer
   brings it back — for everyone, once it synced. The conflict is simply settled, as it
   is for something no longer shared with you.

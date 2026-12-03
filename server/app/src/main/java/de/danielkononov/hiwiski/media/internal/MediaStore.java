@@ -14,11 +14,14 @@ import java.time.Instant;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -31,6 +34,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 class MediaStore {
+
+    private static final Logger log = LoggerFactory.getLogger(MediaStore.class);
 
     /** "Two sizes: the original and a preview (longest edge 640)." */
     static final int PREVIEW_EDGE = 640;
@@ -49,6 +54,9 @@ class MediaStore {
     private static final Set<String> TYPES = Set.of("image/jpeg", "image/png", "image/gif", "image/webp");
 
     private final Path root;
+
+    /** The files already said to be missing, so the log says it once per file. */
+    private final Set<Path> reportedMissing = ConcurrentHashMap.newKeySet();
 
     MediaStore(@Value("${hiwiski.media-path}") String mediaPath) {
         this.root = Path.of(mediaPath);
@@ -99,6 +107,33 @@ class MediaStore {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /**
+     * Whether {@code file}, an original or a preview of this store, is there to be
+     * served.
+     *
+     * <p>One that is not, while its row still points to it, answers 404 like an image
+     * that never existed -- and nothing said why. A media directory emptied under the
+     * server (a volume not mounted, a folder under {@code /tmp} that the system cleans)
+     * left every image failing in the apps, with a quiet log. Said once per file, not
+     * on every load: the apps ask again for an image that failed, many times.
+     */
+    boolean present(Path file) {
+        if (Files.isRegularFile(file)) {
+            // Back again -- from a backup, say: should it go once more, that is said too.
+            if (!reportedMissing.isEmpty()) {
+                reportedMissing.remove(file);
+            }
+            return true;
+        }
+        if (reportedMissing.add(file)) {
+            log.warn(
+                    "media: the file {} of a stored image is missing from {}; the image answers 404 until it is back",
+                    file.getFileName(),
+                    root.toAbsolutePath());
+        }
+        return false;
     }
 
     Path original(String sha256) {

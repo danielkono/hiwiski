@@ -13,7 +13,10 @@ import java.nio.file.Path;
 import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 class MediaStoreTest {
 
@@ -34,6 +37,31 @@ class MediaStoreTest {
         crc.update(bytes, 12, 17);
         ByteBuffer.wrap(bytes, 29, 4).putInt((int) crc.getValue());
         return bytes;
+    }
+
+    /**
+     * A file gone while its row stays answers 404 like an image that never existed: the
+     * log says why -- once, however often the apps ask again, and once more should it go
+     * again after coming back.
+     */
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void aMissingFileIsSaidInTheLogOnce(CapturedOutput output) throws IOException {
+        var store = new MediaStore(root.toString());
+        var stored = store.put(png(20, 20));
+        var file = store.original(stored.sha256());
+        var bytes = Files.readAllBytes(file);
+        Files.delete(file);
+
+        assertThat(store.present(file)).isFalse();
+        assertThat(store.present(file)).isFalse();
+        assertThat(output.getOut().split(stored.sha256(), -1)).hasSize(2);
+
+        Files.write(file, bytes);
+        assertThat(store.present(file)).isTrue();
+        Files.delete(file);
+        assertThat(store.present(file)).isFalse();
+        assertThat(output.getOut().split(stored.sha256(), -1)).hasSize(3);
     }
 
     @Test

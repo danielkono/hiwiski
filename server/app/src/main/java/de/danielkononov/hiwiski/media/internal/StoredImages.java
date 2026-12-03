@@ -31,7 +31,7 @@ class StoredImages implements Images {
         // large one.
         var made = preview ? store.preview(row.getSha256()) : null;
         var file = made != null ? made : store.original(row.getSha256());
-        if (!java.nio.file.Files.isRegularFile(file)) {
+        if (!store.present(file)) {
             return Optional.empty();
         }
         String type = made != null ? MediaStore.PREVIEW_TYPE : row.getContentType();
