@@ -10,10 +10,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiwiski/app/background_sync.dart';
 import 'package:hiwiski/app/data_providers.dart';
+import 'package:hiwiski/app/repositories.dart';
 import 'package:hiwiski/core/api/generated/export.dart';
 import 'package:hiwiski/core/api/hiwiski_api.dart';
 import 'package:hiwiski/core/api/hiwiski_failure.dart';
 import 'package:hiwiski/core/db/hiwiski_database.dart';
+import 'package:hiwiski/core/platform/reminder_scheduler.dart';
 import 'package:hiwiski/core/sync/entity_codec.dart';
 import 'package:hiwiski/domain/common/server_address.dart';
 import 'package:hiwiski/core/storage/local_settings.dart';
@@ -34,6 +36,7 @@ void main() {
   late HiwiskiDatabase db;
   late _FakeServer server;
   late _Tokens tokens;
+  late RecordingReminders reminders;
   late ProviderContainer container;
 
   setUp(() async {
@@ -42,6 +45,7 @@ void main() {
     db = HiwiskiDatabase(NativeDatabase.memory());
     server = _FakeServer();
     tokens = _Tokens();
+    reminders = RecordingReminders();
     final api = HiwiskiApi(tokens: tokens, baseUrl: 'http://hiwiski.test');
     api.dio.httpClientAdapter = server;
     container = ProviderContainer(
@@ -50,6 +54,8 @@ void main() {
         localSettingsProvider.overrideWithValue(settings),
         tokenStoreProvider.overrideWithValue(tokens),
         hiwiskiApiProvider.overrideWithValue(api),
+        reminderSchedulerProvider.overrideWithValue(reminders),
+        deviceTimeZoneProvider.overrideWithValue('Europe/Berlin'),
         sessionFrom(_signedIn),
       ],
     );
@@ -234,6 +240,105 @@ void main() {
     expect(tokens.token, isNull);
     expect(await db.select(db.outboxEntries).get(), isEmpty);
     expect(await db.owner, isNull);
+  });
+
+  // A reminder names its event: it used to ring after signing out, set by the
+  // member who had left.
+  test('signing out takes the reminders off the device', () async {
+    await container.read(reminderRepositoryProvider).initialize();
+
+    await container.read(sessionStoreProvider).signOut();
+
+    expect(reminders.removals, equals(1));
+  });
+
+  // Account → Customize: "Keep reminders after signing out".
+  test('signing out keeps the reminders if chosen so', () async {
+    await container
+        .read(localSettingsProvider)
+        .setKeepRemindersAfterSignOut(true);
+    // Clearing an event is a change the reminders followed: they were scheduled
+    // anew from the empty tables a moment after signing out.
+    await db
+        .into(db.events)
+        .insert(
+          EventsCompanion.insert(id: 'e1', ownerId: 'anna', calendarId: 'c1'),
+        );
+    await container.read(reminderRepositoryProvider).initialize();
+    reminders.scheduled = [_dentist];
+
+    await container.read(sessionStoreProvider).signOut();
+    await Future<void>.delayed(const Duration(seconds: 3));
+
+    expect(reminders.removals, isZero);
+    expect(reminders.scheduled, equals([_dentist]));
+  });
+
+  // The demo's reset: the data goes, the session does not.
+  test('clearing the data of a session that goes on leaves its reminders '
+      'following the tables', () async {
+    await container.read(reminderRepositoryProvider).initialize();
+    reminders.scheduled = [_dentist];
+
+    await container.read(sessionStoreProvider).clearLocalData();
+    await db
+        .into(db.events)
+        .insert(
+          EventsCompanion.insert(id: 'e1', ownerId: 'anna', calendarId: 'c1'),
+        );
+    await Future<void>.delayed(const Duration(seconds: 3));
+
+    expect(reminders.removals, isZero);
+    expect(
+      reminders.scheduled,
+      isEmpty,
+      reason: 'scheduled anew from the tables, which hold no reminder',
+    );
+  });
+
+  test('without a session that set any, the reminders of an earlier run go '
+      'all the same', () async {
+    await container.read(sessionStoreProvider).signOut();
+
+    expect(reminders.removals, equals(1));
+  });
+
+  // Another family's server, or a device that may be lost: nothing of the member
+  // stays, whatever they chose for signing out.
+  test(
+    'forgetting the server takes the reminders along, kept or not',
+    () async {
+      await container
+          .read(localSettingsProvider)
+          .setKeepRemindersAfterSignOut(true);
+
+      await container.read(sessionStoreProvider).forgetServer();
+      expect(reminders.removals, equals(1));
+    },
+  );
+
+  test(
+    'a wipe on lost access takes the reminders along, kept or not',
+    () async {
+      await container
+          .read(localSettingsProvider)
+          .setKeepRemindersAfterSignOut(true);
+      await container.read(localSettingsProvider).setWipeOnAccessLost(true);
+
+      await container.read(sessionStoreProvider).signedOutElsewhere();
+
+      expect(reminders.removals, equals(1));
+    },
+  );
+
+  test('a locked device keeps its reminders', () async {
+    await container.read(sessionStoreProvider).signedOutElsewhere();
+
+    expect(
+      container.read(sessionProvider).stage,
+      equals(SessionStage.accessLost),
+    );
+    expect(reminders.removals, isZero);
   });
 
   // The default: locked, not cleared — the change made meanwhile waits for the
@@ -521,6 +626,15 @@ void main() {
 }
 
 const _instance = '00000000-0000-0000-0000-00000000000a';
+
+/// A reminder the session had set.
+final _dentist = PendingReminder(
+  id: 1,
+  title: 'Dentist',
+  body: 'tomorrow, 10:00',
+  when: DateTime(2099, 1, 1, 9, 30),
+  payload: 'e1',
+);
 
 Map<String, dynamic> _list(String id, String name) => {
   'seq': 8,

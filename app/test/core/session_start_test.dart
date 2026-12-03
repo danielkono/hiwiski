@@ -14,6 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/fakes.dart';
+
 /// **Whoever was signed in starts signed in.**
 ///
 /// The start used to wait for the handshake on the sign-in screen: online it flickered,
@@ -23,6 +25,7 @@ void main() {
   late HiwiskiDatabase db;
   late _FakeServer server;
   late _Tokens tokens;
+  late RecordingReminders reminders;
 
   const handshake = {
     'apiVersion': 'v1',
@@ -64,6 +67,7 @@ void main() {
         localSettingsProvider.overrideWithValue(settings),
         tokenStoreProvider.overrideWithValue(tokens),
         hiwiskiApiProvider.overrideWithValue(api),
+        reminderSchedulerProvider.overrideWithValue(reminders),
       ],
     );
     addTearDown(container.dispose);
@@ -87,6 +91,7 @@ void main() {
     db = HiwiskiDatabase(NativeDatabase.memory());
     server = _FakeServer(handshake: handshake, session: session);
     tokens = _Tokens('token');
+    reminders = RecordingReminders();
   });
 
   tearDown(() => db.close());
@@ -327,6 +332,8 @@ void main() {
     expect(await db.select(db.todoLists).get(), isEmpty);
     expect(await db.owner, isNull);
     expect(container.read(localSettingsProvider).lostSession, isNull);
+    // Started locked, nothing scheduled any: those of the run before go.
+    expect(reminders.removals, equals(1));
   });
 }
 

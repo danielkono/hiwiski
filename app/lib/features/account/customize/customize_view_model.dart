@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../app/repositories.dart';
 import '../../../app/stores.dart';
 
 part 'customize_view_model.g.dart';
@@ -18,6 +19,13 @@ class const CustomizeState({
   /// Whether there is access to lose: without a server the device
   /// never signs itself out, and the choice is left out.
   final bool signsOut = true,
+
+  /// Whether the reminders already set stay on the device after signing out.
+  final bool keepRemindersAfterSignOut = false,
+
+  /// Whether this device sets reminders at all — the browser does not, and the
+  /// choice about keeping them is left out there.
+  final bool setsReminders = true,
 
   /// Whether ticked-off rows move to the bottom of a task or shopping list.
   required final bool doneLast,
@@ -60,8 +68,13 @@ class CustomizeViewModel extends _$CustomizeViewModel {
     final formattedEditor = ref.watch(
       preferencesProvider.select((p) => p.formattedEditor),
     );
+    final keepReminders = ref.watch(
+      preferencesProvider.select((p) => p.keepRemindersAfterSignOut),
+    );
     return CustomizeState(
       signsOut: ref.watch(sessionProvider.select((s) => s.hasServer)),
+      keepRemindersAfterSignOut: keepReminders,
+      setsReminders: ref.watch(reminderRepositoryProvider).supported,
       keepFilters: keepFilters,
       wipeOnAccessLost: wipe,
       doneLast: doneLast,
@@ -100,4 +113,7 @@ class CustomizeViewModel extends _$CustomizeViewModel {
 
   Future<void> setWipeOnAccessLost(bool wipe) =>
       ref.read(preferencesStoreProvider).setWipeOnAccessLost(wipe);
+
+  Future<void> setKeepRemindersAfterSignOut(bool keep) =>
+      ref.read(preferencesStoreProvider).setKeepRemindersAfterSignOut(keep);
 }

@@ -17,6 +17,9 @@ class _NoScheduler implements ReminderScheduler {
   Future<void> replaceAll(List<PendingReminder> reminders) async {}
 
   @override
+  Future<void> removeAll() async {}
+
+  @override
   Stream<String> get opened => const .empty();
 
   @override
