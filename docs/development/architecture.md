@@ -32,7 +32,7 @@ When a choice seems odd, it usually serves one of these.
 | Client routing | go_router with typed routes | a typo in a path is a compile error |
 | Server | Spring Boot 4, Java 25 | |
 | Server modules | Spring Modulith | module boundaries are checked in the build |
-| Database | PostgreSQL 18 | full-text search, JSONB, transactional DDL, a row lock for the sequence counter |
+| Database | PostgreSQL 19 | full-text search, JSONB, transactional DDL, a row lock for the sequence counter |
 | Data access | jOOQ, generated from the schema | SQL as written, no ORM behaviour to switch off |
 | Migrations | Flyway | |
 | Contract | OpenAPI, code generated on both sides | one source for both ends of every call |
@@ -362,8 +362,13 @@ passwords, and their own is reset in the container
 
 A **dashboard** (the wall tablet's board) is opened without a sign-in at an address with
 a token. The token is a restricted session of the board's owner: it sees what the owner
-sees, limited to what is on the board. A **calendar feed** (`/ics/{token}.ics`) works the
-same way for the chosen calendars. That is why boards, widgets, feeds and list orders
+sees, limited to what is on the board. A board that shows a pinboard also ticks off
+under its address — the tasks of the lists its link elements point to, and nothing but
+their check-off fields, however much more the owner may (`pushToBoard`, through the
+sync's own push in the owner's name, so the owner's level, the archive and conflicts
+apply as on their phone). Under the same address the tablet fetches the images of
+what the board shows, on its tiles or its pinboard, and members' pictures. A **calendar
+feed** (`/ics/{token}.ics`) works the same way for the chosen calendars. That is why boards, widgets, feeds and list orders
 cannot be shared — the server refuses it — and sync delivers their tokens to the owner's
 devices only.
 
@@ -485,7 +490,7 @@ reaches back as far as the log does, and says so.
 | `wiki_page` | `parent_id` (any depth; `null` is a root), `position`, `kind`, `title`, `content` (Markdown), `tags`, `properties` (what the kind adds), archive fields |
 | `wiki_revision` | REST only; `kind` `SAVE` or `CONFLICT` |
 | `pinboard_node`, `pinboard_edge` | a pinboard's elements and the connections between them, items of their own in their page (`page_id`, the container whose share they inherit), so that each field of each element has its own conflict; they go and come back with their page and have no entry of their own in the trash. An element: `kind` (`PLAIN`, `NOTE`, `IMAGE`, `LINK`, `MEMBER`, `DRAWING` — one stroke drawn by hand), `x`, `y`, `width`, `height`, `layer` (a fraction, so a step up or down writes one element), `text` (a picture element's picture as a Markdown image, as in a page's text), `target` (a link element's item; a member element's member as `hiwiski://member/<id>`, which is no link of the page), `link_view` (`TITLE` or `CONTENT`), `color`, `shape`, `text_size`, `text_color`, `points` and `stroke_width` (a stroke's points across its element, so it scales with it, and its thickness; a stroke's `shape` names what it was drawn as — `RECTANGLE`, `ELLIPSE`, `TRIANGLE`, `DIAMOND`, `LINE`, `ARROW` — and makes it resizable, empty: freehand), `rotation` (whole degrees 0–359 clockwise about the centre; connections still meet the unturned outline), `text_align` (where a note's text stands: `TOP_LEFT` … `CENTER` … `BOTTOM_RIGHT`, nine in all; empty: top left), `text_flow` (what a note's lines fill: `BOX`, the largest box inside its shape, or `SHAPE`, the shape itself, each line as wide as the shape at its height; empty: `BOX`). `text_size` is `S`, `M`, `L`, `XL` or a size of its own in logical pixels (`"18"`, 4 to 400). A connection: `from_id`, `to_id`, `text`, `color`, `stroke_width`, `line` (`SOLID`, `DASHED`, `DOTTED`) and `arrows` (`NONE`, `END`, `START`, `BOTH`) — names in capitals, an unknown one drawn plain; both ends living elements of its page, checked on every write. |
-| `board`, `widget` | one start board and one dashboard per member, created on first open; `layout` `FLOW` or `GRID`; the dashboard's `token`. A widget kind the app does not know shows a placeholder. |
+| `board`, `widget` | one start board and one dashboard per member, created on first open; `layout` `FLOW` or `GRID`; the dashboard's `token`; `pinboard_id`, a pinboard shown instead of the tiles, which stay on the board ([`pinboard.md`](pinboard.md), "On a board"). A widget kind the app does not know shows a placeholder. |
 | `product`, `aisle` | the shopping list's catalog and categories — the only domain data **without an owner**, shared by the family. Built-in categories have a `key`, own ones a `name`; built-in ones are hidden, never deleted. Over REST, not sync. |
 | `media` | images: owner, content type, size, dimensions, `sha256` (stored once), and the item they are attached to. The bytes are files under `HIWISKI_MEDIA_PATH`. |
 
@@ -519,10 +524,16 @@ photos still take a moment to be read in (on an iPhone they are converted first)
 meanwhile "Save" is greyed out (`MarkdownTextController.addingImagesAnywhere`), and
 every save of a text waits for `MarkdownTextController.imagesAdded` as well. Until an
 image is up, it counts among the changes waiting, which signing out names. Another
-device that shows the text before the upload shows the image as missing until the item
-is opened again. A recipe's picture is uploaded at once instead: the server checks that
-a field's image exists when the field arrives, while it reads nothing from the images in
-a text.
+device that shows the text before the upload shows the image as missing and asks for it
+again, ever less often, for about five minutes (`imageRetryAfter`, each wait a little
+longer by chance, so a page's images do not come back all at once); an image that got
+no answer at all — a connection that broke off on the way — is asked for again the same
+way. Once those tries are over, each sync asks once more for the images still shown that
+gave up, a few times per image and each a moment apart (`MediaRepository.refreshFailed`);
+the wall tablet does so with each load of its board. A recipe's picture is uploaded at
+once instead, so that it is on the server before its field reaches the other devices.
+An import keeps it on the device like a text's images: the server takes a field naming
+an image that is not uploaded yet, and refuses only one that belongs to another item.
 
 **Colors are tokens** (`BLUE`, `RUST`, `VIOLET`, `GREEN`, `PINK`, `OCHRE`, `TEAL`,
 `SLATE`), never color values: the client maps each to a color for the light and the dark

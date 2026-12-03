@@ -13,6 +13,7 @@ import '../../features/archive/view/archive_screen.dart';
 import '../../features/board/dashboard/view/dashboard_screen.dart';
 import '../../features/board/kiosk/view/kiosk_screen.dart';
 import '../../features/board/start/view/start_screen.dart';
+import '../../features/board/start_setup/view/start_setup_screen.dart';
 import '../../features/calendar/event/view/event_screen.dart';
 import '../../features/calendar/manage_calendars/view/manage_calendars_screen.dart';
 import '../../features/calendar/overview/view/calendar_overview_screen.dart';
@@ -123,7 +124,10 @@ abstract class HiwiskiRootRouteData extends HiwiskiRouteData {
         TypedGoRoute<DevicesRoute>(path: 'devices'),
         TypedGoRoute<TagsRoute>(path: 'tags'),
         TypedGoRoute<CategoriesRoute>(path: 'categories'),
-        TypedGoRoute<CustomizeRoute>(path: 'customize'),
+        TypedGoRoute<CustomizeRoute>(
+          path: 'customize',
+          routes: [TypedGoRoute<StartSetupRoute>(path: 'start')],
+        ),
         TypedGoRoute<HomeWidgetsRoute>(path: 'home-widgets'),
         TypedGoRoute<ArchiveRoute>(path: 'archive'),
         TypedGoRoute<TrashRoute>(path: 'trash'),
@@ -320,6 +324,15 @@ class CustomizeRoute extends HiwiskiRouteData with $CustomizeRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const CustomizeScreen();
+}
+
+/// Setting up the start page: its tiles, or a pinboard instead.
+class StartSetupRoute extends HiwiskiRouteData with $StartSetupRoute {
+  const StartSetupRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const StartSetupScreen();
 }
 
 /// What the home screen widgets of this device show.

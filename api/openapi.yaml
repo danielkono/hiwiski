@@ -89,6 +89,11 @@ tags:
   - name: dashboard
     description: |
       The wall tablet board under its own address -- without login.
+  - name: boardImages
+    description: |
+      The images of what a board shows, under the board's address. Excluded from the
+      Dart generation for the same reason as `images`: a binary body becomes
+      `dart:io File` there.
   - name: search
     description: |
       Search across everything the asker may see -- and the history of an item.
@@ -226,6 +231,12 @@ paths:
     $ref: './paths/dashboard.yaml#/PublicBoardTicket'
   /api/v1/boards/{token}/content:
     $ref: './paths/dashboard.yaml#/PublicBoardContent'
+  /api/v1/boards/{token}/push:
+    $ref: './paths/dashboard.yaml#/PublicBoardPush'
+  /api/v1/boards/{token}/images/{id}:
+    $ref: './paths/dashboard.yaml#/PublicBoardImage'
+  /api/v1/boards/{token}/images/{id}/preview:
+    $ref: './paths/dashboard.yaml#/PublicBoardImagePreview'
 
   /api/v1/search:
     $ref: './paths/search.yaml#/Search'

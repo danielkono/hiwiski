@@ -18,6 +18,7 @@ import '../../../../core/ui/states.dart';
 import '../../../../domain/board/board_items.dart';
 import '../../../../domain/board/widget_kinds.dart';
 import '../../view/board_grid.dart';
+import '../../view/board_pinboard_field.dart';
 import '../../widget_config/view/widget_config_sheet.dart';
 import '../../widget_tile/view/widget_tile.dart';
 import '../dashboard_view_model.dart';
@@ -58,18 +59,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           data: (state) {
             final l = L.of(context);
             final padding = Breakpoint.of(context).pagePadding;
+            // A pinboard shown instead: the tiles stay on the board, out of sight here
+            // as on the wall, until the choice goes back to them.
+            final tiles = state.board.pinboardId == null;
             return HiwiskiPage(
               header: PageHeader(
                 title: l.boardDashboard,
                 onBack: () => Navigator.of(context).pop(),
                 trailing: [
-                  IconButton(
-                    icon: Icon(
-                      _arranging ? HiwiskiSymbols.check : HiwiskiSymbols.tune,
+                  if (tiles)
+                    IconButton(
+                      icon: Icon(
+                        _arranging ? HiwiskiSymbols.check : HiwiskiSymbols.tune,
+                      ),
+                      tooltip: _arranging ? l.boardDone : l.boardArrange,
+                      onPressed: () => setState(() => _arranging = !_arranging),
                     ),
-                    tooltip: _arranging ? l.boardDone : l.boardArrange,
-                    onPressed: () => setState(() => _arranging = !_arranging),
-                  ),
                 ],
               ),
               body: ListView(
@@ -82,12 +87,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     serverAddress: state.serverAddress,
                   ),
                   const Divider(height: HiwiskiMetrics.space32),
-                  _Columns(board: state.board),
-                  const SizedBox(height: HiwiskiMetrics.space16),
-                  _Grid(state: state, arranging: _arranging),
+                  BoardPinboardField(
+                    pinboards: state.pinboards,
+                    selected: state.board.pinboardId,
+                    onSelected: (pageId) => ref
+                        .read(dashboardViewModelProvider.notifier)
+                        .setPinboard(state.board, pageId),
+                  ),
+                  if (tiles) ...[
+                    const Divider(height: HiwiskiMetrics.space32),
+                    _Columns(board: state.board),
+                    const SizedBox(height: HiwiskiMetrics.space16),
+                    _Grid(state: state, arranging: _arranging),
+                  ],
                 ],
               ),
-              floatingActionButton: const _AddMenu(),
+              floatingActionButton: tiles ? const _AddMenu() : null,
             );
           },
         );

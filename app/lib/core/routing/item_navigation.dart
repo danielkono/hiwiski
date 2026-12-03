@@ -12,6 +12,7 @@ import '../../features/todo/list/view/todo_list_body.dart';
 import '../../features/wiki/pinboard/view/pinboard_screen.dart';
 import '../../features/wiki/page/view/page_preview.dart';
 import '../theme/hiwiski_metrics.dart';
+import '../ui/board_reading.dart';
 import '../common/wire.dart';
 import 'leave_for_target.dart';
 import 'navigation_view_model.dart';
@@ -34,6 +35,9 @@ Future<void> openLinkTarget(
   LinkItem target, {
   VoidCallback? leave,
 }) {
+  // On the wall tablet's board nothing opens — whatever inside it asks: it has no way
+  // back from a preview nobody closes.
+  if (BoardReading.within(context)) return Future.value();
   // The page's context, not the sheet's: the sheet is closed before the jump, and
   // its context goes with it.
   final page = Navigator.of(context, rootNavigator: true).context;
@@ -236,7 +240,11 @@ class _GrowFrom extends StatelessWidget {
 }
 
 /// The jump into the view of an occurrence.
-void openOccurrence(BuildContext context, Occurrence occurrence) => EventRoute(
-  eventId: occurrence.event.id,
-  at: occurrence.start.toIso8601String(),
-).go(context);
+void openOccurrence(BuildContext context, Occurrence occurrence) {
+  // On the wall tablet's board nothing opens: it has no way back from the event.
+  if (BoardReading.within(context)) return;
+  EventRoute(
+    eventId: occurrence.event.id,
+    at: occurrence.start.toIso8601String(),
+  ).go(context);
+}

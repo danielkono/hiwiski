@@ -600,7 +600,7 @@ jobs:
 
       # fastlane and every gem under it as app/Gemfile.lock names them, checksums
       # included; `frozen` fails the run rather than resolve anything anew.
-      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+      - uses: ruby/setup-ruby@78c62f2208e480ce3d5ae4dfd9b9e181acf48b63 # v1.344.0
         with:
           ruby-version: ${{ env.RUBY_VERSION }}
           working-directory: app
@@ -636,6 +636,95 @@ jobs:
           done) &
           trap 'kill $!' EXIT
           bundle exec fastlane internal version:"$VERSION" build:"$BUILD_NUMBER"
+
+  # The paid app on Google Play (docs/releasing.md, "The paid app on Google Play"): the
+  # job android's build with the paid app's ID, to that app's internal track. Releases
+  # only -- Play would offer a candidate to buyers once it reached production -- and only
+  # once the repository variable PLAY_PAID_APP is `true`: until the app exists in the
+  # Play Console with a first build uploaded there by hand, Play refuses every upload.
+  # Production is the Play Console's. A job of its own, so that its failure stops
+  # neither the public tests nor the GitHub release: run it again on its own. The steps
+  # are the job android's; their reasons are given there.
+  android-paid:
+    name: Android, paid app
+    needs: version
+    if: github.ref_type == 'tag' && needs.version.outputs.candidate != 'true' && vars.PLAY_PAID_APP == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: play
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      BUILD_NUMBER: ${{ needs.version.outputs.build-number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Flutter version
+        id: flutter-version
+        run: echo "version=$(jq -r .flutter app/.fvmrc)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ steps.flutter-version.outputs.version }}
+          channel: stable
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          cache-disabled: true
+
+      - name: Generate code
+        working-directory: app
+        run: |
+          flutter pub get --enforce-lockfile
+          dart run swagger_parser
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Keys
+        env:
+          UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          umask 077
+          printf '%s' "$UPLOAD_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          printf '%s' "$PLAY_SERVICE_ACCOUNT" > "$RUNNER_TEMP/play.json"
+          printf '%s\n' \
+            "storeFile=$RUNNER_TEMP/upload.jks" \
+            "storePassword=$UPLOAD_KEYSTORE_PASSWORD" \
+            "keyAlias=$UPLOAD_KEY_ALIAS" \
+            "keyPassword=$UPLOAD_KEY_PASSWORD" \
+            > app/android/key.properties
+          printf '%s\n' "HIWISKI_PLAY_KEY=$RUNNER_TEMP/play.json" >> "$GITHUB_ENV"
+
+      - uses: ruby/setup-ruby@78c62f2208e480ce3d5ae4dfd9b9e181acf48b63 # v1.344.0
+        with:
+          ruby-version: ${{ env.RUBY_VERSION }}
+          working-directory: app
+
+      - name: fastlane
+        working-directory: app
+        run: |
+          bundle config set --global path "$RUNNER_TEMP/bundle"
+          bundle config set --global frozen true
+          bundle install
+
+      - name: Gradle memory
+        run: |
+          mkdir -p "${GRADLE_USER_HOME:=$HOME/.gradle}"
+          printf '%s\n' \
+            "org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g" \
+            "kotlin.compiler.execution.strategy=in-process" \
+            >> "$GRADLE_USER_HOME/gradle.properties"
+
+      - name: Build and upload
+        working-directory: app/android
+        run: bundle exec fastlane internal version:"$VERSION" build:"$BUILD_NUMBER" paid:true
 
   # On macOS, whose minutes count ten times while the repository is private. Signing
   # needs no Apple ID: match reads the distribution certificate and profile from the
@@ -704,7 +793,7 @@ jobs:
             "GIT_SSH_COMMAND=ssh -i $RUNNER_TEMP/match_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts" \
             >> "$GITHUB_ENV"
 
-      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+      - uses: ruby/setup-ruby@78c62f2208e480ce3d5ae4dfd9b9e181acf48b63 # v1.344.0
         with:
           ruby-version: ${{ env.RUBY_VERSION }}
           working-directory: app
@@ -754,7 +843,7 @@ jobs:
           printf '%s' "$PLAY_SERVICE_ACCOUNT" > "$RUNNER_TEMP/play.json"
           printf '%s\n' "HIWISKI_PLAY_KEY=$RUNNER_TEMP/play.json" >> "$GITHUB_ENV"
 
-      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+      - uses: ruby/setup-ruby@78c62f2208e480ce3d5ae4dfd9b9e181acf48b63 # v1.344.0
         with:
           ruby-version: ${{ env.RUBY_VERSION }}
           working-directory: app
@@ -803,7 +892,7 @@ jobs:
             > "$RUNNER_TEMP/app-store-connect.json"
           printf '%s\n' "HIWISKI_APP_STORE_KEY=$RUNNER_TEMP/app-store-connect.json" >> "$GITHUB_ENV"
 
-      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+      - uses: ruby/setup-ruby@78c62f2208e480ce3d5ae4dfd9b9e181acf48b63 # v1.344.0
         with:
           ruby-version: ${{ env.RUBY_VERSION }}
           working-directory: app
@@ -929,7 +1018,7 @@ jobs:
           printf '%s' "$PLAY_SERVICE_ACCOUNT" > "$RUNNER_TEMP/play.json"
           printf '%s\n' "HIWISKI_PLAY_KEY=$RUNNER_TEMP/play.json" >> "$GITHUB_ENV"
 
-      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+      - uses: ruby/setup-ruby@78c62f2208e480ce3d5ae4dfd9b9e181acf48b63 # v1.344.0
         with:
           ruby-version: ${{ env.RUBY_VERSION }}
           working-directory: app
@@ -944,6 +1033,13 @@ jobs:
       - name: Upload
         working-directory: app/android
         run: bundle exec fastlane metadata
+
+      # The paid app shows the same listing -- for a release, once the app is set up
+      # (the job android-paid). Its listing is the public one, so a candidate leaves it.
+      - name: Upload, paid app
+        if: needs.version.outputs.candidate != 'true' && vars.PLAY_PAID_APP == 'true'
+        working-directory: app/android
+        run: bundle exec fastlane metadata paid:true
 
   # On Linux: the listing needs no Xcode, only the App Store Connect key.
   store-apple:
@@ -981,7 +1077,7 @@ jobs:
             > "$RUNNER_TEMP/app-store-connect.json"
           printf '%s\n' "HIWISKI_APP_STORE_KEY=$RUNNER_TEMP/app-store-connect.json" >> "$GITHUB_ENV"
 
-      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+      - uses: ruby/setup-ruby@78c62f2208e480ce3d5ae4dfd9b9e181acf48b63 # v1.344.0
         with:
           ruby-version: ${{ env.RUBY_VERSION }}
           working-directory: app

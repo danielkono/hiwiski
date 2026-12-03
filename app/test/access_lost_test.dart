@@ -41,6 +41,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
           localSettingsProvider.overrideWithValue(settings),
           deviceTimeZoneProvider.overrideWithValue('Europe/Berlin'),
+          reminderSchedulerProvider.overrideWithValue(RecordingReminders()),
         ],
         child: Consumer(
           builder: (context, ref, _) => MaterialApp.router(

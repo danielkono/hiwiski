@@ -70,5 +70,6 @@ Grandma needs no account: she subscribes to an address in her own calendar.
 ## Good to know
 
 - Reminders are local notifications of the apps; the browser has none.
+- Signing out takes the reminders off the device. Whoever wants them to keep coming until someone signs in again sets so in **Account → Customize**.
 - Subscribed calendars are read-only.
 - Subscriptions, imports and ICS links need a server.

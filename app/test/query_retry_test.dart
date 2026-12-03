@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -64,7 +66,8 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
     media.uploaded = true;
-    await tester.pump(const Duration(seconds: 1));
+    // The first wait is a second, up to a quarter longer by chance.
+    await tester.pump(const Duration(milliseconds: 1250));
     await tester.pump();
 
     expect(media.asked, equals(2));
@@ -109,7 +112,8 @@ void main() {
       status: 404,
     );
     final waits = [
-      for (int tries = 1; tries <= 8; tries++) imageRetryAfter(missing, tries),
+      for (int tries = 1; tries <= 8; tries++)
+        imageRetryAfter(missing, tries, spread: 0),
     ];
     // Ever less often, up to a while between two.
     expect(waits.first, equals(const Duration(seconds: 1)));
@@ -136,6 +140,147 @@ void main() {
     expect(
       imageRetryAfter(const HiwiskiFailure(code: 'forbidden', status: 403), 1),
       isNull,
+    );
+  });
+
+  test('an image whose connection broke off is asked for again', () {
+    final request = RequestOptions(path: '/api/v1/images/x');
+    // As Dio reports a connection that closed while the picture came, or one a
+    // phone back from the background found gone: no answer, and no network error.
+    for (final cause in [
+      const HttpException('Connection closed while receiving data'),
+      const SocketException('Software caused connection abort'),
+    ]) {
+      final broken = DioException(requestOptions: request, error: cause);
+      expect(broken.type, equals(DioExceptionType.unknown));
+      expect(HiwiskiFailure.from(broken).isNetwork, isFalse);
+
+      expect(imageRetryAfter(broken, 1), isNotNull);
+      expect(imageRetryAfter(broken, 13), isNull);
+    }
+  });
+
+  test('the waits are spread a little, never shorter', () {
+    const missing = HiwiskiFailure(
+      code: FailureCodes.mediaImageNotFound,
+      status: 404,
+    );
+    expect(
+      imageRetryAfter(missing, 1, spread: 0.5),
+      equals(const Duration(milliseconds: 1125)),
+    );
+    expect(
+      imageRetryAfter(missing, 8, spread: 1),
+      equals(const Duration(milliseconds: 37500)),
+    );
+    for (int i = 0; i < 50; i++) {
+      final wait = imageRetryAfter(missing, 1)!;
+      expect(wait, greaterThanOrEqualTo(const Duration(seconds: 1)));
+      expect(wait, lessThanOrEqualTo(const Duration(milliseconds: 1250)));
+    }
+  });
+
+  group('refreshFailed', () {
+    test('starts the tries again, as often as allowed', () async {
+      int asked = 0;
+      final query = Query<String, int>((_) async {
+        asked++;
+        throw const HiwiskiFailure(code: 'not.yet');
+      }, retryAfter: (_, tries) => tries <= 1 ? Duration.zero : null);
+      final watching = query.watch('a').listen((_) {}, onError: (_) {});
+      addTearDown(watching.cancel);
+      await pumpEventQueue();
+      // The first fetch and its one try.
+      expect(asked, equals(2));
+
+      for (int sync = 0; sync < 5; sync++) {
+        query.refreshFailed(rounds: 2);
+        await pumpEventQueue();
+      }
+
+      // Two rounds, each a fetch and its try; the syncs after them ask nothing.
+      expect(asked, equals(6));
+    });
+
+    test('an answer gives the rounds back', () async {
+      bool there = false;
+      int asked = 0;
+      final query = Query<String, int>((_) async {
+        asked++;
+        if (!there) throw const HiwiskiFailure(code: 'not.yet');
+        return asked;
+      });
+      final watching = query.watch('a').listen((_) {}, onError: (_) {});
+      addTearDown(watching.cancel);
+      await pumpEventQueue();
+
+      query.refreshFailed(rounds: 1);
+      await pumpEventQueue();
+      expect(asked, equals(2));
+
+      // Came, then failed again — after a refresh, say: it has its round anew.
+      there = true;
+      query.refresh('a');
+      await pumpEventQueue();
+      there = false;
+      query.refresh('a');
+      await pumpEventQueue();
+      final before = asked;
+      query.refreshFailed(rounds: 1);
+      await pumpEventQueue();
+
+      expect(asked, equals(before + 1));
+    });
+
+    testWidgets('leaves one whose next try is waiting to it', (tester) async {
+      int asked = 0;
+      final query = Query<String, int>((_) async {
+        asked++;
+        throw const HiwiskiFailure(code: 'not.yet');
+      }, retryAfter: (_, tries) => const Duration(seconds: 10));
+      final watching = query.watch('a').listen((_) {}, onError: (_) {});
+      await tester.pump();
+      expect(asked, equals(1));
+
+      query.refreshFailed(rounds: 3);
+      await tester.pump();
+      expect(asked, equals(1));
+
+      await tester.pump(const Duration(seconds: 10));
+      expect(asked, equals(2));
+      // Not awaited: a cancel awaited in a widget test keeps the test from ending.
+      unawaited(watching.cancel());
+      await tester.pump();
+    });
+
+    testWidgets(
+      'asks for each after its own wait, and not once nobody watches',
+      (tester) async {
+        final asked = <String>[];
+        final query = Query<String, int>((key) async {
+          asked.add(key);
+          throw const HiwiskiFailure(code: 'not.yet');
+        });
+        final a = query.watch('a').listen((_) {}, onError: (_) {});
+        final b = query.watch('b').listen((_) {}, onError: (_) {});
+        await tester.pump();
+        asked.clear();
+
+        final waits = [
+          const Duration(milliseconds: 300),
+          const Duration(milliseconds: 900),
+        ];
+        query.refreshFailed(spread: () => waits.removeAt(0));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(asked, equals(['a']));
+
+        // Gone before its wait was over: nothing is fetched for it.
+        unawaited(b.cancel());
+        await tester.pump(const Duration(seconds: 1));
+        expect(asked, equals(['a']));
+        unawaited(a.cancel());
+        await tester.pump();
+      },
     );
   });
 }

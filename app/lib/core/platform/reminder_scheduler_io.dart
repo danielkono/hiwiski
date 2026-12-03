@@ -96,6 +96,13 @@ class LocalNotificationScheduler implements ReminderScheduler {
   }
 
   @override
+  Future<void> removeAll() async {
+    if (!supported) return;
+    // No `_ready` check: the platforms cancel without the plugin being initialized.
+    await _plugin.cancelAll();
+  }
+
+  @override
   Future<String?> takeLaunchPayload() async {
     if (!_ready || _launchTaken) return null;
     _launchTaken = true;

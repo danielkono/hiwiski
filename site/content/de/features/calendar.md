@@ -70,5 +70,6 @@ Oma braucht kein Konto: Sie abonniert eine Adresse in ihrem eigenen Kalender.
 ## Gut zu wissen
 
 - Erinnerungen sind lokale Benachrichtigungen der Apps; im Browser gibt es keine.
+- Beim Abmelden verschwinden die Erinnerungen vom Gerät. Wer sie weiter bekommen möchte, bis sich wieder jemand anmeldet, stellt das unter **Konto → Anpassen** ein.
 - Abonnierte Kalender sind schreibgeschützt.
 - Abonnements, Importe und ICS-Links brauchen einen Server.

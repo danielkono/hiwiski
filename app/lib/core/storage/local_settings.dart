@@ -34,6 +34,7 @@ class LocalSettings {
   static const _appearancePendingKey = 'hiwiski.appearance.pending';
   static const _installationKey = 'hiwiski.installation.id';
   static const _wipeOnAccessLostKey = 'hiwiski.access_lost.wipe';
+  static const _keepRemindersKey = 'hiwiski.sign_out.keep_reminders';
   static const _lostSessionKey = 'hiwiski.session.lost';
   static const _todoViewKey = 'hiwiski.todo.view';
   static const _doneLastKey = 'hiwiski.todo.done_last';
@@ -121,6 +122,16 @@ class LocalSettings {
 
   Future<void> setWipeOnAccessLost(bool value) =>
       _preferences.setBool(_wipeOnAccessLostKey, value);
+
+  /// Whether the reminders already set stay on the device after signing out and ring
+  /// until the next session schedules its own. Off (the default), they go with the
+  /// rest of whoever signed out: a reminder names its event. A matter of the device,
+  /// like [wipeOnAccessLost]: it is about what stays on it.
+  bool get keepRemindersAfterSignOut =>
+      _preferences.getBool(_keepRemindersKey) ?? false;
+
+  Future<void> setKeepRemindersAfterSignOut(bool value) =>
+      _preferences.setBool(_keepRemindersKey, value);
 
   /// The session this device lost its access to, as JSON — the lock screen names
   /// whom it belongs to, after a restart too. `null` while the device has access.

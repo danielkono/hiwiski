@@ -235,8 +235,8 @@ class ImageController implements ImagesApi {
         return access.levelOf(memberId, itemType, itemId).isPresent();
     }
 
-    private static ResponseEntity<Resource> serve(java.nio.file.Path path, String contentType) {
-        if (!java.nio.file.Files.isRegularFile(path)) {
+    private ResponseEntity<Resource> serve(java.nio.file.Path path, String contentType) {
+        if (!store.present(path)) {
             // A row whose file is gone: not found, not a server error on every load.
             throw HiwiskiException.notFound("media.image_not_found", "file", path.getFileName().toString());
         }

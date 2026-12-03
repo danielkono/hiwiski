@@ -351,6 +351,10 @@ class SessionRepository {
   /// member's choice in Account → Customize.
   bool get wipesOnAccessLost => _settings.wipeOnAccessLost;
 
+  /// Whether signing out leaves the reminders already set on the device — the
+  /// member's choice in Account → Customize.
+  bool get keepsRemindersAfterSignOut => _settings.keepRemindersAfterSignOut;
+
   /// Keeps the session this device lost its access to — for the lock screen, after
   /// a restart too; `null` forgets it.
   Future<void> rememberLost(Session? session) =>

@@ -11,6 +11,7 @@ import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/theme/hiwiski_metrics.dart';
 import '../../../../core/theme/hiwiski_tokens.dart';
 import '../../../../domain/board/board_items.dart';
+import '../../../../core/routing/board_pinboard.dart';
 import '../../view/board_grid.dart';
 import '../../widget_tile/view/widget_tile.dart';
 import '../kiosk_view_model.dart';
@@ -89,6 +90,25 @@ class _Board extends StatelessWidget {
     final l = L.of(context);
     final locale = Localizations.localeOf(context).toString();
 
+    // A pinboard instead of the tiles: moved around and ticked off on — and, while the
+    // server is out of reach, only looked at, with when it was last up to date.
+    if (board.pinboardId case final pinboard?) {
+      return Column(
+        children: [
+          Expanded(
+            child: UncontrolledProviderScope(
+              container: tiles,
+              child: BoardPinboard(pageId: pinboard, kiosk: true),
+            ),
+          ),
+          if (lastUpdate case final lastUpdate? when stale)
+            _StaleLine(
+              text: l.boardReadOnly(DateFormat.Hm(locale).format(lastUpdate)),
+            ),
+        ],
+      );
+    }
+
     if (board.widgets.isEmpty) {
       return Center(
         child: Padding(
@@ -129,23 +149,36 @@ class _Board extends StatelessWidget {
         // The narrow line — only when the server is gone. As long as everything runs, it
         // says nothing and so takes no space either.
         if (lastUpdate case final lastUpdate? when stale)
-          Container(
-            width: .infinity,
-            color: context.scheme.surfaceContainerHighest,
-            padding: const .symmetric(
-              horizontal: HiwiskiMetrics.space12,
-              vertical: HiwiskiMetrics.space4,
-            ),
-            child: Text(
-              l.boardLastUpdated(DateFormat.Hm(locale).format(lastUpdate)),
-              style: context.texts.bodySmall?.copyWith(
-                color: context.scheme.onSurfaceVariant,
-              ),
-            ),
+          _StaleLine(
+            text: l.boardLastUpdated(DateFormat.Hm(locale).format(lastUpdate)),
           ),
       ],
     );
   }
+}
+
+/// The narrow line while the server is gone — as long as everything runs, it says
+/// nothing and so takes no space either.
+class _StaleLine extends StatelessWidget {
+  const _StaleLine({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: .infinity,
+    color: context.scheme.surfaceContainerHighest,
+    padding: const .symmetric(
+      horizontal: HiwiskiMetrics.space12,
+      vertical: HiwiskiMetrics.space4,
+    ),
+    child: Text(
+      text,
+      style: context.texts.bodySmall?.copyWith(
+        color: context.scheme.onSurfaceVariant,
+      ),
+    ),
+  );
 }
 
 /// A tile in the kiosk — the same content, larger and without controls.

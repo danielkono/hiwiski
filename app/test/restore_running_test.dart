@@ -48,6 +48,7 @@ SessionStore _store(_Server server, {required bool restoring}) => .new(
   repository: server,
   preferences: _NoPreferences(),
   sync: _NoSync(),
+  reminders: _NoReminders(),
   dropImages: () {},
   initial: SessionState(
     stage: .signedIn,
@@ -86,6 +87,11 @@ class _NoPreferences implements PreferencesStore {
 }
 
 class _NoSync implements SessionSync {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _NoReminders implements SessionReminders {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

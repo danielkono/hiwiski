@@ -50,4 +50,5 @@ soonText: Not set up yet.
 - **New features often need both,** the preview's app and its server. With an older server the app does not show them, or only in part.
 - **The preview can have bugs** the released version does not have; that is what it is for. The server backs itself up before the update.
 - **If you are in both tests,** the released version's and the preview's, you get whichever build is newest. An update of the released version that comes out during the preview can replace the preview, and the app is back on an older version. Delete it and install it again, as under "Back to the released version" above.
+- **If Google Play still shows the older version** although you are in the preview's group, the Play Store has kept what it saw before. Clear its cache, in your phone's settings under Apps → Google Play Store → Storage → **Clear cache**, and open it again.
 - **Feedback** as for the test version: by e-mail to [{{< param "feedback" >}}](mailto:{{< param "feedback" >}}) or as an issue on GitHub; what helps is under [Support]({{< relref "/support" >}}).

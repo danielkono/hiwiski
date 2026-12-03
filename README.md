@@ -10,6 +10,8 @@ telemetry.
 
 - **Website, features and the setup guide:** <https://hiwiski.app>
 - **Try it without installing anything:** the demo, linked from the website
+- **Frequently asked questions** — AI, the license, hardware, what if it is abandoned:
+  <https://hiwiski.app/en/why/#faq>
 - **What changed:** [`CHANGELOG.md`](CHANGELOG.md)
 
 ## Apps

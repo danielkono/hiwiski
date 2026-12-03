@@ -117,6 +117,7 @@ SessionStore sessionStoreFor(Ref ref, {SessionState? initial}) => _owned(
     repository: ref.watch(sessionRepositoryProvider),
     preferences: ref.watch(preferencesStoreProvider),
     sync: _SyncForSession(ref),
+    reminders: _RemindersForSession(ref),
     // The images in memory go with the media repository. Through the container:
     // the repository watches the session, and a debug build took the session
     // marking it stale for a dependency loop and threw — after a sign-out or the
@@ -136,6 +137,23 @@ class _SyncForSession implements SessionSync {
 
   @override
   Future<void> stop() => _ref.read(syncRepositoryProvider).stop();
+}
+
+class _RemindersForSession implements SessionReminders {
+  _RemindersForSession(this._ref);
+
+  final Ref _ref;
+
+  @override
+  Future<void> leave({required bool keep}) async {
+    if (_ref.exists(reminderRepositoryProvider)) {
+      await _ref.read(reminderRepositoryProvider).leave(keep: keep);
+    } else if (!keep) {
+      // Nothing follows the data then — a device that started locked schedules no
+      // reminders — but the ones set in an earlier run are still with the system.
+      await _ref.read(reminderSchedulerProvider).removeAll();
+    }
+  }
 }
 
 @Riverpod(keepAlive: true, name: 'sessionProvider')
@@ -179,6 +197,12 @@ class SyncStatusValue extends _$SyncStatusValue {
       if (status.lastSyncedAt != state.lastSyncedAt &&
           ref.exists(accessRepositoryProvider)) {
         ref.read(accessRepositoryProvider).refreshFailed();
+      }
+      // A picture another device uploads after its own sync tells this one nothing:
+      // a run here is the next moment to ask again for those that gave up.
+      if (status.lastSyncedAt != state.lastSyncedAt &&
+          ref.exists(mediaRepositoryProvider)) {
+        ref.read(mediaRepositoryProvider).refreshFailed();
       }
       state = status;
     });

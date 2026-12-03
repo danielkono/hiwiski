@@ -64,6 +64,26 @@ docs/releasing.md).
   *Upgrade notes:* update the server before the apps. An older app shows a pinboard as
   an ordinary page and leaves its canvas alone; an older server refuses the elements
   an app places, and they wait in the app's list of changes that could not sync.
+- **A pinboard as the start page or on the wall tablet.** In the start page's setup
+  (*Account › Customise › Start page*) and in the dashboard's (*Account › Dashboard*) a
+  pinboard can be chosen to show instead of the widgets; the widgets stay as they are
+  for when the choice goes back to them. The pinboard opens with all of it in view, is
+  moved around and zoomed freely, and the button in its corner brings all of it back
+  into view; nothing on it is edited. On the start page it is read as on the pinboard
+  itself — links, pictures and events open, checklists tick. On the wall tablet
+  nothing opens and no text changes: the tasks of the lists and shopping lists on it
+  are ticked off and the cards of a Kanban board moved, through the dashboard's
+  address, in the name of the dashboard's member and no further than they may tick
+  off; its pictures and members show there as well. Without a connection the wall
+  tablet shows the pinboard as it was, to look at only, with when it was last up to
+  date. A chosen pinboard that is deleted, archived or no longer shared shows a notice
+  in its place.
+
+  *Upgrade notes:* update the server first: an older server does not keep the choice
+  of a pinboard, and its wall tablet shows the widgets.
+- **The start page shows only what it is for.** Setting it up — its widgets, or a
+  pinboard instead — moved from the start page to *Account › Customise › Start page*;
+  the start page keeps its greeting and what you chose to see, without buttons.
 - **Release candidates.** Every version is now tested before its release, as a release
   candidate. Its server image is `ghcr.io/danielkono/hiwiski:<version>-rc.<n>`, with
   the setup files in a pre-release on GitHub; the apps come through preview groups in
@@ -74,8 +94,21 @@ docs/releasing.md).
   goes back from one like after any update; the apps go back from a candidate only by
   being deleted and installed again.
 
+### Changed
+
+- **Postgres 19.** The compose file sets up a new server with Postgres 19 instead of
+  18; Hiwiski runs on both.
+
+  *Upgrade notes:* a server set up before needs nothing and stays on Postgres 18 — an
+  update changes only `HIWISKI_VERSION`. If you take this version's
+  `docker-compose.yml`, keep your line `image: postgres:18-alpine` in it: Postgres 19
+  does not start on the data of 18. Moving the database to 19 is optional, with a dump
+  and a restore; the website's update guide shows how, under *Postgres 19*.
+
 ### Fixed
 
+- The pictures on the wall tablet's widgets — a recipe's, a page's — show there. The
+  tablet has no sign-in, and fetched them as if it had one: they stayed empty.
 - **A picture in a format the server does not take is no longer lost.** A HEIC
   chosen from the files — in the browser, on a Mac, on Android — showed in a page or
   on a pinboard at first, was refused by the server and then given up; in the
@@ -91,6 +124,22 @@ docs/releasing.md).
 - A picture added on another device shows as soon as its upload is through, instead of
   an error until the app was reloaded; and a picture or a backup that cannot be loaded
   says why, instead of "The server had a problem".
+- **Pictures on pinboards and in the recipe overview come back by themselves.** One
+  whose connection broke off on the way — the phone changed networks or came back from
+  the background — showed an error sign until the page was opened again; it is now
+  asked for again, a few times and a little apart, like one not uploaded yet. A picture
+  uploaded only after those tries were over shows after the next sync, and on the wall
+  tablet with its next update, instead of never while the page stayed open.
+- **An imported recipe's picture reaches the other devices.** The server refused the
+  picture until it was uploaded, and the app uploaded it only once the recipe had gone
+  through: the change stayed stuck, and the picture showed only on the device that
+  imported it. A recipe stuck like this goes through with *Try again* under *Not
+  applied*, once the server runs this version.
+- **The server's log names a picture whose file is gone.** A picture whose file was
+  missing from the media directory — a volume not mounted, or a folder the system
+  cleans — answered like one that never existed: the apps showed an error sign, and
+  the log said nothing. It now says once per file which one is missing and in which
+  directory it was looked for; a backup brings the files back.
 - **Apply anyway** on a conflict about something deleted on the device since no longer
   brings it back — for everyone, once it synced. The conflict is simply settled, as it
   is for something no longer shared with you.
@@ -101,6 +150,13 @@ docs/releasing.md).
 - A browser or phone set up with many languages — more than ten, as some Samsung
   phones send — got an error page instead of Hiwiski, and the apps' every request
   failed with it. Such a request is now served like any other.
+- **Signing out takes the reminders along.** The reminders already set kept coming
+  after signing out, with their events' titles — on a phone or tablet someone else
+  uses next, too. Signing out now removes them, the ones already showing as well.
+  Whoever wants them to keep coming until someone signs in again turns on **Keep
+  reminders after signing out** in *Account › Customize*. Changing the server, or a
+  device set to delete everything when it loses its access, takes them away in any
+  case.
 
 ## 2026.1.15 — 2026-11-20 {#2026.1.15}
 

@@ -30,6 +30,7 @@ class MediaRepository {
     required this._localImages,
     required this._outbox,
     required this._serverless,
+    this._board,
   });
 
   static const _previewSuffix = '-preview';
@@ -38,6 +39,10 @@ class MediaRepository {
   final LocalImageStore _localImages;
   final Outbox _outbox;
   final bool _serverless;
+
+  /// The token of the board whose images these are — the wall tablet's, which has no
+  /// session and fetches them under the board's address instead.
+  final String? _board;
 
   /// Images the server would not take now, though they are no less the family's:
   /// kept on the device, and not uploaded again until the app starts anew.
@@ -54,6 +59,13 @@ class MediaRepository {
   Stream<Uint8List> watchImage(String id, {required bool preview}) =>
       _images.watch((id, preview));
 
+  /// Asks again for the images shown that failed and have given up their tries — after
+  /// a sync, or the wall tablet's next load: a picture uploaded only once another
+  /// device's tries were over stayed failed for as long as its page was open, on a
+  /// board for days. A few times per image, each a moment apart from the others.
+  void refreshFailed() =>
+      _images.refreshFailed(rounds: _imageRounds, spread: _imageSpread);
+
   /// An image — from the device first, otherwise from the server.
   Future<Uint8List> image(String id, {required bool preview}) async {
     // Added without a server and not uploaded yet: the only copy there is. There is
@@ -68,8 +80,11 @@ class MediaRepository {
     } catch (error) {
       debugPrint('hiwiski: image cache not read: $error');
     }
+    final board = _board;
     final bytes = await HiwiskiApi.run(
-      () => _api.images.fetch(id, preview: preview),
+      () => board == null
+          ? _api.images.fetch(id, preview: preview)
+          : _api.images.fetchFromBoard(board, id, preview: preview),
     );
     try {
       await ImageDiskCache.write(key, bytes);
@@ -109,9 +124,9 @@ class MediaRepository {
   /// has arrived; an upload now would be refused for an item still waiting in the
   /// outbox, and fail offline.
   ///
-  /// Only for an image a text names: the server reads nothing from those. A field
-  /// that holds an image (a recipe's picture) is checked when it arrives, so its image
-  /// has to be there first ([upload]).
+  /// A field that holds an image (a recipe's picture) may name one kept here too:
+  /// the server takes an id no image has yet, and refuses only one that belongs to
+  /// something else.
   Future<String> keep({
     required String ownerType,
     required String ownerItemId,
@@ -206,15 +221,28 @@ class MediaRepository {
 /// such an image, or one the network or the server failed to bring, is asked for
 /// again, ever less often, for some minutes — showing its failure meanwhile, and
 /// itself in its place once it comes.
-Duration? imageRetryAfter(Object error, int tries) {
+///
+/// Each wait is up to a quarter longer, by chance ([spread], from 0 to 1; left out,
+/// drawn): the pictures of a pinboard fail together when the connection does, and
+/// would otherwise be asked for together again with every try.
+Duration? imageRetryAfter(Object error, int tries, {double? spread}) {
   final failure = HiwiskiFailure.from(error);
   final worth =
-      failure.isNetwork ||
+      // No answer at all, the server unreachable among it: a connection that broke
+      // off on the way — a phone that changed networks, or came back from the
+      // background with its connections gone — is no network error to Dio but an
+      // unknown one, and such a picture was never asked for again.
+      failure.status == null ||
       failure.isTransient ||
       failure.code == FailureCodes.mediaImageNotFound;
   if (!worth || tries > _imageRetries) return null;
+  final seconds = math.min(
+    _imageRetryLongest,
+    1 << math.min(tries - 1, _doublings),
+  );
+  final share = 1 + _imageRetrySpread * (spread ?? _random.nextDouble());
   return Duration(
-    seconds: math.min(_imageRetryLongest, 1 << math.min(tries - 1, _doublings)),
+    milliseconds: (seconds * Duration.millisecondsPerSecond * share).round(),
   );
 }
 
@@ -224,3 +252,19 @@ Duration? imageRetryAfter(Object error, int tries) {
 const _imageRetries = 12;
 const _imageRetryLongest = 30;
 const _doublings = 5;
+
+/// How much longer a wait may be by chance, as a share of it.
+const _imageRetrySpread = 0.25;
+
+/// How often an image that gave up is tried again after a sync while it is shown
+/// ([MediaRepository.refreshFailed]) — each time with its tries anew.
+const _imageRounds = 3;
+
+/// The longest an image waits before it is asked for again after a sync, in
+/// milliseconds: the failed ones of a page go one by one within it.
+const _imageRefreshSpread = 2000;
+
+Duration _imageSpread() =>
+    .new(milliseconds: _random.nextInt(_imageRefreshSpread));
+
+final _random = math.Random();

@@ -7,7 +7,7 @@ How a version comes about, what it produces, and where it goes.
 | Server image, with the web app inside | `ghcr.io/danielkono/hiwiski:<version>` (amd64, arm64) | `release.yml` |
 | Demo image (the web app without a server) | `ghcr.io/danielkono/hiwiski-demo:<version>` | `release.yml` |
 | Website image | `ghcr.io/danielkono/hiwiski-site:<version>` ([`development/website.md`](development/website.md)) | `release.yml` |
-| Android app | Google Play, internal test track; a candidate or a release also to the public tests | `release.yml` |
+| Android app | Google Play, internal test track; a candidate or a release also to the public tests; a release also to the paid app ("The paid app on Google Play") | `release.yml` |
 | iOS app | TestFlight; a candidate or a release also to the public tests | `release.yml` |
 | Store listings | App Store and Google Play: texts, release notes, pictures | `release.yml` on a release tag, or `fastlane metadata` ([`development/store.md`](development/store.md)) |
 | Setup files and release notes | the GitHub release: `docker-compose.yml`, `Caddyfile`, `env.example`, the version's section of `CHANGELOG.md`; a pre-release for a candidate | `release.yml`, on a tag, once both apps are uploaded |
@@ -221,6 +221,36 @@ candidate asks the workflow `deploy.yml` in that repository to deploy the versio
 so neither the repository nor the token shows in the public log. Without them the job
 says there is nothing to deploy to and ends green; a fork releases without deploying
 anywhere.
+
+### The paid app on Google Play
+
+The apps are sold in the stores; free are the server with its web app, the public tests
+and a build of your own. On the App Store that is one app: TestFlight's testers pay
+nothing. Google Play cannot do the same: an app it once offered free can never be sold,
+and the testers of a paid app in a closed track have to buy it. So Google Play holds two
+apps, built from the same code:
+
+| App | ID | Gets |
+| --- | --- | --- |
+| the public tests' | `de.danielkononov.hiwiski` | every build on its internal track; a candidate or a release in the closed tracks ("The public tests") |
+| the one sold | `de.danielkononov.hiwiski.paid` | a release, on its internal track; production is the Play Console's |
+
+- `-P hiwiski.paid=true` builds the paid one (`android/app/build.gradle.kts`);
+  `fastlane internal … paid:true` builds and uploads it, `fastlane metadata paid:true`
+  sends it the listing. For a release tag the job *Android, paid app* uploads it and the
+  job *Store listing, Google Play* lists it -- both only while the repository variable
+  `PLAY_PAID_APP` is `true`, and neither for a candidate, which would reach buyers once
+  promoted. The job is not one the GitHub release waits for: run it again on its own.
+- **One listing for both** (`fastlane/metadata/android`): nothing in it may say the app
+  is free.
+- **Two apps on a phone, too**, each with its own data and sign-in. Moving from the test
+  to the bought app is signing in to the server again; what an app holds without a
+  server stays in that app.
+- **Setting it up, once:** create the app in the Play Console and give it its price
+  before its first release; upload its first bundle by hand -- Play's API takes no first
+  upload -- built with `flutter build appbundle --release -P hiwiski.paid=true`; give
+  the service account access to it; then set `PLAY_PAID_APP` to `true` (GitHub →
+  Settings → Secrets and variables → Actions → Variables).
 
 ## Intermediate builds
 

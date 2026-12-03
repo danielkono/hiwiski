@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 abstract final class AccountKeys {
   static const avatarPick = ValueKey('avatar-pick');
   static const displayName = ValueKey('display-name');
+  static const startPage = ValueKey('account-customize-start-page');
   static const keepFilters = ValueKey('keep-filters');
   static const doneLast = ValueKey('done-last');
   static const keepAreas = ValueKey('keep-areas');
@@ -26,6 +27,7 @@ abstract final class AccountKeys {
   static const signOutConfirm = ValueKey('sign-out-confirm');
   static const accessLostLock = ValueKey('access-lost-lock');
   static const accessLostWipe = ValueKey('access-lost-wipe');
+  static const keepReminders = ValueKey('keep-reminders');
   static const localConnect = ValueKey('local-connect');
   static const localConnectConfirm = ValueKey('local-connect-confirm');
   static const localDelete = ValueKey('local-delete');

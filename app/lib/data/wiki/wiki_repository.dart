@@ -57,6 +57,20 @@ class WikiRepository {
           .watch()
           .map((rows) => [for (final row in rows) row.toDomain()]);
 
+  /// The pinboards a board may show instead of its tiles: living, not archived, by
+  /// title.
+  Stream<List<WikiPage>> watchPinboards() =>
+      (_db.select(_db.wikiPages)
+            ..where(
+              (row) =>
+                  row.deletedAt.isNull() &
+                  row.archivedAt.isNull() &
+                  row.kind.equals(PageKinds.pinboard),
+            )
+            ..orderBy([(row) => OrderingTerm.asc(row.title)]))
+          .watch()
+          .map((rows) => [for (final row in rows) row.toDomain()]);
+
   Stream<WikiPage?> watchPage(String pageId) =>
       (_db.select(_db.wikiPages)..where((row) => row.id.equals(pageId)))
           .watchSingleOrNull()

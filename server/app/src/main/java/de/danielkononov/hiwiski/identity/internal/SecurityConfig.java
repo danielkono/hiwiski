@@ -94,6 +94,16 @@ class SecurityConfig {
                                         // What the tiles show, in the owner's name.
                                         .requestMatchers(HttpMethod.GET, "/api/v1/boards/*/content")
                                         .permitAll()
+                                        // Ticking off what its pinboard shows, and the
+                                        // images on it: in the owner's name as well,
+                                        // and only for what the board shows.
+                                        .requestMatchers(HttpMethod.POST, "/api/v1/boards/*/push")
+                                        .permitAll()
+                                        .requestMatchers(
+                                                HttpMethod.GET,
+                                                "/api/v1/boards/*/images/*",
+                                                "/api/v1/boards/*/images/*/preview")
+                                        .permitAll()
                                         .requestMatchers("/actuator/health/**")
                                         .permitAll()
                                         // The served web client is a static bundle.

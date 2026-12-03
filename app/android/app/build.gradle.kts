@@ -168,8 +168,14 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "de.danielkononov.hiwiski"
+        // The app sold on Google Play is a second app in the Play Console, with an ID of
+        // its own: Play never lets an app it once offered free become paid, and the free
+        // one stays the public tests' (docs/releasing.md, "The paid app on Google Play").
+        // The code is the same; `-P hiwiski.paid=true` builds the paid one. Everything
+        // that names the ID in a manifest takes it from `${applicationId}`, so both can
+        // be installed side by side.
+        applicationId = "de.danielkononov.hiwiski" +
+            if (providers.gradleProperty("hiwiski.paid").orNull == "true") ".paid" else ""
         // Android 8. Below it java.time is missing, and desugaring would put OpenJDK's
         // class library, GPL code, into the app; devices older than that are a vanishing
         // few.
