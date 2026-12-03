@@ -13,7 +13,11 @@ name: hiwiski
 
 services:
   postgres:
-    image: postgres:18-alpine
+    # A new major version does not take over the data of the one before: Postgres 19
+    # does not start while the volume still holds a database of 18. A server set up on
+    # 18 keeps `postgres:18-alpine` here, or moves its database over with a dump and a
+    # restore, as the website's update guide shows (setup/updates, "Postgres 19").
+    image: postgres:19-alpine
     restart: unless-stopped
     # Two roles: the image's superuser, which
     # creates the database and nothing else, and the server's own role, which owns the
@@ -49,9 +53,9 @@ services:
         exec docker-entrypoint.sh "$$@"
       - postgres-entrypoint
     command: [postgres]
-    # The Postgres 18 layout: the volume is /var/lib/postgresql, the data lives in the
-    # image's version directory beneath it (PGDATA=/var/lib/postgresql/18/docker). The
-    # old mount at .../data left the image's own volume unmounted -- an anonymous
+    # The layout since Postgres 18: the volume is /var/lib/postgresql, the data lives in
+    # the image's version directory beneath it (PGDATA=/var/lib/postgresql/19/docker).
+    # The old mount at .../data left the image's own volume unmounted -- an anonymous
     # volume more on every recreate -- and leaves no room for an upgrade side by side.
     # Installs from before: see the website's update guide (setup/updates).
     volumes:

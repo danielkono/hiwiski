@@ -18,7 +18,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @TestConfiguration(proxyBeanMethods = false)
 public class PostgresContainer {
 
-    public static final String IMAGE = "postgres:18-alpine";
+    public static final String IMAGE = "postgres:19-alpine";
 
     @Bean
     @ServiceConnection

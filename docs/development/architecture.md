@@ -32,7 +32,7 @@ When a choice seems odd, it usually serves one of these.
 | Client routing | go_router with typed routes | a typo in a path is a compile error |
 | Server | Spring Boot 4, Java 25 | |
 | Server modules | Spring Modulith | module boundaries are checked in the build |
-| Database | PostgreSQL 18 | full-text search, JSONB, transactional DDL, a row lock for the sequence counter |
+| Database | PostgreSQL 19 | full-text search, JSONB, transactional DDL, a row lock for the sequence counter |
 | Data access | jOOQ, generated from the schema | SQL as written, no ORM behaviour to switch off |
 | Migrations | Flyway | |
 | Contract | OpenAPI, code generated on both sides | one source for both ends of every call |
