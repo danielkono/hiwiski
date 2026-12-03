@@ -17,6 +17,8 @@ import 'package:hiwiski/domain/common/server_address.dart';
 import 'package:hiwiski/domain/session/session_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/fakes.dart';
+
 /// **Used without a server, then taken to one**.
 ///
 /// The member is made on the device; nothing asks a server. Connecting keeps the
@@ -43,6 +45,7 @@ void main() {
         tokenStoreProvider.overrideWithValue(tokens),
         hiwiskiApiProvider.overrideWithValue(api),
         deviceTimeZoneProvider.overrideWithValue('Europe/Berlin'),
+        reminderSchedulerProvider.overrideWithValue(RecordingReminders()),
       ],
     );
     addTearDown(container.dispose);

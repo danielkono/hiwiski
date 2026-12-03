@@ -27,6 +27,7 @@ abstract final class AccountKeys {
   static const signOutConfirm = ValueKey('sign-out-confirm');
   static const accessLostLock = ValueKey('access-lost-lock');
   static const accessLostWipe = ValueKey('access-lost-wipe');
+  static const keepReminders = ValueKey('keep-reminders');
   static const localConnect = ValueKey('local-connect');
   static const localConnectConfirm = ValueKey('local-connect-confirm');
   static const localDelete = ValueKey('local-delete');

@@ -14,6 +14,7 @@ class Preferences {
     required this.tagUses,
     required this.wipeOnAccessLost,
     required this.todoView,
+    this.keepRemindersAfterSignOut = false,
     this.doneLast = true,
     this.keepAreas = true,
     this.undoSeconds = 8,
@@ -51,6 +52,10 @@ class Preferences {
   /// Whether losing access clears the device at once instead of locking it (Account →
   /// Customize).
   final bool wipeOnAccessLost;
+
+  /// Whether the reminders already set stay on the device after signing out (Account
+  /// → Customize).
+  final bool keepRemindersAfterSignOut;
 
   /// The task overview's view as the settings store it: `TOGETHER`, `BY_KIND` or
   /// `SIDEBAR`.
@@ -103,6 +108,7 @@ class Preferences {
     Set<String>? hiddenCalendars,
     List<String>? tagUses,
     bool? wipeOnAccessLost,
+    bool? keepRemindersAfterSignOut,
     String? todoView,
     bool? doneLast,
     bool? keepAreas,
@@ -122,6 +128,8 @@ class Preferences {
     hiddenCalendars: hiddenCalendars ?? this.hiddenCalendars,
     tagUses: tagUses ?? this.tagUses,
     wipeOnAccessLost: wipeOnAccessLost ?? this.wipeOnAccessLost,
+    keepRemindersAfterSignOut:
+        keepRemindersAfterSignOut ?? this.keepRemindersAfterSignOut,
     todoView: todoView ?? this.todoView,
     doneLast: doneLast ?? this.doneLast,
     keepAreas: keepAreas ?? this.keepAreas,

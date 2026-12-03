@@ -134,6 +134,13 @@ docs/releasing.md).
 - A browser or phone set up with many languages — more than ten, as some Samsung
   phones send — got an error page instead of Hiwiski, and the apps' every request
   failed with it. Such a request is now served like any other.
+- **Signing out takes the reminders along.** The reminders already set kept coming
+  after signing out, with their events' titles — on a phone or tablet someone else
+  uses next, too. Signing out now removes them, the ones already showing as well.
+  Whoever wants them to keep coming until someone signs in again turns on **Keep
+  reminders after signing out** in *Account › Customize*. Changing the server, or a
+  device set to delete everything when it loses its access, takes them away in any
+  case.
 
 ## 2026.1.15 — 2026-11-20 {#2026.1.15}
 

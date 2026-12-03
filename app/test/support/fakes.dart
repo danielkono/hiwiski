@@ -6,6 +6,7 @@ import 'package:hiwiski/data/family/family_repository.dart';
 import 'package:hiwiski/data/session/session_repository.dart';
 import 'package:hiwiski/data/session/session_store.dart';
 import 'package:hiwiski/core/api/generated/export.dart';
+import 'package:hiwiski/core/platform/reminder_scheduler.dart';
 import 'package:hiwiski/core/storage/token_store.dart';
 import 'package:hiwiski/domain/session/session_state.dart';
 import 'package:hiwiski/core/sync/sync_status.dart';
@@ -27,6 +28,35 @@ class NoTokens implements TokenStore {
 
   @override
   Future<void> clear() async {}
+}
+
+/// Reminders kept here instead of with the system — what is set, and how often
+/// everything was taken away.
+class RecordingReminders implements ReminderScheduler {
+  List<PendingReminder> scheduled = const [];
+  int removals = 0;
+
+  @override
+  bool get supported => true;
+
+  @override
+  Future<void> initialize(String timeZone, {bool askPermission = true}) async {}
+
+  @override
+  Future<void> replaceAll(List<PendingReminder> reminders) async =>
+      scheduled = reminders;
+
+  @override
+  Future<void> removeAll() async {
+    scheduled = const [];
+    removals++;
+  }
+
+  @override
+  Stream<String> get opened => const .empty();
+
+  @override
+  Future<String?> takeLaunchPayload() async => null;
 }
 
 /// Anna, the administrator, signed in on device 1.
@@ -59,6 +89,7 @@ Override sessionAt(SessionState state, {SessionRepository? repository}) =>
         repository: repository ?? _NoSessions(),
         preferences: _NoPreferences(),
         sync: _NoSync(),
+        reminders: _NoReminders(),
         dropImages: () {},
         initial: state,
       );
@@ -86,6 +117,11 @@ class _NoSync implements SessionSync {
 
   @override
   Future<void> stop() async {}
+}
+
+class _NoReminders implements SessionReminders {
+  @override
+  Future<void> leave({required bool keep}) async {}
 }
 
 /// Online, nothing waiting, no conflict, no update: the sync banner every page shows

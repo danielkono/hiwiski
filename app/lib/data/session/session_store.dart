@@ -23,6 +23,14 @@ abstract interface class SessionSync {
   Future<void> stop();
 }
 
+/// The reminders as the session needs them: they stop following the data before the
+/// device is cleared, and go or stay as the member chose.
+abstract interface class SessionReminders {
+  /// Before the device is cleared. [keep]: the reminders already set stay and ring
+  /// after the sign-out, until the next session schedules its own.
+  Future<void> leave({required bool keep});
+}
+
 /// The session as a store, not as a stream from the database.
 ///
 /// "State that survives a screen change belongs in a notifier. A stream only arrives
@@ -35,6 +43,7 @@ class SessionStore extends Store<SessionState> {
     required this._repository,
     required this._preferences,
     required this._sync,
+    required this._reminders,
     required this._dropImages,
     SessionState? initial,
   }) : super(initial ?? _remembered(_repository)) {
@@ -44,6 +53,7 @@ class SessionStore extends Store<SessionState> {
   final SessionRepository _repository;
   final PreferencesStore _preferences;
   final SessionSync _sync;
+  final SessionReminders _reminders;
 
   /// A deliberate sign-out is under way — see [signOut].
   bool _signingOut = false;
@@ -390,6 +400,7 @@ class SessionStore extends Store<SessionState> {
   Future<void> discardLocal() async {
     value = const SessionState(stage: .noServer);
     await _sync.stop();
+    await _leaveReminders(keep: false);
     await _wipe();
     await _repository.setLocalMember(null);
   }
@@ -405,9 +416,24 @@ class SessionStore extends Store<SessionState> {
   }
 
   /// Everything of whoever leaves, off the device — the cached images included.
+  ///
+  /// Not the reminders: the demo's reset clears the data of a session that goes on,
+  /// and its reminders keep following what comes next. A session that ends takes
+  /// them with [_leaveReminders] first.
   Future<void> _wipe() async {
     await _repository.wipeLocalData();
     _dropImages();
+  }
+
+  /// A session ends, and its data is about to be cleared: the reminders no longer
+  /// follow it, and go unless [keep].
+  Future<void> _leaveReminders({required bool keep}) async {
+    try {
+      await _reminders.leave(keep: keep);
+    } on Object catch (failure) {
+      // Reminders that cannot be removed do not hold up clearing the device.
+      debugPrint('hiwiski: reminders not removed: $failure');
+    }
   }
 
   /// A different server, a different family: nothing from here belongs there.
@@ -427,6 +453,7 @@ class SessionStore extends Store<SessionState> {
       }
     }
     await _sync.stop();
+    await _leaveReminders(keep: false);
     await _repository.forgetServer();
     _dropImages();
   }
@@ -527,7 +554,8 @@ class SessionStore extends Store<SessionState> {
   /// word, and every new try only made it longer.
   ///
   /// Signing out **clears the device**: afterwards nothing of whoever left remains
-  /// here — on a family computer someone else may well sign in next.
+  /// here — on a family computer someone else may well sign in next. Their reminders
+  /// go too, unless they chose to keep them (Account → Customize).
   ///
   /// Before that, one last sync so that changes still waiting are not lost — it waits
   /// for a run already under way and the one after it. Whatever is still waiting after
@@ -593,6 +621,7 @@ class SessionStore extends Store<SessionState> {
     value = value.copyWith(stage: .signedOut, clearSession: true);
     await _repository.clearToken();
     await sync.stop();
+    await _leaveReminders(keep: _repository.keepsRemindersAfterSignOut);
     await _wipe();
     return token;
   }
@@ -624,6 +653,7 @@ class SessionStore extends Store<SessionState> {
         clearSession: true,
       );
       await _sync.stop();
+      await _leaveReminders(keep: false);
       await _wipe();
       return;
     }
@@ -633,7 +663,8 @@ class SessionStore extends Store<SessionState> {
   }
 
   /// "Sign out and delete data" on the lock screen: the device cleared, as signing
-  /// out clears it — the changes not yet synced are lost.
+  /// out clears it — the changes not yet synced are lost, and the reminders go or
+  /// stay as on any sign-out.
   Future<void> discardAfterAccessLost() async {
     value = SessionState(
       stage: .signedOut,
@@ -641,6 +672,7 @@ class SessionStore extends Store<SessionState> {
       serverAddress: value.serverAddress,
     );
     await _sync.stop();
+    await _leaveReminders(keep: _repository.keepsRemindersAfterSignOut);
     await _wipe();
   }
 

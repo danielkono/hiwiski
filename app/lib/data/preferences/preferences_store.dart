@@ -45,6 +45,7 @@ class PreferencesStore extends Store<Preferences> {
     hiddenCalendars: settings.hiddenCalendars,
     tagUses: settings.tagUses,
     wipeOnAccessLost: settings.wipeOnAccessLost,
+    keepRemindersAfterSignOut: settings.keepRemindersAfterSignOut,
     todoView: settings.todoView,
     doneLast: settings.doneLast,
     keepAreas: settings.keepAreas,
@@ -151,6 +152,12 @@ class PreferencesStore extends Store<Preferences> {
     if (value.wipeOnAccessLost == wipe) return;
     value = value.copyWith(wipeOnAccessLost: wipe);
     await _settings.setWipeOnAccessLost(wipe);
+  }
+
+  Future<void> setKeepRemindersAfterSignOut(bool keep) async {
+    if (value.keepRemindersAfterSignOut == keep) return;
+    value = value.copyWith(keepRemindersAfterSignOut: keep);
+    await _settings.setKeepRemindersAfterSignOut(keep);
   }
 
   /// [view] as the settings store it: `TOGETHER`, `BY_KIND` or `SIDEBAR`.

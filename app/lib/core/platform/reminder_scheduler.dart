@@ -46,6 +46,14 @@ abstract class ReminderScheduler {
   /// which occurrence would be the kind of state that drifts apart.
   Future<void> replaceAll(List<PendingReminder> reminders);
 
+  /// Takes away every reminder of the app — the ones still to come and the ones the
+  /// system shows already. For signing out: unlike [replaceAll] after a sync, nothing
+  /// of whoever leaves may stay behind, and a reminder shown names its event too.
+  ///
+  /// Works without [initialize]: a device that lost its access starts without
+  /// scheduling anything, and its reminders from before must still go.
+  Future<void> removeAll();
+
   /// The [PendingReminder.payload] of every reminder tapped while the app runs.
   Stream<String> get opened;
 

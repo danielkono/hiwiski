@@ -134,6 +134,25 @@ class CustomizeScreen extends ConsumerWidget {
                         .read(customizeViewModelProvider.notifier)
                         .setUndoSeconds(value.firstOrNull ?? state.undoSeconds),
                   ),
+                  // What a sign-out leaves on the device besides the data it
+                  // clears: the reminders, which name their events.
+                  if (state.signsOut && state.setsReminders) ...[
+                    const SizedBox(height: HiwiskiMetrics.space24),
+                    Text(
+                      l.customizeSignOut,
+                      style: context.tokens.text.sectionLabel,
+                    ),
+                    SwitchListTile(
+                      key: AccountKeys.keepReminders,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l.customizeKeepReminders),
+                      subtitle: Text(l.customizeKeepRemindersHint),
+                      value: state.keepRemindersAfterSignOut,
+                      onChanged: (value) => ref
+                          .read(customizeViewModelProvider.notifier)
+                          .setKeepRemindersAfterSignOut(value),
+                    ),
+                  ],
                   // When the device signs itself out, and what is lost then — said
                   // here, before it happens.
                   if (state.signsOut) ...[

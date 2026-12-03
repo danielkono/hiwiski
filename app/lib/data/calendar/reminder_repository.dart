@@ -54,6 +54,7 @@ class ReminderRepository {
   /// — whether it comes from the device or from a sync does not
   /// matter, and that is exactly why it hangs off the table and not off the UI.
   Future<void> initialize() async {
+    _left = false;
     if (!_scheduler.supported) return;
     await _scheduler.initialize(_timeZone);
 
@@ -89,6 +90,32 @@ class ReminderRepository {
     await _watch?.cancel();
   }
 
+  /// Signed out: nothing is scheduled from the database until [initialize] runs for
+  /// the next session. Clearing it would otherwise reschedule from empty tables a
+  /// moment later — taking away the reminders the member chose to keep, or, with the
+  /// app suspended before the brake ran out, leaving the ones they did not.
+  bool _left = false;
+
+  /// Signing out: the reminders stop following the database, which is about to be
+  /// cleared, and go — unless [keep], the member's choice to have them ring after
+  /// signing out until the next session schedules its own.
+  ///
+  /// Behind the run under way: it read the departing member's events, and finishing
+  /// after the removal it would set their reminders again.
+  Future<void> leave({required bool keep}) async {
+    _left = true;
+    _debounce?.cancel();
+    // No change reaches the listener once the cancel is called; awaited below.
+    final unwatched = _watch?.cancel();
+    _watch = null;
+    final run = _running.then((_) async {
+      if (!keep) await _scheduler.removeAll();
+    });
+    _running = run.onError<Object>((_, _) {});
+    await unwatched;
+    await run;
+  }
+
   /// The run in progress: runs go one after the other. Two overlapping ones each
   /// cancelled everything and scheduled their own list, and a change landing in
   /// between could leave a stale reminder behind.
@@ -101,7 +128,7 @@ class ReminderRepository {
   }
 
   Future<void> _rescheduleAll() async {
-    if (!_scheduler.supported) return;
+    if (!_scheduler.supported || _left) return;
 
     final defaults = {
       for (final calendar in await (_db.select(

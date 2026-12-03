@@ -258,6 +258,84 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 3));
       expect(scheduler.scheduled.map((r) => r.title), equals(['Dentist']));
     });
+
+    /// A dentist's appointment in two days with a reminder, scheduled by a session
+    /// that follows the tables.
+    Future<ReminderRepository> remindedOfTheDentist() async {
+      final calendars = container.read(calendarRepositoryProvider);
+      final calendarId = await calendars.createCalendar(
+        name: 'Family',
+        colorToken: ColorTokens.blue,
+      );
+      final soon = addDays(DateTime.now(), 2);
+      final start = DateTime(soon.year, soon.month, soon.day, 10);
+      await calendars.createEvent(
+        calendarId: calendarId,
+        draft: EventDraft(
+          title: 'Dentist',
+          time: TimedEvent(start, start.add(const Duration(hours: 1))),
+          reminderMinutes: 30,
+        ),
+      );
+      final reminders = ReminderRepository(
+        db: db,
+        scheduler: scheduler,
+        timeZone: 'Europe/Berlin',
+        words: () => _words,
+      );
+      addTearDown(reminders.dispose);
+      await reminders.initialize();
+      expect(scheduler.scheduled.map((r) => r.title), equals(['Dentist']));
+      return reminders;
+    }
+
+    test('signing out takes the reminders away, and the cleared tables set '
+        'none', () async {
+      final reminders = await remindedOfTheDentist();
+
+      await reminders.leave(keep: false);
+      expect(scheduler.scheduled, isEmpty);
+      expect(scheduler.removals, equals(1));
+
+      final replaced = scheduler.replacements;
+      await db.wipeForNextMember();
+      await Future<void>.delayed(const Duration(seconds: 3));
+      expect(scheduler.replacements, equals(replaced));
+    });
+
+    // Rescheduled from the cleared tables, they used to go a moment later all the
+    // same — or, with the app suspended before then, stay although they should not.
+    test('reminders kept on signing out survive the cleared tables', () async {
+      final reminders = await remindedOfTheDentist();
+
+      await reminders.leave(keep: true);
+      await db.wipeForNextMember();
+      await Future<void>.delayed(const Duration(seconds: 3));
+      // As after a background run the app answered in its place.
+      await reminders.rescheduleAll();
+
+      expect(scheduler.removals, isZero);
+      expect(scheduler.scheduled.map((r) => r.title), equals(['Dentist']));
+
+      // The next session schedules its own.
+      await reminders.initialize();
+      expect(scheduler.scheduled, isEmpty);
+    });
+
+    test('a run under way does not set the reminders again behind the '
+        'removal', () async {
+      final reminders = await remindedOfTheDentist();
+      final release = scheduler.hold = Completer();
+
+      final running = reminders.rescheduleAll();
+      await scheduler.held.future;
+      final leaving = reminders.leave(keep: false);
+      release.complete();
+      await running;
+      await leaving;
+
+      expect(scheduler.scheduled, isEmpty);
+    });
   });
 }
 
@@ -272,6 +350,12 @@ String _date(DateTime day) => 'day';
 
 class _Scheduler implements ReminderScheduler {
   List<PendingReminder> scheduled = const [];
+  int replacements = 0;
+  int removals = 0;
+
+  /// While set, the next [replaceAll] waits for it, and [held] says it got there.
+  Completer<void>? hold;
+  final held = Completer<void>();
 
   @override
   bool get supported => true;
@@ -284,8 +368,21 @@ class _Scheduler implements ReminderScheduler {
       asked.add(askPermission);
 
   @override
-  Future<void> replaceAll(List<PendingReminder> reminders) async =>
-      scheduled = reminders;
+  Future<void> replaceAll(List<PendingReminder> reminders) async {
+    replacements++;
+    if (hold case final waiting?) {
+      hold = null;
+      held.complete();
+      await waiting.future;
+    }
+    scheduled = reminders;
+  }
+
+  @override
+  Future<void> removeAll() async {
+    removals++;
+    scheduled = const [];
+  }
 
   final taps = StreamController<String>.broadcast();
   String? launch;

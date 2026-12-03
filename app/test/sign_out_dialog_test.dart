@@ -80,6 +80,8 @@ List<Override> _overrides(A11yWorld world, _Sync sync) => [
   deviceTimeZoneProvider.overrideWithValue('Europe/Berlin'),
   // No keychain in a test: the sign-out reads and drops the token here.
   tokenStoreProvider.overrideWithValue(NoTokens()),
+  // Nor notifications: the sign-out takes the reminders away here.
+  reminderSchedulerProvider.overrideWithValue(RecordingReminders()),
   sessionFrom(annaSession),
   syncRepositoryProvider.overrideWithValue(sync),
   ...quietSync,
