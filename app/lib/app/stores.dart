@@ -204,6 +204,11 @@ class SyncStatusValue extends _$SyncStatusValue {
           ref.exists(mediaRepositoryProvider)) {
         ref.read(mediaRepositoryProvider).refreshFailed();
       }
+      // The same moment for the thumbnails of images new since the last run: a sync
+      // has just reached the server. Not awaited; it never throws.
+      if (status.lastSyncedAt != state.lastSyncedAt) {
+        unawaited(ref.read(mediaRepositoryProvider).prefetchThumbnails());
+      }
       state = status;
     });
     ref.onDispose(subscription.cancel);

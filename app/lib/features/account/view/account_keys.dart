@@ -11,6 +11,7 @@ abstract final class AccountKeys {
   static const pullHint = ValueKey('pull-hint');
   static const formattedEditor = ValueKey('formatted-editor');
   static const undoSeconds = ValueKey('undo-seconds');
+  static const imagePreviews = ValueKey('image-previews');
   static const customize = ValueKey('account-customize');
   static const homeWidgets = ValueKey('home-widgets');
   static const _homeWidgetRow = 'home-widget-';

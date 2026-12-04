@@ -80,7 +80,7 @@ class WebpTest {
 
     @Test
     void theStoreKeepsTheSizeOfAWebpAndRefusesOneTooLarge() {
-        var store = new MediaStore(root.toString());
+        var store = new MediaStore(root.toString(), java.util.List.of(384, 512, 640));
 
         var stored = store.put(lossless(4000, 3000));
         assertThat(stored.width()).isEqualTo(4000);

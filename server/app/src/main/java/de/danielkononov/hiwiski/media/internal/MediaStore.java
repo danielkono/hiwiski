@@ -13,6 +13,7 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
@@ -44,6 +45,20 @@ class MediaStore {
 
     private static final String PREVIEW_SUFFIX = ".preview.jpg";
 
+    /**
+     * A thumbnail's name: the hash, then its edge -- {@code <sha>.thumb-256.jpg}. With
+     * the edge in the name, each size is a file of its own, and the cleanup knows those
+     * of an edge the server no longer makes for leftovers.
+     */
+    private static final java.util.regex.Pattern THUMBNAIL_NAME =
+            java.util.regex.Pattern.compile("([0-9a-f]{64})\\.thumb-(\\d+)\\.jpg");
+
+    /** The smallest thumbnail edge the server starts with; below it a picture is a blur. */
+    static final int MIN_THUMBNAIL_EDGE = 32;
+
+    /** S, M and L. */
+    static final int THUMBNAIL_SIZES = 3;
+
     /** A file still being written. */
     static final String PART_SUFFIX = ".part";
 
@@ -58,8 +73,34 @@ class MediaStore {
     /** The files already said to be missing, so the log says it once per file. */
     private final Set<Path> reportedMissing = ConcurrentHashMap.newKeySet();
 
-    MediaStore(@Value("${hiwiski.media-path}") String mediaPath) {
+    /**
+     * The longest edges a thumbnail is made in, smallest first, as the handshake names
+     * them: the sizes S, M and L a device chooses from.
+     */
+    private final List<Integer> thumbnailEdges;
+
+    MediaStore(
+            @Value("${hiwiski.media-path}") String mediaPath,
+            @Value("${hiwiski.media-thumbnail-edges}") List<Integer> thumbnailEdges) {
+        // A thumbnail is made from the preview: it cannot be larger. The apps offer three
+        // sizes, smallest first, the largest the preview itself -- a device that chose it
+        // keeps the previews, and an image it views is not fetched a second time.
+        // Anything else is a typo the start should stop at, not a picture to find out
+        // later.
+        boolean ascending = true;
+        for (int i = 1; i < thumbnailEdges.size(); i++) {
+            ascending &= thumbnailEdges.get(i - 1) < thumbnailEdges.get(i);
+        }
+        if (thumbnailEdges.size() != THUMBNAIL_SIZES
+                || !ascending
+                || thumbnailEdges.getFirst() < MIN_THUMBNAIL_EDGE
+                || thumbnailEdges.getLast() != PREVIEW_EDGE) {
+            throw new IllegalArgumentException("hiwiski.media-thumbnail-edges must be " + THUMBNAIL_SIZES
+                    + " edges, smallest first, from " + MIN_THUMBNAIL_EDGE + " up to the preview's "
+                    + PREVIEW_EDGE + ", not " + thumbnailEdges);
+        }
         this.root = Path.of(mediaPath);
+        this.thumbnailEdges = List.copyOf(thumbnailEdges);
     }
 
     record Stored(String sha256, String contentType, long byteSize, Integer width, Integer height) {}
@@ -96,7 +137,7 @@ class MediaStore {
             if (image != null
                     && image.pixels() != null
                     && !Files.exists(root.resolve(sha256 + PREVIEW_SUFFIX))) {
-                writePreview(image.pixels(), root.resolve(sha256 + PREVIEW_SUFFIX));
+                writeScaled(image.pixels(), PREVIEW_EDGE, root.resolve(sha256 + PREVIEW_SUFFIX));
             }
             return new Stored(
                     sha256,
@@ -146,10 +187,69 @@ class MediaStore {
         return Files.exists(path) ? path : null;
     }
 
+    /**
+     * The thumbnail whose longest edge is {@code edge}, made from the preview the first
+     * time it is asked for -- or {@code null} where there is no preview to make it from.
+     * The largest is the preview itself: a copy of it would only take the room twice.
+     *
+     * <p>Made on demand, not on upload: the images stored before thumbnails existed get
+     * theirs without a migration, and a size no device chose is never made. Two requests
+     * making the same one at once each write a file of their own and rename it into
+     * place: same name, same picture.
+     *
+     * @param edge one of the edges the server makes; another gets the nearest of them,
+     *     {@code null} the smallest
+     */
+    Path thumbnail(String sha256, Integer edge) {
+        int made = nearestEdge(edge);
+        if (made == PREVIEW_EDGE) {
+            return preview(sha256);
+        }
+        var target = thumbnailPath(sha256, made);
+        if (Files.exists(target)) {
+            return target;
+        }
+        var preview = preview(sha256);
+        if (preview == null) {
+            return null;
+        }
+        try {
+            var image = ImageIO.read(preview.toFile());
+            if (image == null) {
+                return null;
+            }
+            writeScaled(image, made, target);
+            return target;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private int nearestEdge(Integer edge) {
+        if (edge == null) {
+            return thumbnailEdges.getFirst();
+        }
+        int nearest = thumbnailEdges.getFirst();
+        for (int candidate : thumbnailEdges) {
+            if (Math.abs(candidate - edge) < Math.abs(nearest - edge)) {
+                nearest = candidate;
+            }
+        }
+        return nearest;
+    }
+
+    private Path thumbnailPath(String sha256, int edge) {
+        return root.resolve(sha256 + ".thumb-" + edge + ".jpg");
+    }
+
     void delete(String sha256) {
         try {
             Files.deleteIfExists(original(sha256));
             Files.deleteIfExists(root.resolve(sha256 + PREVIEW_SUFFIX));
+            // One of an edge no longer made is left to the cleanup (deleteLeftovers).
+            for (int edge : thumbnailEdges) {
+                Files.deleteIfExists(thumbnailPath(sha256, edge));
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -176,7 +276,8 @@ class MediaStore {
     /**
      * What a failed write leaves behind: temp files, and previews whose original is
      * gone. {@link #hashesOnDisk} sees neither, so they used to stay in the media
-     * directory -- and in every backup -- for good.
+     * directory -- and in every backup -- for good. Thumbnails likewise, and those of
+     * an edge the server no longer uses.
      *
      * @param live the hashes that still have rows
      * @return how many files were removed
@@ -187,9 +288,13 @@ class MediaStore {
             int removed = 0;
             for (var path : files.toList()) {
                 var name = path.getFileName().toString();
+                var thumbnail = THUMBNAIL_NAME.matcher(name);
                 boolean leftover = name.endsWith(PART_SUFFIX)
                         || (name.endsWith(PREVIEW_SUFFIX)
-                                && !live.contains(name.substring(0, name.length() - PREVIEW_SUFFIX.length())));
+                                && !live.contains(name.substring(0, name.length() - PREVIEW_SUFFIX.length())))
+                        || (thumbnail.matches()
+                                && (!live.contains(thumbnail.group(1))
+                                        || !thumbnailEdges.contains(Integer.valueOf(thumbnail.group(2)))));
                 if (leftover && writtenBefore(path, cutoff) && Files.deleteIfExists(path)) {
                     removed++;
                 }
@@ -373,8 +478,9 @@ class MediaStore {
         }
     }
 
-    private static void writePreview(BufferedImage image, Path target) throws IOException {
-        var scale = Math.min(1.0, (double) PREVIEW_EDGE / Math.max(image.getWidth(), image.getHeight()));
+    /** A JPEG of {@code image} whose longest edge is at most {@code edge}. */
+    private static void writeScaled(BufferedImage image, int edge, Path target) throws IOException {
+        var scale = Math.min(1.0, (double) edge / Math.max(image.getWidth(), image.getHeight()));
         var width = Math.max(1, (int) Math.round(image.getWidth() * scale));
         var height = Math.max(1, (int) Math.round(image.getHeight() * scale));
         // JPEG has no transparency: on white, instead of a PNG turning black.

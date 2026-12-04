@@ -17,6 +17,11 @@ Future<Directory> _dir() async {
   return Directory(p.join(base.path, _directory)).create(recursive: true);
 }
 
+const available = true;
+
+Future<bool> contains(String key) async =>
+    File(p.join((await _dir()).path, key)).exists();
+
 Future<Uint8List?> read(String key) async {
   final file = File(p.join((await _dir()).path, key));
   return await file.exists() ? file.readAsBytes() : null;
@@ -45,6 +50,19 @@ Future<void> write(String key, Uint8List bytes) async {
 }
 
 final _random = Random();
+
+Future<void> removeWhere(bool Function(String key) test) async {
+  await for (final entity in (await _dir()).list()) {
+    if (entity is File && test(p.basename(entity.path))) {
+      try {
+        await entity.delete();
+      } on FileSystemException catch (error) {
+        // Gone meanwhile — with a cleared cache, say.
+        debugPrint('hiwiski: cached image not removed: $error');
+      }
+    }
+  }
+}
 
 Future<int> size() async {
   int total = 0;

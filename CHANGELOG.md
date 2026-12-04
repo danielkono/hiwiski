@@ -19,6 +19,16 @@ docs/releasing.md).
 
 ### Added
 
+- **Pictures offline.** Phones and tablets now keep a small preview of every picture
+  the member can see, fetched after each sync and in the background, so that offline
+  a picture never opened on the device still shows. Offline, a picture the device does
+  not have is no longer loaded with a spinner and a warning, only a quiet placeholder;
+  it appears by itself once the device is online again. While a picture loads, its
+  preview stands in. *Account → Storage → Previews of all pictures* sets their size
+  on each device — S (the default), M or L, the same size as a picture shown in a page:
+  the larger, the sharper and the more space — or switches them off, for a device that
+  should keep only the pictures opened on it.
+
 - **Pinboards.** A new kind of wiki page: its text as on any page, and below it a
   pinboard that opens full screen. You move around and zoom with fingers, trackpad or
   mouse wheel — on a touch screen also by tapping twice and dragging — and search

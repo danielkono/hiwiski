@@ -16,3 +16,19 @@ ImageInfo:
       type: integer
     height:
       type: integer
+
+ImageList:
+  type: object
+  description: The images a member can see (`listImages`).
+  required: [ids, asOf]
+  properties:
+    ids:
+      type: array
+      description: Newest first.
+      items:
+        type: string
+        format: uuid
+    asOf:
+      type: string
+      format: date-time
+      description: What to pass as `since` for the images stored after this list.

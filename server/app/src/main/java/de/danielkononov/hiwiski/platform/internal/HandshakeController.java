@@ -8,8 +8,10 @@ import de.danielkononov.hiwiski.platform.RestoreInProgress;
 import de.danielkononov.hiwiski.platform.SettingKey;
 import de.danielkononov.hiwiski.platform.SetupCodeRequirement;
 import java.net.URI;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.ResponseEntity;
 import org.jspecify.annotations.Nullable;
@@ -32,17 +34,25 @@ class HandshakeController implements PlatformApi {
     private final RestoreInProgress restore;
     private final SetupCodeRequirement setupCode;
 
+    /**
+     * The media store's thumbnail edges -- a setting, as the media module reads it too
+     * and the platform may not depend on it.
+     */
+    private final List<Integer> thumbnailEdges;
+
     HandshakeController(
             InstanceSettings settings,
             HiwiskiProperties properties,
             @Nullable BuildProperties build,
             RestoreInProgress restore,
-            SetupCodeRequirement setupCode) {
+            SetupCodeRequirement setupCode,
+            @Value("${hiwiski.media-thumbnail-edges}") List<Integer> thumbnailEdges) {
         this.settings = settings;
         this.properties = properties;
         this.build = build;
         this.restore = restore;
         this.setupCode = setupCode;
+        this.thumbnailEdges = List.copyOf(thumbnailEdges);
     }
 
     @Override
@@ -60,6 +70,10 @@ class HandshakeController implements PlatformApi {
         // that asks for something the family has no use for is the hurdle the setting
         // takes away.
         handshake.setSetupCodeRequired(setupCode.required());
+        // The apps keep a thumbnail of every image only where the server makes them:
+        // asked by the field, not by the version, which a release candidate shares
+        // with servers that do not.
+        handshake.setImageThumbnailEdges(thumbnailEdges);
 
         // As long as the instance is not set up, there is no family name. An empty
         // placeholder would be a claim.

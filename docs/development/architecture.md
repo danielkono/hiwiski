@@ -98,7 +98,7 @@ handling and the change log twice — and would drift.
 | What | Mirrored |
 | --- | --- |
 | every item the member may see | **completely** — the basis of working offline |
-| images | those that were viewed, kept afterwards; those added here, until they are uploaded |
+| images | those that were viewed, kept afterwards; a thumbnail of every image the member may see (Account → Storage, on by default); those added here, until they are uploaded |
 | wiki revisions, history | no: they never change, can be long, are rarely needed |
 
 Revisions and history are therefore not available offline, and the screens say so in
@@ -512,9 +512,25 @@ becomes a board once (`STANDARD` → `KANBAN`), and a card cannot repeat.
 
 **Images** belong to an item and have no sharing of their own: whoever sees the item
 sees its images. An upload always names its item; an image attached to nothing is
-removed by the weekly cleanup. Two sizes — the original, with its metadata (EXIF, GPS,
-…) stripped on upload, and a preview (longest edge 640). Limits: 100 megapixels, a quota
+removed by the weekly cleanup. Three sizes — the original, with its metadata (EXIF,
+GPS, …) stripped on upload, a preview (longest edge 640), and a thumbnail made from the
+preview the first time it is asked for in its size — S, M or L, longest edge 384, 512 or
+640, named in the handshake as `imageThumbnailEdges`; L is the preview itself, and a
+device that keeps it does not fetch the preview of an image it views again. Limits: 100 megapixels, a quota
 per member, a cap on parallel uploads.
+
+**Offline, an image the device does not have is not asked for.** It is
+`ImageUnreachable` at once — no request, no tries — and asked for again once a sync
+reaches the server; the app shows a quiet placeholder, not an error. What the device has
+of the image stands in meanwhile, online too while the image is on its way: the preview
+for the original, else the thumbnail. The device keeps a thumbnail of every image the
+member can see, in the size chosen on it (Account → Storage: off, S, M or L — each
+device for itself, as its room and screen differ; another size replaces the thumbnails
+of the one before) (`MediaRepository.prefetchThumbnails`): after each sync it asks
+`GET /images` for those new since the last list (the whole list once a day, for images
+whose item was shared later) and fetches the thumbnails it lacks, four at a time; the
+background sync does the same with the time it has left. A server without
+`imageThumbnailEdges` in its handshake makes none, and the app asks for none.
 
 An image added to a text in the editor is **kept on the device first**, under the id
 the text points to, and uploaded under that id after the sync, once its item has no
