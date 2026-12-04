@@ -1,4 +1,36 @@
 Images:
+  get:
+    tags: [images]
+    operationId: listImages
+    summary: The images the member can see — for keeping their thumbnails
+    description: |
+      The ids of every stored image whose carrier the member can see, newest first.
+      A member's picture counts for the whole family, as when it is fetched. The app
+      keeps the thumbnail of each (`/api/v1/images/{id}/thumbnail`), so that offline
+      a picture it has never shown still shows something.
+
+      With `since`, only the images stored since then. `asOf` is what to pass as
+      `since` the next time: it lies a few minutes before the answer, so an upload
+      whose row was still being written while the list was read comes again in the
+      next list instead of never. An image whose carrier became visible only later —
+      shared afterwards — is only in a list without `since`; the app asks for the
+      whole list now and then.
+    parameters:
+      - name: since
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+    responses:
+      '200':
+        description: The images
+        content:
+          application/json:
+            schema:
+              $ref: '../components/media.yaml#/ImageList'
+      '401':
+        $ref: '../components/errors.yaml#/responses/Unauthorized'
   post:
     tags: [images]
     operationId: uploadImage
@@ -144,3 +176,47 @@ ImagePreview:
       '404':
         $ref: '../components/errors.yaml#/responses/NotFound'
 
+
+ImageThumbnail:
+  get:
+    tags: [images]
+    operationId: getImageThumbnail
+    summary: A thumbnail (longest edge one of `Handshake.imageThumbnailEdges`)
+    description: |
+      A small JPEG of the image, made from its preview the first time it is asked for
+      in that size and kept from then on. The app keeps one of every image it can see
+      (`listImages`), to show offline in place of a picture it never fetched; each
+      device chooses the size. In the largest size it is the preview itself.
+
+      Visible when the carrier is visible, like the image. An image without a preview
+      (a format the server could not read) has no thumbnail either and answers
+      `404 media.image_not_found`: unlike the preview, the thumbnail does not fall back
+      to the original, which may be many megabytes.
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: edge
+        in: query
+        required: false
+        description: |
+          One of `Handshake.imageThumbnailEdges`; left out, the smallest. Another edge
+          gets the nearest one the server makes — an app holding an older handshake
+          still gets a thumbnail.
+        schema:
+          type: integer
+    responses:
+      '200':
+        description: The bytes
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+      '401':
+        $ref: '../components/errors.yaml#/responses/Unauthorized'
+      '404':
+        $ref: '../components/errors.yaml#/responses/NotFound'

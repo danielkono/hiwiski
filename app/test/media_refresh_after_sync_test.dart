@@ -12,7 +12,8 @@ import 'package:hiwiski/data/sync/sync_repository.dart';
 import 'support/fakes.dart';
 
 /// A picture another device uploads once this one has given up asking for it tells
-/// this device nothing: the next sync here asks again for the pictures that gave up.
+/// this device nothing: the next sync here asks again for the pictures that gave up,
+/// and keeps the thumbnails of the images new since the last.
 void main() {
   test('a finished sync asks again for the pictures that gave up', () async {
     final changes = StreamController<SyncStatus>.broadcast();
@@ -39,6 +40,7 @@ void main() {
     await pumpEventQueue();
 
     expect(media.refreshed, equals(1));
+    expect(media.prefetched, equals(1));
   });
 }
 
@@ -57,9 +59,13 @@ class _Sync implements SyncRepository {
 
 class _Media implements MediaRepository {
   int refreshed = 0;
+  int prefetched = 0;
 
   @override
   void refreshFailed() => refreshed++;
+
+  @override
+  Future<void> prefetchThumbnails({DateTime? until}) async => prefetched++;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

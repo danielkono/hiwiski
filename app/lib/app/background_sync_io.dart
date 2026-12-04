@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'dart:isolate';
 import 'dart:ui' show IsolateNameServer;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -21,6 +22,11 @@ const _task = 'de.danielkononov.hiwiski.sync';
 
 /// How often the background sync runs — on iOS also the AppDelegate's earliest start.
 const _every = Duration(minutes: 15);
+
+/// How long after its start a background run stops fetching thumbnails: before iOS's
+/// 30 seconds run out, and on Android well within WorkManager's 10 minutes.
+const _thumbnailsIos = Duration(seconds: 25);
+const _thumbnailsAndroid = Duration(minutes: 8);
 
 /// Where the running app answers. A background run that finds it lets the app sync
 /// instead of running a second sync next to it.
@@ -135,12 +141,14 @@ void backgroundSyncDispatcher() {
   Workmanager().executeTask((task, inputData) => runBackgroundSync());
 }
 
-/// One background run: push, then pull — the same run as in the app — and then the
-/// reminders, scheduled anew from what the pull brought.
+/// One background run: push, then pull — the same run as in the app — then the
+/// reminders, scheduled anew from what the pull brought, and in the time that is left
+/// the thumbnails of images new since the last run.
 ///
 /// Returns `true` also when the server cannot be reached: the job is periodic and
 /// tries again on its own; a `false` would only add Android's backoff on top.
 Future<bool> runBackgroundSync() async {
+  final started = clock.now();
   // The app is alive in this process (on Android the process outlives the screen, on
   // iOS the app may only be suspended): it syncs itself, with its own state.
   if (await _syncInForeground()) return true;
@@ -180,6 +188,15 @@ Future<bool> runBackgroundSync() async {
     }
     await container.read(syncRepositoryProvider).syncNow();
     await _rescheduleReminders(container);
+    // Last, as many as fit: iOS ends the run after about 30 seconds, and what is left
+    // goes on with the next run or in the app.
+    await container
+        .read(mediaRepositoryProvider)
+        .prefetchThumbnails(
+          until: started.add(
+            Platform.isIOS ? _thumbnailsIos : _thumbnailsAndroid,
+          ),
+        );
     return true;
   } catch (_) {
     return false;

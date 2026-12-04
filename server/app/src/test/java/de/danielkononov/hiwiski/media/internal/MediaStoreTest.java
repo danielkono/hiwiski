@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,9 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
 class MediaStoreTest {
+
+    /** S, M and L, as the server makes them. */
+    private static final List<Integer> EDGES = List.of(384, 512, 640);
 
     @TempDir Path root;
 
@@ -47,7 +51,7 @@ class MediaStoreTest {
     @Test
     @ExtendWith(OutputCaptureExtension.class)
     void aMissingFileIsSaidInTheLogOnce(CapturedOutput output) throws IOException {
-        var store = new MediaStore(root.toString());
+        var store = new MediaStore(root.toString(), EDGES);
         var stored = store.put(png(20, 20));
         var file = store.original(stored.sha256());
         var bytes = Files.readAllBytes(file);
@@ -66,7 +70,7 @@ class MediaStoreTest {
 
     @Test
     void anImageGetsItsSizeAndAPreview() throws IOException {
-        var stored = new MediaStore(root.toString()).put(png(2000, 1000));
+        var stored = new MediaStore(root.toString(), EDGES).put(png(2000, 1000));
 
         assertThat(stored.width()).isEqualTo(2000);
         assertThat(stored.height()).isEqualTo(1000);
@@ -83,7 +87,7 @@ class MediaStoreTest {
     void anImageClaimingTooManyPixelsIsRefusedUnread() throws IOException {
         var bomb = claiming(png(8, 8), 50_000, 50_000);
 
-        assertThatThrownBy(() -> new MediaStore(root.toString()).put(bomb))
+        assertThatThrownBy(() -> new MediaStore(root.toString(), EDGES).put(bomb))
                 .isInstanceOfSatisfying(
                         HiwiskiException.class, e -> assertThat(e.code()).isEqualTo("media.too_large"));
         try (var files = Files.list(root)) {
@@ -126,7 +130,7 @@ class MediaStoreTest {
     // the logical screen.
     @Test
     void aGifIsMeasuredByItsScreenAndEveryFrame() throws IOException {
-        var store = new MediaStore(root.toString());
+        var store = new MediaStore(root.toString(), EDGES);
 
         assertThatThrownBy(() -> store.put(gif(30_000, 30_000, 1, 1)))
                 .isInstanceOfSatisfying(
@@ -156,7 +160,7 @@ class MediaStoreTest {
             webp = in.readAllBytes();
         }
 
-        var stored = new MediaStore(root.toString()).put(webp);
+        var stored = new MediaStore(root.toString(), EDGES).put(webp);
 
         assertThat(stored.contentType()).isEqualTo("image/webp");
         assertThat(stored.width()).isEqualTo(64);
@@ -175,7 +179,7 @@ class MediaStoreTest {
             broken[i] = (byte) 0xAB;
         }
 
-        var stored = new MediaStore(root.toString()).put(broken);
+        var stored = new MediaStore(root.toString(), EDGES).put(broken);
 
         assertThat(stored.width()).isEqualTo(100);
         assertThat(stored.height()).isEqualTo(50);
@@ -188,7 +192,7 @@ class MediaStoreTest {
     void magicBytesAloneAreNotAnImage() {
         var fake = new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 1, 2, 3, 4, 5};
 
-        assertThatThrownBy(() -> new MediaStore(root.toString()).put(fake))
+        assertThatThrownBy(() -> new MediaStore(root.toString(), EDGES).put(fake))
                 .isInstanceOfSatisfying(
                         HiwiskiException.class, e -> assertThat(e.code()).isEqualTo("media.not_an_image"));
     }
@@ -199,7 +203,7 @@ class MediaStoreTest {
      */
     @Test
     void theCleanupDoesNotSeeFreshFiles() throws IOException {
-        var store = new MediaStore(root.toString());
+        var store = new MediaStore(root.toString(), EDGES);
         var bytes = png(10, 10);
         var stored = store.put(bytes);
         var original = root.resolve(stored.sha256());
@@ -218,7 +222,7 @@ class MediaStoreTest {
     /** A retry while the first upload still runs, or two devices with the same photo. */
     @Test
     void theSameBytesUploadedAtOnceAllArrive() throws Exception {
-        var store = new MediaStore(root.toString());
+        var store = new MediaStore(root.toString(), EDGES);
         var bytes = png(1200, 900);
 
         var uploads = java.util.stream.IntStream.range(0, 8)
@@ -236,7 +240,7 @@ class MediaStoreTest {
 
     @Test
     void oldTempFilesAndPreviewsWithoutAnOriginalAreLeftovers() throws IOException {
-        var store = new MediaStore(root.toString());
+        var store = new MediaStore(root.toString(), EDGES);
         var kept = store.put(png(10, 10));
         var old = java.nio.file.attribute.FileTime.from(java.time.Instant.now().minus(java.time.Duration.ofDays(2)));
         var part = Files.writeString(root.resolve("abc.part"), "half");
@@ -253,6 +257,70 @@ class MediaStoreTest {
         assertThat(orphanPreview).doesNotExist();
         assertThat(freshPart).exists();
         assertThat(root.resolve(kept.sha256() + ".preview.jpg")).exists();
+    }
+
+    /**
+     * A thumbnail is made from the preview the first time it is asked for in its size,
+     * and kept; the largest is the preview itself. An edge the server does not make gets
+     * the nearest one. The cleanup takes those of an edge the server no longer makes,
+     * and those of images gone.
+     */
+    @Test
+    void thumbnailsAreMadeOnDemandInEachSize() throws IOException {
+        var store = new MediaStore(root.toString(), EDGES);
+        var kept = store.put(png(1600, 800));
+
+        var small = store.thumbnail(kept.sha256(), null);
+        var image = ImageIO.read(small.toFile());
+        assertThat(image.getWidth()).isEqualTo(384);
+        assertThat(image.getHeight()).isEqualTo(192);
+        assertThat(store.thumbnail(kept.sha256(), 384)).isEqualTo(small);
+        assertThat(store.thumbnail(kept.sha256(), 400)).isEqualTo(small);
+
+        var medium = store.thumbnail(kept.sha256(), 512);
+        assertThat(ImageIO.read(medium.toFile()).getWidth()).isEqualTo(512);
+        assertThat(store.thumbnail(kept.sha256(), 640)).isEqualTo(store.preview(kept.sha256()));
+
+        var otherEdges = new MediaStore(root.toString(), List.of(256, 512, 640));
+        var orphan = Files.writeString(root.resolve("e".repeat(64) + ".thumb-512.jpg"), "x");
+        var old = java.nio.file.attribute.FileTime.from(java.time.Instant.now().minus(java.time.Duration.ofDays(2)));
+        for (var path : List.of(small, medium, orphan)) {
+            Files.setLastModifiedTime(path, old);
+        }
+        int removed = otherEdges.deleteLeftovers(java.time.Instant.now().minusSeconds(3600), java.util.Set.of(kept.sha256()));
+
+        assertThat(removed).isEqualTo(2);
+        assertThat(small).doesNotExist();
+        assertThat(orphan).doesNotExist();
+        assertThat(medium).exists();
+        assertThat(root.resolve(kept.sha256() + ".preview.jpg")).exists();
+    }
+
+    /** No preview, no thumbnail: the original, perhaps 25 MB, does not stand in. */
+    @Test
+    void anImageWithoutAPreviewHasNoThumbnail() throws IOException {
+        var store = new MediaStore(root.toString(), EDGES);
+        var kept = store.put(png(20, 20));
+        Files.delete(root.resolve(kept.sha256() + ".preview.jpg"));
+
+        assertThat(store.thumbnail(kept.sha256(), null)).isNull();
+    }
+
+    /**
+     * Three edges, smallest first, from above a blur up to the preview's: anything else
+     * stops the start instead of making odd pictures.
+     */
+    @Test
+    void theThumbnailEdgesAreThreeAscendingWithinTheirRange() {
+        for (var edges : List.of(
+                List.of(MediaStore.MIN_THUMBNAIL_EDGE - 1, 512, 640),
+                List.of(384, 512, MediaStore.PREVIEW_EDGE + 1),
+                List.of(384, 512, 600),
+                List.of(512, 384, 640),
+                List.of(384, 640))) {
+            assertThatThrownBy(() -> new MediaStore(root.toString(), edges))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
     }
 
     /** A JPEG with an EXIF APP1 segment saying how it is meant to be turned. */
@@ -291,7 +359,7 @@ class MediaStoreTest {
         paint.fillRect(0, 0, 400, 800);
         paint.dispose();
 
-        var stored = new MediaStore(root.toString()).put(jpegWithOrientation(sideways, 6));
+        var stored = new MediaStore(root.toString(), EDGES).put(jpegWithOrientation(sideways, 6));
 
         assertThat(stored.width()).isEqualTo(800);
         assertThat(stored.height()).isEqualTo(1600);

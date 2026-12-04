@@ -1,17 +1,23 @@
 package de.danielkononov.hiwiski.media.internal;
 
+import static de.danielkononov.hiwiski.db.generated.Tables.EFFECTIVE_ACCESS;
 import static de.danielkononov.hiwiski.db.generated.Tables.MEDIA;
 import static de.danielkononov.hiwiski.db.generated.Tables.MEMBER;
+import static org.jooq.impl.DSL.exists;
+import static org.jooq.impl.DSL.noCondition;
+import static org.jooq.impl.DSL.selectOne;
 
 import de.danielkononov.hiwiski.access.Access;
 import de.danielkononov.hiwiski.access.AccessLevel;
 import de.danielkononov.hiwiski.api.ImagesApi;
 import de.danielkononov.hiwiski.api.model.ImageInfo;
+import de.danielkononov.hiwiski.api.model.ImageList;
 import de.danielkononov.hiwiski.db.generated.tables.records.MediaRecord;
 import de.danielkononov.hiwiski.identity.CurrentUser;
 import de.danielkononov.hiwiski.platform.HiwiskiException;
 import java.io.IOException;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.Set;
 import java.util.UUID;
 import org.jooq.DSLContext;
@@ -48,6 +54,15 @@ class ImageController implements ImagesApi {
      */
     private static final CacheControl IMMUTABLE =
             CacheControl.maxAge(Duration.ofDays(365)).cachePrivate().immutable();
+
+    /**
+     * How far {@code asOf} lies before the list was read. An upload's row gets its
+     * {@code created_at} when its insert starts and is seen once it commits: one still
+     * being written while the list was read would be older than an {@code asOf} of
+     * "now" and missing from both lists. Seen twice is harmless -- the app skips what it
+     * has.
+     */
+    private static final Duration LIST_OVERLAP = Duration.ofMinutes(5);
 
     private final DSLContext db;
     private final Access access;
@@ -213,6 +228,49 @@ class ImageController implements ImagesApi {
         return preview == null
                 ? serve(store.original(row.getSha256()), row.getContentType())
                 : serve(preview, MediaStore.PREVIEW_TYPE);
+    }
+
+    @Override
+    public ResponseEntity<Resource> getImageThumbnail(UUID id, Integer edge) {
+        var row = visible(id);
+        var thumbnail = store.thumbnail(row.getSha256(), edge);
+        if (thumbnail == null) {
+            // No preview to make it from. Not the original instead, as the preview does:
+            // the app fetches a thumbnail of every image, and some originals are 25 MB.
+            throw HiwiskiException.notFound("media.image_not_found", "id", id);
+        }
+        return serve(thumbnail, MediaStore.PREVIEW_TYPE);
+    }
+
+    /**
+     * The images whose carrier the member can see, in the query itself, as when one is
+     * fetched ({@link #carrierVisible}): a member's picture for the whole family, every
+     * other one by the carrier's effective access.
+     */
+    @Override
+    public ResponseEntity<ImageList> listImages(OffsetDateTime since) {
+        var memberId = CurrentUser.requireMemberId();
+        // In UTC: the app hands it back in a query string, where the `+` of an offset
+        // like `+01:00` that is not encoded arrives as a space and the request fails.
+        var asOf = OffsetDateTime.now(java.time.ZoneOffset.UTC).minus(LIST_OVERLAP);
+        var memberPicture = MEDIA.ITEM_TYPE.eq(MediaCarriers.MEMBER)
+                .and(exists(selectOne().from(MEMBER).where(MEMBER.ID.eq(MEDIA.ITEM_ID))));
+        var carrierVisible = MEDIA.ITEM_TYPE.ne(MediaCarriers.MEMBER)
+                .and(exists(selectOne()
+                        .from(EFFECTIVE_ACCESS)
+                        .where(EFFECTIVE_ACCESS.MEMBER_ID.eq(memberId))
+                        .and(EFFECTIVE_ACCESS.ITEM_TYPE.eq(MEDIA.ITEM_TYPE))
+                        .and(EFFECTIVE_ACCESS.ITEM_ID.eq(MEDIA.ITEM_ID))));
+        var ids = db.select(MEDIA.ID)
+                .from(MEDIA)
+                // Stored and attached, as an image must be to be served (visible).
+                .where(MEDIA.SHA256.isNotNull())
+                .and(MEDIA.ITEM_ID.isNotNull())
+                .and(memberPicture.or(carrierVisible))
+                .and(since == null ? noCondition() : MEDIA.CREATED_AT.ge(since))
+                .orderBy(MEDIA.CREATED_AT.desc(), MEDIA.ID)
+                .fetch(MEDIA.ID);
+        return ResponseEntity.ok(new ImageList(ids, asOf));
     }
 
     private MediaRecord visible(UUID id) {

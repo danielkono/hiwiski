@@ -317,6 +317,98 @@ class MediaIT {
         }
     }
 
+    /**
+     * What the apps keep of every image to show offline: the list holds what the
+     * member can see, like a fetch would; the thumbnail comes in the size asked for; the
+     * handshake names the sizes.
+     */
+    @Test
+    void thumbnailsOfWhatTheMemberCanSee() throws IOException {
+        var onAnnasPage = id(upload(anna, "WIKI_PAGE", recipe, png(1600, 800)));
+        var bensPicture = id(upload(ben, "MEMBER", ben.memberId(), png(300, 300)));
+
+        // Anna's page is hers alone; a member's picture the whole family sees. Newest first.
+        var annas = list(anna, null);
+        assertThat(annas.get("ids")).isEqualTo(java.util.List.of(bensPicture, onAnnasPage));
+        assertThat(list(ben, null).get("ids")).isEqualTo(java.util.List.of(bensPicture));
+
+        // Since a moment: none. Since the last list's asOf: both again, as their rows may
+        // have been still being written when it was read.
+        var later = java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusMinutes(1).toString();
+        assertThat(list(anna, later).get("ids")).isEqualTo(java.util.List.of());
+        assertThat(list(anna, (String) annas.get("asOf")).get("ids"))
+                .isEqualTo(java.util.List.of(bensPicture, onAnnasPage));
+
+        var bytes = rest.get()
+                .uri("/api/v1/images/" + onAnnasPage + "/thumbnail")
+                .headers(anna.auth())
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectHeader()
+                .contentType(MediaType.IMAGE_JPEG)
+                .expectBody(byte[].class)
+                .returnResult()
+                .getResponseBody();
+        var thumbnail = ImageIO.read(new ByteArrayInputStream(bytes));
+        assertThat(thumbnail.getWidth()).isEqualTo(384);
+        assertThat(thumbnail.getHeight()).isEqualTo(192);
+        // The size a device chose, M here.
+        var large = rest.get()
+                .uri("/api/v1/images/" + onAnnasPage + "/thumbnail?edge=512")
+                .headers(anna.auth())
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(byte[].class)
+                .returnResult()
+                .getResponseBody();
+        assertThat(ImageIO.read(new ByteArrayInputStream(large)).getWidth()).isEqualTo(512);
+        rest.get()
+                .uri("/api/v1/images/" + onAnnasPage + "/thumbnail")
+                .headers(ben.auth())
+                .exchange()
+                .expectStatus()
+                .isNotFound();
+
+        var handshake = rest.get()
+                .uri("/api/v1/handshake")
+                .exchange()
+                .expectBody(Map.class)
+                .returnResult()
+                .getResponseBody();
+        assertThat(handshake).containsEntry("imageThumbnailEdges", java.util.List.of(384, 512, 640));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> list(Family.Session who, String since) {
+        return rest.get()
+                .uri(builder -> {
+                    builder.path("/api/v1/images");
+                    if (since != null) {
+                        builder.queryParam("since", since);
+                    }
+                    return builder.build();
+                })
+                .headers(who.auth())
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(Map.class)
+                .returnResult()
+                .getResponseBody();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String id(RestTestClient.ResponseSpec upload) {
+        return (String) upload.expectStatus()
+                .isCreated()
+                .expectBody(Map.class)
+                .returnResult()
+                .getResponseBody()
+                .get("id");
+    }
+
     private RestTestClient.ResponseSpec upload(Family.Session who, String ownerType, UUID ownerItemId, byte[] bytes) {
         return upload(who, ownerType, ownerItemId, null, bytes);
     }

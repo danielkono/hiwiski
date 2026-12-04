@@ -1,5 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../core/api/hiwiski_api.dart';
@@ -7,10 +10,14 @@ import '../../core/api/hiwiski_failure.dart';
 import '../../core/api/image_client.dart';
 import '../../core/storage/image_disk_cache.dart';
 import '../../core/storage/local_image_store.dart';
+import '../../core/storage/local_settings.dart';
 import '../../core/sync/outbox.dart';
+import '../../domain/media/image_previews.dart';
+import '../../domain/media/image_unreachable.dart';
 import '../query.dart';
 
 export '../../core/api/image_client.dart' show ImageOwnerTypes;
+export '../../domain/media/image_unreachable.dart';
 
 /// Images for recipes, wiki pages and avatars — not a file module.
 ///
@@ -24,6 +31,13 @@ export '../../core/api/image_client.dart' show ImageOwnerTypes;
 /// would have finished. [carryOver] uploads it under that same id after the sync,
 /// once its carrier is on the server. **Without a server** every image goes this way
 /// and waits until the device connects.
+///
+/// **Offline an image the device does not have is not asked for**: it is
+/// [ImageUnreachable] at once, without a request and without the tries a failed
+/// request gets, and asked for again once a sync reaches the server. In its place the
+/// device shows what it has: the preview for the original, or the thumbnail it keeps
+/// of every image ([prefetchThumbnails]) — also online, while the image is on its way,
+/// instead of a spinner.
 class MediaRepository {
   MediaRepository(
     this._api, {
@@ -31,9 +45,22 @@ class MediaRepository {
     required this._outbox,
     required this._serverless,
     this._board,
-  });
+    this._settings,
+    bool Function()? online,
+    List<int>? Function()? thumbnailEdges,
+    String? Function()? member,
+    ImagePreviews Function()? previews,
+  }) : _online = online ?? _yes,
+       _thumbnailEdges = thumbnailEdges ?? _none,
+       _member = member ?? _none,
+       _previews = previews ?? _small;
+
+  static bool _yes() => true;
+  static Null _none() => null;
+  static ImagePreviews _small() => .small;
 
   static const _previewSuffix = '-preview';
+  static const _thumbnailSuffix = '-thumb';
 
   final HiwiskiApi _api;
   final LocalImageStore _localImages;
@@ -44,20 +71,143 @@ class MediaRepository {
   /// session and fetches them under the board's address instead.
   final String? _board;
 
+  /// Where the thumbnails stand ([prefetchThumbnails]); without it, none are kept.
+  final LocalSettings? _settings;
+
+  /// Whether the last sync reached the server — not asked per image: offline every
+  /// image would wait for its own connection timeout.
+  final bool Function() _online;
+
+  /// The edges the server makes thumbnails in, smallest first, from its handshake;
+  /// `null` where it makes none.
+  final List<int>? Function() _thumbnailEdges;
+
+  /// Who is signed in: another member sees other images.
+  final String? Function() _member;
+
+  /// What the device keeps of every image (Account → Storage): off, S, M or L.
+  final ImagePreviews Function() _previews;
+
+  /// Whether the thumbnails this device keeps are the previews themselves: the server's
+  /// largest edge is its preview's, and L chose it.
+  bool _thumbnailIsPreview() {
+    final edge = _edge();
+    return edge != null && edge == _thumbnailEdges()?.last;
+  }
+
+  /// The edge of the thumbnails this device keeps: the size chosen, among those the
+  /// server makes. `null` when switched off or where the server makes none.
+  int? _edge() {
+    final edges = _thumbnailEdges();
+    final index = _previews().edgeIndex;
+    if (edges == null || edges.isEmpty || index == null) return null;
+    return edges[math.min(index, edges.length - 1)];
+  }
+
   /// Images the server would not take now, though they are no less the family's:
   /// kept on the device, and not uploaded again until the app starts anew.
   final _heldBack = <String>{};
 
   late final _images = Query<(String, bool), Uint8List>(
     (key) => image(key.$1, preview: key.$2),
-    retryAfter: imageRetryAfter,
+    // Offline nothing is tried again until a sync reaches the server
+    // ([refreshFailed]); a connection that broke off while online is, as before.
+    retryAfter: (error, tries) => error is ImageUnreachable && !_online()
+        ? null
+        : imageRetryAfter(error, tries),
   );
 
   /// An image while it is shown — in memory only then: kept, every image ever loaded
   /// stayed, full-size recipe pictures included, until the OS killed the app; the disk
   /// cache has it anyway.
-  Stream<Uint8List> watchImage(String id, {required bool preview}) =>
-      _images.watch((id, preview));
+  ///
+  /// Not on the device, what it has of the image comes first ([_standIn]), and the
+  /// image itself takes its place once it arrives; while it cannot arrive
+  /// ([ImageUnreachable]) the stand-in stays.
+  Stream<Uint8List> watchImage(String id, {required bool preview}) {
+    late final StreamController<Uint8List> controller;
+    StreamSubscription<Uint8List>? images;
+    bool arrived = false;
+    bool standingIn = false;
+    controller = StreamController<Uint8List>(
+      onListen: () {
+        final standIn = _standIn(id, preview: preview);
+        images = _images
+            .watch((id, preview))
+            .listen(
+              (bytes) {
+                arrived = true;
+                controller.add(bytes);
+              },
+              onError: (Object error, StackTrace stack) async {
+                if (!arrived && error is ImageUnreachable) {
+                  // Offline the error comes before the stand-in is read: waited
+                  // for, the stand-in shows instead of a placeholder that flashes.
+                  final bytes = await standIn;
+                  if (controller.isClosed || arrived) return;
+                  if (bytes != null) {
+                    if (!standingIn) {
+                      standingIn = true;
+                      controller.add(bytes);
+                    }
+                    return;
+                  }
+                }
+                if (!controller.isClosed) controller.addError(error, stack);
+              },
+            );
+        unawaited(
+          standIn.then((bytes) {
+            if (bytes == null || arrived || standingIn || controller.isClosed) {
+              return;
+            }
+            standingIn = true;
+            controller.add(bytes);
+          }),
+        );
+      },
+      onCancel: () => images?.cancel(),
+    );
+    return controller.stream;
+  }
+
+  /// What the device has of an image it does not have in the size asked for: the
+  /// preview for the original, else the thumbnail. `null` when the image itself is
+  /// there — then it comes at once and a stand-in would only flash.
+  Future<Uint8List?> _standIn(String id, {required bool preview}) async {
+    if (!ImageDiskCache.available) return null;
+    try {
+      if (await _localImages.read(id) != null) return null;
+      if (await ImageDiskCache.contains(preview ? '$id$_previewSuffix' : id)) {
+        return null;
+      }
+      if (!preview) {
+        if (await ImageDiskCache.read('$id$_previewSuffix') case final bytes?) {
+          return bytes;
+        }
+      }
+      final edge = _edge();
+      return edge == null
+          ? null
+          : await ImageDiskCache.read(_thumbnailKey(id, edge));
+    } catch (error) {
+      debugPrint('hiwiski: image stand-in not read: $error');
+      return null;
+    }
+  }
+
+  /// The edge is part of the key: another size chosen is another thumbnail, and the
+  /// old ones are not taken for it.
+  static String _thumbnailKey(String id, int edge) =>
+      '$id$_thumbnailSuffix$edge';
+
+  /// Whether [key] is a thumbnail's, and — given [except] — one of another edge.
+  static bool _isThumbnail(String key, {int? except}) {
+    final at = key.lastIndexOf(_thumbnailSuffix);
+    if (at < 0) return false;
+    final edge = int.tryParse(key.substring(at + _thumbnailSuffix.length));
+    return edge != null && edge != except;
+  }
 
   /// Asks again for the images shown that failed and have given up their tries — after
   /// a sync, or the wall tablet's next load: a picture uploaded only once another
@@ -77,15 +227,37 @@ class MediaRepository {
     try {
       final cached = await ImageDiskCache.read(key);
       if (cached != null) return cached;
+      // L is the preview itself: kept as a thumbnail, it is not fetched a second
+      // time, nor kept twice.
+      if (preview && _thumbnailIsPreview()) {
+        if (_edge() case final edge?) {
+          if (await ImageDiskCache.read(_thumbnailKey(id, edge))
+              case final bytes?) {
+            return bytes;
+          }
+        }
+      }
     } catch (error) {
       debugPrint('hiwiski: image cache not read: $error');
     }
+    // Offline it could not come: said at once, instead of after a connection
+    // timeout per image with a spinner meanwhile.
+    if (!_online()) throw const ImageUnreachable();
     final board = _board;
-    final bytes = await HiwiskiApi.run(
-      () => board == null
-          ? _api.images.fetch(id, preview: preview)
-          : _api.images.fetchFromBoard(board, id, preview: preview),
-    );
+    final Uint8List bytes;
+    try {
+      bytes = await HiwiskiApi.run(
+        () => board == null
+            ? _api.images.fetch(id, preview: preview)
+            : _api.images.fetchFromBoard(board, id, preview: preview),
+      );
+    } on HiwiskiFailure catch (failure, stack) {
+      // No answer at all: the same as offline to whoever looks at it.
+      if (failure.status == null) {
+        Error.throwWithStackTrace(const ImageUnreachable(), stack);
+      }
+      rethrow;
+    }
     try {
       await ImageDiskCache.write(key, bytes);
     } catch (error) {
@@ -146,8 +318,133 @@ class MediaRepository {
     images: await ImageDiskCache.size(),
   );
 
-  /// Throws the cached images away — they come back from the server when viewed.
-  Future<void> clearCache() => ImageDiskCache.clear();
+  /// Throws the cached images away — they come back from the server when viewed, and
+  /// the thumbnails with the next whole list.
+  Future<void> clearCache() async {
+    await ImageDiskCache.clear();
+    await _settings?.setImageList(null);
+  }
+
+  /// Whether this device can keep thumbnails at all: it has a cache, it has a server,
+  /// and the server makes them. Where it cannot, there is nothing to choose.
+  bool get keepsThumbnails =>
+      _settings != null &&
+      ImageDiskCache.available &&
+      !_serverless &&
+      _board == null &&
+      (_thumbnailEdges()?.isNotEmpty ?? false);
+
+  /// Switched off: the thumbnails go, and the next size chosen starts with the whole
+  /// list.
+  Future<void> dropThumbnails() async {
+    try {
+      await ImageDiskCache.removeWhere(_isThumbnail);
+      await _settings?.setImageList(null);
+    } catch (error) {
+      debugPrint('hiwiski: thumbnails not removed: $error');
+    }
+  }
+
+  /// Keeps the thumbnail of every image the member can see, so that offline a picture
+  /// never viewed here still shows something. After each sync and in the background
+  /// sync, until [until]: what is left goes on with the next run.
+  ///
+  /// The list since the last one is asked for, and the whole list once a day: an image
+  /// whose carrier was shared only later is older than the last list. A run that did
+  /// not get through keeps the last one's place, so nothing is skipped.
+  ///
+  /// Another size chosen starts over with the whole list, and the thumbnails of the
+  /// size before go: kept, a device that went from L to S would hold both.
+  ///
+  /// Nothing where there is no cache (the browser), no server, or no thumbnails on it
+  /// (a server older than them), for the wall tablet, and when the member switched it
+  /// off. One run at a time: a call while one runs gets that run. Never throws: a
+  /// thumbnail is a convenience.
+  Future<void> prefetchThumbnails({DateTime? until}) =>
+      _prefetching ??= _prefetchThumbnails(until)
+          .whenComplete(() => _prefetching = null);
+
+  Future<void>? _prefetching;
+
+  Future<void> _prefetchThumbnails(DateTime? until) async {
+    final settings = _settings;
+    final edge = _edge();
+    final member = _member();
+    if (settings == null ||
+        edge == null ||
+        member == null ||
+        _serverless ||
+        _board != null ||
+        !ImageDiskCache.available ||
+        !_online()) {
+      return;
+    }
+    try {
+      final last = _ImageList.decode(settings.imageList);
+      if (last != null && last.edge != edge) {
+        await ImageDiskCache.removeWhere(
+          (key) => _isThumbnail(key, except: edge),
+        );
+      }
+      final now = clock.now();
+      final whole =
+          last == null ||
+          last.member != member ||
+          last.edge != edge ||
+          now.difference(last.wholeAt) > _wholeListEvery;
+      final since = whole ? null : last.asOf;
+      final list = await HiwiskiApi.run(() => _api.images.list(since: since));
+      final queue = [...list.ids];
+      bool complete = true;
+      Future<void> fetchSome() async {
+        while (queue.isNotEmpty) {
+          if (until != null && clock.now().isAfter(until)) {
+            complete = false;
+            return;
+          }
+          final id = queue.removeAt(0);
+          if (!await _fetchThumbnail(id, edge)) {
+            // The server out of reach: the rest waits for the next run.
+            complete = false;
+            queue.clear();
+          }
+        }
+      }
+
+      await [for (var i = 0; i < _thumbnailsAtOnce; i++) fetchSome()].wait;
+      if (!complete) return;
+      await settings.setImageList(
+        _ImageList(
+          member: member,
+          edge: edge,
+          asOf: list.asOf,
+          wholeAt: whole ? now : last.wholeAt,
+        ).encode(),
+      );
+    } catch (error) {
+      debugPrint('hiwiski: thumbnails not kept: $error');
+    }
+  }
+
+  /// Fetches the thumbnail of [id] unless the device has the image already. `false`
+  /// only when the server could not be reached; an image without a thumbnail, or one
+  /// gone meanwhile, is passed over until the next whole list.
+  Future<bool> _fetchThumbnail(String id, int edge) async {
+    final key = _thumbnailKey(id, edge);
+    if (await ImageDiskCache.contains(key) ||
+        await ImageDiskCache.contains('$id$_previewSuffix')) {
+      return true;
+    }
+    try {
+      final bytes = await HiwiskiApi.run(
+        () => _api.images.fetchThumbnail(id, edge: edge),
+      );
+      await ImageDiskCache.write(key, bytes);
+      return true;
+    } on HiwiskiFailure catch (failure) {
+      return failure.status != null && !failure.isTransient;
+    }
+  }
 
   /// Uploads what was kept on the device ([keep]), each image under the id its
   /// carrier already points to — once the carrier itself is on the server: nothing of
@@ -209,6 +506,70 @@ class MediaRepository {
     }
     return uploaded;
   }
+}
+
+/// How many thumbnails are fetched at once — enough to keep the connection busy, few
+/// enough not to crowd out what the member is looking at.
+const _thumbnailsAtOnce = 4;
+
+/// How often the whole list of images is read, not only what is new since the last.
+const _wholeListEvery = Duration(days: 1);
+
+/// Where the thumbnails stand, kept in the local settings as JSON.
+class _ImageList {
+  const _ImageList({
+    required this.member,
+    required this.edge,
+    required this.asOf,
+    required this.wholeAt,
+  });
+
+  static const _memberKey = 'member';
+  static const _edgeKey = 'edge';
+  static const _asOfKey = 'asOf';
+  static const _wholeAtKey = 'wholeAt';
+
+  /// Whose list it was: another member sees other images.
+  final String member;
+
+  /// The edge its thumbnails have: a new one starts over.
+  final int edge;
+
+  /// The `since` of the next list.
+  final DateTime asOf;
+
+  /// When the whole list was read last.
+  final DateTime wholeAt;
+
+  static _ImageList? decode(String? json) {
+    if (json == null) return null;
+    try {
+      return switch (jsonDecode(json)) {
+        {
+          _memberKey: final String member,
+          _edgeKey: final int edge,
+          _asOfKey: final String asOf,
+          _wholeAtKey: final String wholeAt,
+        } =>
+          _ImageList(
+            member: member,
+            edge: edge,
+            asOf: DateTime.parse(asOf),
+            wholeAt: DateTime.parse(wholeAt),
+          ),
+        _ => null,
+      };
+    } on FormatException {
+      return null;
+    }
+  }
+
+  String encode() => jsonEncode({
+    _memberKey: member,
+    _edgeKey: edge,
+    _asOfKey: asOf.toUtc().toIso8601String(),
+    _wholeAtKey: wholeAt.toUtc().toIso8601String(),
+  });
 }
 
 /// How long to wait before an image that could not be fetched is asked for again —

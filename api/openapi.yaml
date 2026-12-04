@@ -212,6 +212,8 @@ paths:
     $ref: './paths/images.yaml#/Image'
   /api/v1/images/{id}/preview:
     $ref: './paths/images.yaml#/ImagePreview'
+  /api/v1/images/{id}/thumbnail:
+    $ref: './paths/images.yaml#/ImageThumbnail'
   /api/v1/catalog/products:
     $ref: './paths/catalog.yaml#/Products'
   /api/v1/catalog/products/aisle:

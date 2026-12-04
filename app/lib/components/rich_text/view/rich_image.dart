@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/hiwiski_symbols.dart';
 import '../../../core/theme/hiwiski_tokens.dart';
 import '../../../core/ui/bounded_image.dart';
+import '../../../domain/media/image_unreachable.dart';
 import '../rich_text_view_model.dart';
 import 'still_images.dart';
 
@@ -108,7 +109,10 @@ class _RichImageBodyState extends ConsumerState<_RichImageBody> {
       loading: () => image.placeholder && _still == null
           ? const Center(child: CircularProgressIndicator())
           : const SizedBox.shrink(),
-      error: (_, _) => _failed(context),
+      // Offline, and nothing of it on the device: not a failure, only not here yet.
+      error: (error, _) => error is ImageUnreachable && image.placeholder
+          ? const _Unreachable()
+          : _failed(context),
       data: (bytes) => _Decoded(
         bytes: bytes,
         fit: image.fit,
@@ -301,4 +305,21 @@ class _RoundedImage extends CustomPainter {
   @override
   bool shouldRepaint(_RoundedImage old) =>
       old.image != image || old.fit != fit || old.radius != radius;
+}
+
+/// An image that waits for the connection: quieter than a failure, as it comes by
+/// itself once the device is online again.
+class _Unreachable extends StatelessWidget {
+  const _Unreachable();
+
+  /// How faint the sign is.
+  static const _alpha = 0.5;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Icon(
+      HiwiskiSymbols.cloudOff,
+      color: context.scheme.onSurfaceVariant.withValues(alpha: _alpha),
+    ),
+  );
 }

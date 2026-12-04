@@ -13,7 +13,7 @@ abstract final class ImageOwnerTypes {
   static const event = EntityTypes.event;
 }
 
-/// The two image calls **by hand** — the `images` tag is excluded from Dart generation
+/// The image calls **by hand** — the `images` tag is excluded from Dart generation
 /// because the generator maps a binary body to `dart:io File`, which does not compile in
 /// the browser.
 /// The spec stays the source: `api/paths/images.yaml`.
@@ -22,6 +22,13 @@ class ImageClient {
 
   static const _path = '/api/v1/images';
   static const _preview = 'preview';
+  static const _thumbnail = 'thumbnail';
+  static const _edge = 'edge';
+
+  // The list's query and answer.
+  static const _since = 'since';
+  static const _ids = 'ids';
+  static const _asOf = 'asOf';
 
   // The parts of the upload and the field of its answer.
   static const _ownerType = 'ownerType';
@@ -61,6 +68,29 @@ class ImageClient {
   Future<Uint8List> fetch(String id, {required bool preview}) =>
       _bytes(preview ? '$_path/$id/$_preview' : '$_path/$id');
 
+  /// `GET /api/v1/images/{id}/thumbnail?edge=` — the small picture the device keeps
+  /// of every image, [edge] one of `Handshake.imageThumbnailEdges`.
+  Future<Uint8List> fetchThumbnail(String id, {required int edge}) =>
+      _bytes('$_path/$id/$_thumbnail', query: {_edge: edge});
+
+  /// `GET /api/v1/images` — the ids of the images the member can see, newest first;
+  /// with [since], only those stored since. `asOf` is the [since] of the next call.
+  Future<({List<String> ids, DateTime asOf})> list({DateTime? since}) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      _path,
+      queryParameters: {
+        if (since != null) _since: since.toUtc().toIso8601String(),
+      },
+    );
+    return switch (response.data) {
+      {_ids: final List<dynamic> ids, _asOf: final String asOf} => (
+        ids: [for (final id in ids) id as String],
+        asOf: DateTime.parse(asOf),
+      ),
+      _ => throw const FormatException('image list answered without ids'),
+    };
+  }
+
   /// `GET /api/v1/boards/{token}/images/{id}` or `…/preview` — an image of what a
   /// board shows, for the wall tablet, which has no session
   /// (`api/paths/dashboard.yaml`, tag `boardImages`).
@@ -76,9 +106,10 @@ class ImageClient {
   static const _boards = '/api/v1/boards';
   static const _boardImages = 'images';
 
-  Future<Uint8List> _bytes(String path) async {
+  Future<Uint8List> _bytes(String path, {Map<String, Object>? query}) async {
     final response = await _dio.get<List<int>>(
       path,
+      queryParameters: query,
       options: Options(responseType: .bytes),
     );
     return Uint8List.fromList(

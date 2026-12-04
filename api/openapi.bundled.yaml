@@ -2409,6 +2409,43 @@ paths:
       tags:
       - wiki
   /api/v1/images:
+    get:
+      description: |
+        The ids of every stored image whose carrier the member can see, newest first.
+        A member's picture counts for the whole family, as when it is fetched. The app
+        keeps the thumbnail of each (`/api/v1/images/{id}/thumbnail`), so that offline
+        a picture it has never shown still shows something.
+
+        With `since`, only the images stored since then. `asOf` is what to pass as
+        `since` the next time: it lies a few minutes before the answer, so an upload
+        whose row was still being written while the list was read comes again in the
+        next list instead of never. An image whose carrier became visible only later —
+        shared afterwards — is only in a list without `since`; the app asks for the
+        whole list now and then.
+      operationId: listImages
+      parameters:
+      - in: query
+        name: since
+        required: false
+        schema:
+          format: date-time
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageList"
+          description: The images
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Not logged in
+      summary: The images the member can see — for keeping their thumbnails
+      tags:
+      - images
     post:
       description: |
         **There is no upload without a target**: `ownerType` and `ownerItemId` are
@@ -2581,6 +2618,60 @@ paths:
             Does not exist **or** is not visible. The same answer for both -- a `403` would
             give away that it exists.
       summary: The preview (longest edge 640)
+      tags:
+      - images
+  /api/v1/images/{id}/thumbnail:
+    get:
+      description: |
+        A small JPEG of the image, made from its preview the first time it is asked for
+        in that size and kept from then on. The app keeps one of every image it can see
+        (`listImages`), to show offline in place of a picture it never fetched; each
+        device chooses the size. In the largest size it is the preview itself.
+
+        Visible when the carrier is visible, like the image. An image without a preview
+        (a format the server could not read) has no thumbnail either and answers
+        `404 media.image_not_found`: unlike the preview, the thumbnail does not fall back
+        to the original, which may be many megabytes.
+      operationId: getImageThumbnail
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - description: |
+          One of `Handshake.imageThumbnailEdges`; left out, the smallest. Another edge
+          gets the nearest one the server makes — an app holding an older handshake
+          still gets a thumbnail.
+        in: query
+        name: edge
+        required: false
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            image/jpeg:
+              schema:
+                format: binary
+                type: string
+          description: The bytes
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Not logged in
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Does not exist **or** is not visible. The same answer for both -- a `403` would
+            give away that it exists.
+      summary: A thumbnail (longest edge one of `Handshake.imageThumbnailEdges`)
       tags:
       - images
   /api/v1/catalog/products:
@@ -3734,6 +3825,10 @@ components:
         setupCompleted: true
         setupCodeRequired: true
         restoring: true
+        imageThumbnailEdges:
+        - 384
+        - 512
+        - 640
         cleartext: true
         instanceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         legalNoticeUrl: https://hiwiski.example.org/impressum
@@ -3777,6 +3872,21 @@ components:
             Absent or
             `false` otherwise.
           type: boolean
+        imageThumbnailEdges:
+          description: |
+            The longest edges the server makes an image's thumbnail in
+            (`/api/v1/images/{id}/thumbnail`), in pixels, smallest first — the sizes S, M
+            and L a device chooses from. The largest is the preview's edge: a thumbnail of
+            it is the preview itself. The app keeps a thumbnail of every image it can see,
+            to show offline. Absent from a server older than thumbnails: the app then keeps
+            none and asks for none.
+          example:
+          - 384
+          - 512
+          - 640
+          items:
+            type: integer
+          type: array
         cleartext:
           description: |
             The connection runs without TLS. The app says plainly what applies right now,
@@ -5290,6 +5400,28 @@ components:
       - itemId
       - itemType
       - title
+      type: object
+    ImageList:
+      description: The images a member can see (`listImages`).
+      example:
+        ids:
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        asOf: 2000-01-23T04:56:07.000+00:00
+      properties:
+        ids:
+          description: Newest first.
+          items:
+            format: uuid
+            type: string
+          type: array
+        asOf:
+          description: What to pass as `since` for the images stored after this list.
+          format: date-time
+          type: string
+      required:
+      - asOf
+      - ids
       type: object
     ImageInfo:
       description: A stored image (`media`).

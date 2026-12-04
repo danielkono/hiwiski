@@ -343,6 +343,17 @@ MediaRepository mediaRepository(Ref ref) {
     localImages: ref.watch(localImageStoreProvider),
     outbox: ref.watch(outboxProvider),
     serverless: _serverless(ref),
+    settings: ref.watch(localSettingsProvider),
+    // Read when asked, not watched: each change would make a new repository and
+    // throw the images on screen out of memory. From the engine, not from
+    // syncStatusProvider: a finished sync asks for the failed images again before
+    // that provider has taken the new status, and back online they would still have
+    // been taken for offline.
+    online: () => ref.read(syncRepositoryProvider).status.online,
+    thumbnailEdges: () =>
+        ref.read(sessionProvider).handshake?.imageThumbnailEdges,
+    member: () => ref.read(sessionProvider).member?.id,
+    previews: () => ref.read(preferencesProvider).imagePreviews,
   );
 }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod/experimental/mutation.dart';
@@ -48,6 +50,11 @@ class const AccountState({
   /// What the device keeps: database and images, in bytes; the database's size is
   /// `null` where it cannot be measured (the browser).
   final ({int? data, int images})? storage,
+
+  /// What the device keeps of every image to show offline (Account → Storage): off,
+  /// S, M or L; `null` where it cannot keep any — in the browser, without a server,
+  /// or with a server older than thumbnails.
+  final ImagePreviews? imagePreviews,
   final int? members,
   final int? tags,
   final int? aisles,
@@ -150,6 +157,9 @@ class AccountViewModel extends _$AccountViewModel {
       theme: theme,
       pending: await pending,
       storage: storage,
+      imagePreviews: ref.watch(mediaRepositoryProvider).keepsThumbnails
+          ? ref.watch(preferencesProvider.select((p) => p.imagePreviews))
+          : null,
       members: members,
       tags: (await tags).length,
       aisles: (await aisles).length,
@@ -167,6 +177,19 @@ class AccountViewModel extends _$AccountViewModel {
   /// The choice belongs to the member and goes to the server too.
   Future<void> setTheme(ThemePreference theme) =>
       ref.read(sessionStoreProvider).setTheme(theme);
+
+  /// A size chosen, its thumbnails are fetched at once, not only after the next sync;
+  /// switched off, the thumbnails go.
+  Future<void> setImagePreviews(ImagePreviews previews) async {
+    await ref.read(preferencesStoreProvider).setImagePreviews(previews);
+    final media = ref.read(mediaRepositoryProvider);
+    if (previews == .off) {
+      await media.dropThumbnails();
+    } else {
+      unawaited(media.prefetchThumbnails());
+    }
+    ref.invalidate(_storageProvider);
+  }
 
   /// Throws the cached images away — they come back from the server when viewed.
   Future<void> freeStorage() async {

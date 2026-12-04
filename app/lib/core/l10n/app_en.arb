@@ -1159,6 +1159,18 @@
   "storageData": "Data",
   "storageImages": "Pictures",
   "storageFree": "Free up storage",
+  "storagePreviews": "Previews of all pictures",
+  "storagePreviewsHint": "Small previews of every picture stay on this device, so they show offline too. The larger, the sharper, and the more space they take. Off: only the pictures you have opened stay.",
+  "@storagePreviewsHint": {
+    "description": "Account, Storage: what keeping a thumbnail of every picture does, above the choice of Off, S, M and L."
+  },
+  "storagePreviewsOff": "Off",
+  "storagePreviewsSmall": "S",
+  "@storagePreviewsSmall": {
+    "description": "Account, Storage: the smallest previews, like a clothing size."
+  },
+  "storagePreviewsMedium": "M",
+  "storagePreviewsLarge": "L",
   "storageWeb": "In the web version, Hiwiski stores nothing on the device: data and pictures are loaded from the server each time.",
   "storageDemo": "This is a demo: nothing is stored. Reloading the page starts over with the sample data.",
   "@storageDemo": {
