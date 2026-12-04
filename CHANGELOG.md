@@ -157,6 +157,9 @@ docs/releasing.md).
   reminders after signing out** in *Account › Customize*. Changing the server, or a
   device set to delete everything when it loses its access, takes them away in any
   case.
+- On the phone, the row of column names above a Kanban board follows the columns:
+  swiped or tapped to a later column, its name scrolls into view instead of staying off
+  the screen.
 
 ## 2026.1.15 — 2026-11-20 {#2026.1.15}
 
