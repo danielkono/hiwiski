@@ -68,6 +68,12 @@ class AccessRepository {
   /// no "Add" in the info bar until the screen was opened again.
   void refreshFailed() => _sheets.refreshFailed();
 
+  /// After a sync run that brought a change of the member's access — on another
+  /// device someone shared an item with them, took it away or changed their level:
+  /// every sheet shown is asked again. A page left open showed only reading after the
+  /// member was let write, until it was opened again.
+  void refreshSheets() => _sheets.refresh();
+
   static String _key(ItemRef target) => '${target.type}/${target.id}';
 
   ShareSheet? _cached(ItemRef target) {

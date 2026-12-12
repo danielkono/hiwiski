@@ -7155,6 +7155,11 @@ components:
         changes lie *before* their position -- they would never receive them. So
         `access_granted` triggers a full catch-up of the container, `access_revoked` a
         local deletion.
+
+        `access_granted` also comes when the level of someone who sees the item already
+        changes -- from reading to writing, or back. An app that has the item needs no
+        catch-up then: it asks for the item's share sheet again, so that a screen left
+        open offers what may be done now.
       enum:
       - upsert
       - delete

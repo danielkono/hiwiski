@@ -145,6 +145,37 @@ class AccessIT {
                         && "upsert".equals(change.get("op")));
     }
 
+    /**
+     * Ben still sees the list, but may now write in it: his devices hear of it, or a
+     * list left open there goes on offering only reading until it is opened again.
+     */
+    @Test
+    void aChangedLevelReachesWhoStillSeesTheItem() {
+        share("READ");
+        bensDevice.pullAll();
+        annasDevice.pullAll();
+
+        share("WRITE");
+
+        assertThat(bensDevice.pullAll())
+                .anyMatch(change -> "access_granted".equals(change.get("op"))
+                        && listId.toString().equals(change.get("entityId")))
+                .anyMatch(change -> "access_granted".equals(change.get("op"))
+                        && todoId.toString().equals(change.get("entityId")));
+        // Anna changed it herself, and her level stayed what it was.
+        assertThat(annasDevice.pullAll()).noneMatch(change -> "access_granted".equals(change.get("op")));
+
+        // The same level again tells nobody anything.
+        share("WRITE");
+        assertThat(bensDevice.pullAll()).isEmpty();
+
+        // And back down, the same way.
+        share("READ");
+        assertThat(bensDevice.pullAll())
+                .anyMatch(change -> "access_granted".equals(change.get("op"))
+                        && listId.toString().equals(change.get("entityId")));
+    }
+
     private UUID createGroup(String name, List<UUID> memberIds) {
         var group = rest.post()
                 .uri("/api/v1/groups")

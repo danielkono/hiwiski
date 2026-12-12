@@ -10,6 +10,7 @@ class SyncStatus {
     this.resyncRequired = false,
     this.lastAttemptFailed = false,
     this.local = false,
+    this.accessChanges = 0,
   });
 
   /// Without a server: nothing syncs, nothing waits, nothing is
@@ -48,6 +49,12 @@ class SyncStatus {
   /// the device's own data is all there is.
   final bool local;
 
+  /// How often a pull has brought a change of this member's access since the app
+  /// started — something shared with them, taken away, or a level changed. Each one
+  /// has the share sheets shown asked again: a page left open offers what may be done
+  /// with it now.
+  final int accessChanges;
+
   /// Whether the sync has given a first answer: a pull, being offline — or a sync
   /// that reached the server and failed. Without the last, a fresh install whose
   /// first sync got a 500 waited with no end.
@@ -64,6 +71,7 @@ class SyncStatus {
     bool? resyncRequired,
     bool? lastAttemptFailed,
     bool? local,
+    int? accessChanges,
   }) => .new(
     online: online ?? this.online,
     syncing: syncing ?? this.syncing,
@@ -74,5 +82,6 @@ class SyncStatus {
     resyncRequired: resyncRequired ?? this.resyncRequired,
     lastAttemptFailed: lastAttemptFailed ?? this.lastAttemptFailed,
     local: local ?? this.local,
+    accessChanges: accessChanges ?? this.accessChanges,
   );
 }

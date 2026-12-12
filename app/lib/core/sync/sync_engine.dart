@@ -752,7 +752,11 @@ class SyncEngine implements SyncTrigger {
     // A share takes effect retroactively: the prior history lies *before* the local
     // state. If an `access_granted` comes in this run, the state is pulled once
     // afterwards — then the same filter also delivers what was not visible before.
+    // Not for an item the device has already: that is a level that changed — read to
+    // write, or back —, and there is nothing to fetch but its share sheet. Pulled
+    // anew for it, a task someone assigned meant the whole state again.
     bool grantSeen = false;
+    bool accessChanged = false;
 
     while (true) {
       final lastSeq = await _db.lastSeq;
@@ -784,7 +788,12 @@ class SyncEngine implements SyncTrigger {
       // tasks from someone else meant 300 times all tasks and the whole link index.
       await _db.transaction(() async {
         for (final change in response.changes) {
-          if (change.op == .accessGranted) grantSeen = true;
+          if (change.op case .accessGranted || .accessRevoked) {
+            accessChanged = true;
+          }
+          if (change.op == .accessGranted && !await _holds(change)) {
+            grantSeen = true;
+          }
           await _applyChange(change);
         }
         await _db.setLastSeq(response.latestSeq);
@@ -800,6 +809,19 @@ class SyncEngine implements SyncTrigger {
       await _snapshot();
       await _pullPages();
     }
+    if (accessChanged) {
+      state = state.copyWith(accessChanges: state.accessChanges + 1);
+    }
+  }
+
+  /// Whether this device has [change]'s item — deleted or not. An item of a type it
+  /// does not know it never has.
+  Future<bool> _holds(ChangeEnvelope change) async {
+    final codec = _codecs
+        .where((candidate) => candidate.entityType == change.entityType)
+        .firstOrNull;
+    return codec != null &&
+        await codec.localVersion(_db, change.entityId) != null;
   }
 
   /// The state instead of the history: every visible item once, with all fields.

@@ -175,6 +175,14 @@ docs/releasing.md).
   preview shows it and ends where the full screen does, and goes back into the preview
   the same way when closed. Before, it jumped as it began to grow, stood large in the
   top left corner for a moment, and stuttered at the end of the way.
+- **A changed share reaches a page that is open.** When the owner lets someone write
+  in a page, list or calendar they could only read — or takes writing away again —,
+  the page open on that person's device follows within moments: *Edit* appears, or
+  goes. Before, it changed only once the page was opened again or the app restarted.
+
+  *Upgrade notes:* both the server and the apps of this version are needed. An older
+  app keeps the earlier behaviour and, on such a change, fetches all of its data once
+  more.
 
 ## 2026.1.15 — 2026-11-20 {#2026.1.15}
 
