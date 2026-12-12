@@ -163,10 +163,16 @@ moved and zoomed freely, and its button brings that part back.
 The part (`pinboardArea` on the board, a rectangle in the map's units; none: the whole
 map) is chosen as it was seen: *Choose part* in the setup opens the pinboard as the
 board shows it (`PinboardAreaScreen`), and *Use* takes exactly what is in view
-(`PinboardCamera.visible`). The board shows it with `PinboardCamera.frame`: all of the
+(`PinboardCamera.shown`). The board shows it with `PinboardCamera.frame`: all of the
 part as large as the screen allows, without the margin a fit leaves, and more of the
 map beside it where the screen has another shape than the one it was chosen on — the
-same part on a phone held upright and on a tablet across. A new part chosen while a
+same part on a phone held upright and on a tablet across.
+
+On the start page the pinboard runs under the greeting, which lies over it on a fading
+ground (`HiwiskiPage.bodyUnderHeader`): more of the pinboard is seen. The page tells it
+how much the header covers as the top of `MediaQuery.paddingOf`, measured in the same
+layout; the board gives that to the camera as its `padding`, so the part chosen and
+the whole map are placed below the greeting, not under it. A new part chosen while a
 board shows the pinboard moves it there; choosing another pinboard drops the part,
 which belonged to the one before.
 

@@ -34,6 +34,14 @@ class PinboardCamera extends ChangeNotifier {
     _viewport.height / _scale,
   );
 
+  /// The part of the map in the free part of the view — between what lies over the
+  /// canvas at its edges ([padding]): what is seen of it.
+  Rect get shown {
+    final free = padding.deflateRect(Offset.zero & _viewport);
+    if (free.isEmpty) return visible;
+    return .fromPoints(toScene(free.topLeft), toScene(free.bottomRight));
+  }
+
   /// What the canvas builds: the part in view and a screen's worth around it. An
   /// element is built before it comes into view while the map is moved or zoomed —
   /// its pictures are loaded by then, not shown blank for a moment at the edge.
@@ -115,7 +123,7 @@ class PinboardCamera extends ChangeNotifier {
 
   /// Shows [area], a part of the map, as large as the view allows and nothing beyond
   /// it but what the view's shape leaves beside it — a part chosen as what a screen
-  /// showed, for a board to open on ([PinboardCamera.visible] there).
+  /// showed, for a board to open on ([shown] there).
   void frame(Rect area, {bool glide = false}) {
     if (_viewport.isEmpty) return;
     final camera = _into(area, margin: 0, maxScale: maxScale);

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../components/sync_banner/view/sync_banner.dart';
@@ -5,6 +7,7 @@ import '../../domain/tags/tag.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../shell/breakpoints.dart';
 import '../theme/hiwiski_metrics.dart';
+import '../theme/hiwiski_tokens.dart';
 import 'embedded_page.dart';
 import 'loading_strip.dart';
 import 'notice_bar.dart';
@@ -29,6 +32,7 @@ class HiwiskiPage extends StatelessWidget {
     this.loading = false,
     this.filter,
     this.floatingActionButton,
+    this.bodyUnderHeader = false,
   }) : _withContent = true;
 
   /// The screen while its state is still coming: header and strip, no content — never
@@ -38,6 +42,7 @@ class HiwiskiPage extends StatelessWidget {
       loading = true,
       filter = null,
       floatingActionButton = null,
+      bodyUnderHeader = false,
       _withContent = false;
 
   /// The screen whose state failed: header and the error line, with "Retry" when
@@ -51,6 +56,7 @@ class HiwiskiPage extends StatelessWidget {
        loading = false,
        filter = null,
        floatingActionButton = null,
+       bodyUnderHeader = false,
        _withContent = false;
 
   final PageHeader header;
@@ -64,6 +70,12 @@ class HiwiskiPage extends StatelessWidget {
   final PageFilter? filter;
 
   final Widget? floatingActionButton;
+
+  /// Lets the content run under the header, which then lies over it on a fading
+  /// ground — for a pinboard, which shows more of itself that way. The content learns
+  /// how much the header covers as the top of `MediaQuery.paddingOf`, and places what
+  /// has to be seen below it.
+  final bool bodyUnderHeader;
 
   /// False for [HiwiskiPage.loading] and [HiwiskiPage.error].
   final bool _withContent;
@@ -128,36 +140,149 @@ class HiwiskiPage extends StatelessWidget {
       // place where its loading frame stood, and not on screens that use a widget of
       // their own for the content.
       key: _withContent ? null : _frameWithoutContent,
-      body: Column(
-        crossAxisAlignment: .stretch,
-        children: [
-          // Inside another screen the strip lies over the header's top edge and
-          // takes no room: the title has to stand level with the row of the panel
-          // beside it, and the strip's height put it below.
-          if (embedded)
-            Stack(
-              children: [
-                header,
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: LoadingStrip(loading: loading),
-                ),
-              ],
+      body: bodyUnderHeader && !embedded
+          ? _UnderHeader(
+              top: Column(
+                mainAxisSize: .min,
+                crossAxisAlignment: .stretch,
+                children: [
+                  LoadingStrip(loading: loading),
+                  header,
+                  const SyncBanner(),
+                ],
+              ),
+              body: content,
             )
-          else ...[
-            LoadingStrip(loading: loading),
-            header,
-            // Once per page: the screen around an embedded one shows it already.
-            const SyncBanner(),
-          ],
-          Expanded(child: content),
-        ],
-      ),
+          : Column(
+              crossAxisAlignment: .stretch,
+              children: [
+                // Inside another screen the strip lies over the header's top edge and
+                // takes no room: the title has to stand level with the row of the panel
+                // beside it, and the strip's height put it below.
+                if (embedded)
+                  Stack(
+                    children: [
+                      header,
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: LoadingStrip(loading: loading),
+                      ),
+                    ],
+                  )
+                else ...[
+                  LoadingStrip(loading: loading),
+                  header,
+                  // Once per page: the screen around an embedded one shows it already.
+                  const SyncBanner(),
+                ],
+                Expanded(child: content),
+              ],
+            ),
       floatingActionButton: floatingActionButton,
     );
   }
+}
+
+/// The content of a page under its header ([HiwiskiPage.bodyUnderHeader]).
+///
+/// The header is laid out first, and the content then learns its height in the same
+/// layout — as a `Scaffold` tells its body how high the app bar is. Measured after a
+/// frame instead, the content was placed once under the header and moved a frame
+/// later.
+class _UnderHeader extends StatelessWidget {
+  const _UnderHeader({required this.top, required this.body});
+
+  final Widget top;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) {
+    final ground = context.scheme.surface;
+    return CustomMultiChildLayout(
+      delegate: _UnderHeaderLayout(),
+      children: [
+        LayoutId(
+          id: _UnderHeaderSlot.body,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final covered = switch (constraints) {
+                _CoveredConstraints(:final top) => top,
+                _ => 0.0,
+              };
+              final media = MediaQuery.of(context);
+              return MediaQuery(
+                data: media.copyWith(
+                  padding: media.padding.copyWith(
+                    top: math.max(media.padding.top, covered),
+                  ),
+                ),
+                child: body,
+              );
+            },
+          ),
+        ),
+        LayoutId(
+          id: _UnderHeaderSlot.top,
+          // Fading from the page's ground into the content: the title stays legible
+          // over what lies under it, and the content shows through below it.
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: .topCenter,
+                end: .bottomCenter,
+                colors: [
+                  ground.withValues(alpha: 0.9),
+                  ground.withValues(alpha: 0.6),
+                  ground.withValues(alpha: 0),
+                ],
+              ),
+            ),
+            child: top,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+enum _UnderHeaderSlot { body, top }
+
+class _UnderHeaderLayout extends MultiChildLayoutDelegate {
+  @override
+  void performLayout(Size size) {
+    final top = layoutChild(
+      _UnderHeaderSlot.top,
+      BoxConstraints(minWidth: size.width, maxWidth: size.width),
+    );
+    positionChild(_UnderHeaderSlot.top, Offset.zero);
+    layoutChild(
+      _UnderHeaderSlot.body,
+      _CoveredConstraints(size: size, top: top.height),
+    );
+    positionChild(_UnderHeaderSlot.body, Offset.zero);
+  }
+
+  @override
+  bool shouldRelayout(_UnderHeaderLayout oldDelegate) => false;
+}
+
+/// Tight constraints to the page's size that carry how high the header over them is.
+/// Compared with it: another height is new constraints, and the content is built
+/// again.
+class _CoveredConstraints extends BoxConstraints {
+  _CoveredConstraints({required Size size, required this.top})
+    : super.tight(size);
+
+  final double top;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _CoveredConstraints && super == other && other.top == top;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, top);
 }
 
 class _Failed extends StatelessWidget {

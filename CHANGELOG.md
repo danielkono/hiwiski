@@ -82,7 +82,9 @@ docs/releasing.md).
   **Use** — or, without one, with all of it in view. It is moved around and zoomed
   freely from there, and the button in its corner brings that part back into view;
   nothing on it is edited. A screen of another shape than the one the part was chosen
-  on shows all of the part and more of the pinboard beside it. On the start page it is read as on the pinboard
+  on shows all of the part and more of the pinboard beside it. On the start page the
+  pinboard runs under the greeting, which lies over it on a fading ground, so that
+  more of it is seen. On the start page it is read as on the pinboard
   itself — links, pictures and events open, checklists tick. On the wall tablet
   nothing opens and no text changes: the tasks of the lists and shopping lists on it
   are ticked off and the cards of a Kanban board moved, through the dashboard's

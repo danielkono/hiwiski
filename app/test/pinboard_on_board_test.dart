@@ -391,6 +391,32 @@ void main() {
       framed(camera, note);
     });
 
+    testWidgets('is placed below what lies over the board', (tester) async {
+      final seeded = await seed(tester);
+      final camera = PinboardCamera();
+      addTearDown(camera.dispose);
+      await show(
+        tester,
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(1000, 800),
+            padding: .only(top: 200),
+          ),
+          child: PinboardOnBoard(
+            pageId: seeded.page,
+            area: note,
+            camera: camera,
+          ),
+        ),
+      );
+      // In the free part below the 200 covered at the top, not in the whole view.
+      final view = camera.shown;
+      expect(view.center.dx, closeTo(note.center.dx, 0.5));
+      expect(view.center.dy, closeTo(note.center.dy, 0.5));
+      expect(view.inflate(0.5).contains(note.topLeft), isTrue);
+      expect(camera.visible.top, lessThan(note.top - 50));
+    });
+
     testWidgets('elsewhere moves the board there', (tester) async {
       final seeded = await seed(tester);
       final camera = PinboardCamera();
@@ -568,6 +594,10 @@ void main() {
 
     expect(find.byKey(PinboardKeys.boardFit), findsOneWidget);
     expect(inLink(find.text('Milch')), findsOneWidget);
+    // The pinboard runs under the greeting, which lies over it.
+    final canvas = tester.getRect(find.byKey(PinboardKeys.canvas));
+    final greeting = tester.getRect(find.textContaining('Anna'));
+    expect(canvas.top, lessThanOrEqualTo(greeting.top));
     // Only the header and what it shows.
     expect(find.byKey(BoardKeys.pinboardField), findsNothing);
     expect(find.byIcon(HiwiskiSymbols.tune), findsNothing);
