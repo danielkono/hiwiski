@@ -30,11 +30,12 @@ docs/releasing.md).
   should keep only the pictures opened on it.
 
 - **Pinboards.** A new kind of wiki page: its text as on any page, and below it a
-  pinboard that opens full screen. You move around and zoom with fingers, trackpad or
-  mouse wheel — on a touch screen also by tapping twice and dragging — and search
-  what is on it, the hits in order as they lie, alphabetically or by when they were
-  made. With **Edit**, three buttons in a quarter circle in the bottom right corner
-  hold what there is to add, draw and do:
+  pinboard that grows out of its preview to full screen when opened, and back into it
+  when closed. You move around and zoom with fingers, trackpad or mouse wheel — on a
+  touch screen also by tapping twice and dragging — and search what is on it, the hits
+  in order as they lie, alphabetically or by when they were made. With **Edit**, three
+  buttons in a quarter circle in the bottom right corner hold what there is to add,
+  draw and do:
   - **Elements:** text written right on the board; notes in Markdown, their text
     placed top, middle or bottom, left, centre or right, their lines filling the box
     inside the shape or following the shape itself; pictures in their own shape,
@@ -187,11 +188,6 @@ docs/releasing.md).
 - On the phone, the row of column names above a Kanban board follows the columns:
   swiped or tapped to a later column, its name scrolls into view instead of staying off
   the screen.
-- **A pinboard grows smoothly out of its page.** Opened from the preview below a
-  page's text, the pinboard is now the same picture all the way: it starts where the
-  preview shows it and ends where the full screen does, and goes back into the preview
-  the same way when closed. Before, it jumped as it began to grow, stood large in the
-  top left corner for a moment, and stuttered at the end of the way.
 - **A changed share reaches a page that is open.** When the owner lets someone write
   in a page, list or calendar they could only read — or takes writing away again —,
   the page open on that person's device follows within moments: *Edit* appears, or
