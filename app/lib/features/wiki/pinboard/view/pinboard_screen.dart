@@ -57,12 +57,22 @@ import 'pinboard_sheets.dart';
 /// while others work on the same map. "Undo" takes a change back the same way; "Done"
 /// only ends editing.
 class PinboardScreen extends ConsumerStatefulWidget {
-  const PinboardScreen({super.key, required this.pageId, this.focus});
+  const PinboardScreen({
+    super.key,
+    required this.pageId,
+    this.focus,
+    this.opening,
+  });
 
   final String pageId;
 
   /// An element or connection to go to and mark when the map opens.
   final String? focus;
+
+  /// Opened growing out of a preview: the way there is told where the camera shows
+  /// the map, and the header and the buttons fade in with it rather than growing
+  /// out of the preview along with the map.
+  final PinboardOpening? opening;
 
   @override
   ConsumerState<PinboardScreen> createState() => _PinboardScreenState();
@@ -139,6 +149,7 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
   @override
   void initState() {
     super.initState();
+    widget.opening?.camera = _camera;
     _typing.addListener(_focusChanged);
     _typed.addListener(_typedChanged);
   }
@@ -2138,8 +2149,18 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
                 deciding: conflicts != null,
               );
               final safe = MediaQuery.paddingOf(context);
+              // Grown out of a preview, the map alone comes along: what lies over it
+              // fades in on the way and out on the way back, and stood shrunk to the
+              // preview's size beside the map at first.
+              final route = widget.opening == null
+                  ? null
+                  : ModalRoute.of(context)?.animation;
               return Scaffold(
-                backgroundColor: context.scheme.surface,
+                // Grown out of a preview, the way there lays the ground: from the
+                // preview's colour to the screen's.
+                backgroundColor: route == null
+                    ? context.scheme.surface
+                    : Colors.transparent,
                 body: CallbackShortcuts(
                   bindings: {
                     const SingleActivator(
@@ -2258,125 +2279,128 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
                         top: 0,
                         left: 0,
                         right: 0,
-                        child: SafeArea(
-                          bottom: false,
-                          child: Column(
-                            crossAxisAlignment: .stretch,
-                            children: [
-                              _Header(
-                                title: state.page.title,
-                                onBack: _back,
-                                searching: _searching,
-                                onSearch: _toggleSearch,
-                                field: _SearchField(
-                                  controller: _search,
-                                  focus: _searchFocus,
-                                  count: state.hits.length,
-                                  onChanged: _query,
-                                  onNext: () => _showHit(_hit + 1),
-                                  onPrevious: () => _showHit(_hit - 1),
-                                  onClose: _toggleSearch,
-                                  withSteps: wide,
-                                ),
-                                // On a phone the search takes the whole line:
-                                // the buttons beside it left the field too little
-                                // room to show what was typed, and pushed its
-                                // close button out of reach.
-                                hideActions: !wide && _searching,
-                                actions: [
-                                  if (state.conflicts.isNotEmpty)
-                                    TextButton.icon(
-                                      key: PinboardKeys.conflicts,
-                                      onPressed: _showConflicts,
-                                      icon: const Icon(HiwiskiSymbols.merge),
-                                      label: Text(
-                                        l.pinboardConflicts(
-                                          state.conflicts.length,
+                        child: _Over(
+                          route: route,
+                          child: SafeArea(
+                            bottom: false,
+                            child: Column(
+                              crossAxisAlignment: .stretch,
+                              children: [
+                                _Header(
+                                  title: state.page.title,
+                                  onBack: _back,
+                                  searching: _searching,
+                                  onSearch: _toggleSearch,
+                                  field: _SearchField(
+                                    controller: _search,
+                                    focus: _searchFocus,
+                                    count: state.hits.length,
+                                    onChanged: _query,
+                                    onNext: () => _showHit(_hit + 1),
+                                    onPrevious: () => _showHit(_hit - 1),
+                                    onClose: _toggleSearch,
+                                    withSteps: wide,
+                                  ),
+                                  // On a phone the search takes the whole line:
+                                  // the buttons beside it left the field too little
+                                  // room to show what was typed, and pushed its
+                                  // close button out of reach.
+                                  hideActions: !wide && _searching,
+                                  actions: [
+                                    if (state.conflicts.isNotEmpty)
+                                      TextButton.icon(
+                                        key: PinboardKeys.conflicts,
+                                        onPressed: _showConflicts,
+                                        icon: const Icon(HiwiskiSymbols.merge),
+                                        label: Text(
+                                          l.pinboardConflicts(
+                                            state.conflicts.length,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  // Editing: the way back and forth, and done —
-                                  // seeing and drawing are in the corner then.
-                                  if (editing) ...[
-                                    IconButton(
-                                      key: PinboardKeys.undo,
-                                      tooltip: l.pinboardUndo,
-                                      icon: const Icon(HiwiskiSymbols.undo),
-                                      onPressed: state.canUndo
-                                          ? () => unawaited(_viewModel.undo())
-                                          : null,
-                                    ),
-                                    IconButton(
-                                      key: PinboardKeys.redo,
-                                      tooltip: l.pinboardRedo,
-                                      icon: const Icon(HiwiskiSymbols.redo),
-                                      onPressed: state.canRedo
-                                          ? () => unawaited(_viewModel.redo())
-                                          : null,
-                                    ),
-                                    _EditButton(
-                                      editing: true,
-                                      compact: !wide,
-                                      onPressed: _toggleEditing,
-                                    ),
-                                  ] else ...[
-                                    // Only where there is something drawn to hide.
-                                    if (state.map.nodes.any(
-                                      (node) =>
-                                          node.kind == PinboardKinds.drawing,
-                                    ))
+                                    // Editing: the way back and forth, and done —
+                                    // seeing and drawing are in the corner then.
+                                    if (editing) ...[
                                       IconButton(
-                                        key: PinboardKeys.drawings,
-                                        tooltip: _drawingsHidden
-                                            ? l.pinboardDrawingsShow
-                                            : l.pinboardDrawingsHide,
-                                        isSelected: _drawingsHidden,
-                                        icon: const Icon(HiwiskiSymbols.draw),
-                                        selectedIcon: const Icon(
-                                          HiwiskiSymbols.visibilityOff,
-                                        ),
-                                        onPressed: _toggleDrawings,
+                                        key: PinboardKeys.undo,
+                                        tooltip: l.pinboardUndo,
+                                        icon: const Icon(HiwiskiSymbols.undo),
+                                        onPressed: state.canUndo
+                                            ? () => unawaited(_viewModel.undo())
+                                            : null,
                                       ),
-                                    IconButton(
-                                      key: PinboardKeys.fit,
-                                      tooltip: l.pinboardFit,
-                                      icon: const Icon(
-                                        HiwiskiSymbols.fitScreen,
-                                      ),
-                                      onPressed: () => _camera.fit(
-                                        state.map.bounds,
-                                        glide: true,
-                                      ),
-                                    ),
-                                    if (state.map.nodes.isNotEmpty)
                                       IconButton(
-                                        key: PinboardKeys.picture,
-                                        tooltip: l.pinboardPicture,
-                                        icon: const Icon(
-                                          HiwiskiSymbols.download,
-                                        ),
-                                        onPressed: () =>
-                                            unawaited(_savePicture()),
+                                        key: PinboardKeys.redo,
+                                        tooltip: l.pinboardRedo,
+                                        icon: const Icon(HiwiskiSymbols.redo),
+                                        onPressed: state.canRedo
+                                            ? () => unawaited(_viewModel.redo())
+                                            : null,
                                       ),
-                                    if (state.writable)
                                       _EditButton(
-                                        editing: false,
+                                        editing: true,
                                         compact: !wide,
                                         onPressed: _toggleEditing,
                                       ),
+                                    ] else ...[
+                                      // Only where there is something drawn to hide.
+                                      if (state.map.nodes.any(
+                                        (node) =>
+                                            node.kind == PinboardKinds.drawing,
+                                      ))
+                                        IconButton(
+                                          key: PinboardKeys.drawings,
+                                          tooltip: _drawingsHidden
+                                              ? l.pinboardDrawingsShow
+                                              : l.pinboardDrawingsHide,
+                                          isSelected: _drawingsHidden,
+                                          icon: const Icon(HiwiskiSymbols.draw),
+                                          selectedIcon: const Icon(
+                                            HiwiskiSymbols.visibilityOff,
+                                          ),
+                                          onPressed: _toggleDrawings,
+                                        ),
+                                      IconButton(
+                                        key: PinboardKeys.fit,
+                                        tooltip: l.pinboardFit,
+                                        icon: const Icon(
+                                          HiwiskiSymbols.fitScreen,
+                                        ),
+                                        onPressed: () => _camera.fit(
+                                          state.map.bounds,
+                                          glide: true,
+                                        ),
+                                      ),
+                                      if (state.map.nodes.isNotEmpty)
+                                        IconButton(
+                                          key: PinboardKeys.picture,
+                                          tooltip: l.pinboardPicture,
+                                          icon: const Icon(
+                                            HiwiskiSymbols.download,
+                                          ),
+                                          onPressed: () =>
+                                              unawaited(_savePicture()),
+                                        ),
+                                      if (state.writable)
+                                        _EditButton(
+                                          editing: false,
+                                          compact: !wide,
+                                          onPressed: _toggleEditing,
+                                        ),
+                                    ],
                                   ],
-                                ],
-                              ),
-                              if (!wide &&
-                                  _searching &&
-                                  _search.text.trim().isNotEmpty)
-                                _SearchSteps(
-                                  count: state.hits.length,
-                                  onNext: () => _showHit(_hit + 1),
-                                  onPrevious: () => _showHit(_hit - 1),
                                 ),
-                              SyncBanner(onPinboard: _fromBanner),
-                            ],
+                                if (!wide &&
+                                    _searching &&
+                                    _search.text.trim().isNotEmpty)
+                                  _SearchSteps(
+                                    count: state.hits.length,
+                                    onNext: () => _showHit(_hit + 1),
+                                    onPrevious: () => _showHit(_hit - 1),
+                                  ),
+                                SyncBanner(onPinboard: _fromBanner),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -2386,7 +2410,10 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
                           top: _camera.padding.top + HiwiskiMetrics.space8,
                           bottom: _camera.padding.bottom - safe.bottom,
                           width: HiwiskiMetrics.pinboardResultsWidth,
-                          child: _Panel(child: results),
+                          child: _Over(
+                            route: route,
+                            child: _Panel(child: results),
+                          ),
                         ),
                       // Over it at the bottom: the hits on a phone, the conflict being
                       // decided or what can be done with the selection, the tools.
@@ -2394,30 +2421,37 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        child: Column(
-                          mainAxisSize: .min,
-                          crossAxisAlignment: .stretch,
-                          children: [
-                            if (!wide && results != null)
-                              SizedBox(
-                                height: HiwiskiMetrics.pinboardPreviewMinHeight,
-                                child: _Panel(child: results),
-                              ),
-                            if (conflicts != null)
-                              PinboardConflictBar(
-                                conflicts: conflicts,
-                                onMap: mine != null,
-                                targetLabel: state.labelOfTarget,
-                                onMine: () =>
-                                    unawaited(_decided(conflicts, mine: true)),
-                                onTheirs: () =>
-                                    unawaited(_decided(conflicts, mine: false)),
-                                onClose: () => setState(() => _deciding = null),
-                                bottom: !editing,
-                              )
-                            else if (!wide && results != null)
-                              SizedBox(height: safe.bottom),
-                          ],
+                        child: _Over(
+                          route: route,
+                          child: Column(
+                            mainAxisSize: .min,
+                            crossAxisAlignment: .stretch,
+                            children: [
+                              if (!wide && results != null)
+                                SizedBox(
+                                  height:
+                                      HiwiskiMetrics.pinboardPreviewMinHeight,
+                                  child: _Panel(child: results),
+                                ),
+                              if (conflicts != null)
+                                PinboardConflictBar(
+                                  conflicts: conflicts,
+                                  onMap: mine != null,
+                                  targetLabel: state.labelOfTarget,
+                                  onMine: () => unawaited(
+                                    _decided(conflicts, mine: true),
+                                  ),
+                                  onTheirs: () => unawaited(
+                                    _decided(conflicts, mine: false),
+                                  ),
+                                  onClose: () =>
+                                      setState(() => _deciding = null),
+                                  bottom: !editing,
+                                )
+                              else if (!wide && results != null)
+                                SizedBox(height: safe.bottom),
+                            ],
+                          ),
                         ),
                       ),
                       // Editing: the corner — what is added, drawn and done with a
@@ -2428,27 +2462,30 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
                         Positioned(
                           right: 0,
                           bottom: 0,
-                          child: PinboardCorner(
-                            compact: !wide,
-                            backKey: PinboardKeys.closeMenu,
-                            backLabel: l.pinboardBack,
-                            menus: _menus(state),
-                            open: _menu,
-                            onOpen: _openMenu,
-                            submenu: _submenuOf(l, state),
-                            onBack: _cornerBack,
-                            selection: switch ((selection, _group)) {
-                              (final PinboardSelection selected, _) =>
-                                _selectionOptions(state, selected),
-                              (_, final group) when group.isNotEmpty =>
-                                _groupOptions(state, [
-                                  for (final id in group) ?state.map.node(id),
-                                ]),
-                              _ => null,
-                            },
-                            onRelease: () => _select(null),
-                            releaseKey: PinboardKeys.release,
-                            releaseLabel: l.pinboardRelease,
+                          child: _Over(
+                            route: route,
+                            child: PinboardCorner(
+                              compact: !wide,
+                              backKey: PinboardKeys.closeMenu,
+                              backLabel: l.pinboardBack,
+                              menus: _menus(state),
+                              open: _menu,
+                              onOpen: _openMenu,
+                              submenu: _submenuOf(l, state),
+                              onBack: _cornerBack,
+                              selection: switch ((selection, _group)) {
+                                (final PinboardSelection selected, _) =>
+                                  _selectionOptions(state, selected),
+                                (_, final group) when group.isNotEmpty =>
+                                  _groupOptions(state, [
+                                    for (final id in group) ?state.map.node(id),
+                                  ]),
+                                _ => null,
+                              },
+                              onRelease: () => _select(null),
+                              releaseKey: PinboardKeys.release,
+                              releaseLabel: l.pinboardRelease,
+                            ),
                           ),
                         ),
                     ],
@@ -2459,6 +2496,21 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
           ),
     );
   }
+}
+
+/// What lies over the canvas: fading in with [route] — the screen's route grown out
+/// of a preview —, or as it is when the screen opened otherwise.
+class _Over extends StatelessWidget {
+  const _Over({required this.route, required this.child});
+
+  final Animation<double>? route;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => switch (route) {
+    final route? => FadeTransition(opacity: route, child: child),
+    null => child,
+  };
 }
 
 /// The header over the canvas: no background of its own — the back button, the title,

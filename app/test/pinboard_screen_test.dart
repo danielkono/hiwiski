@@ -32,6 +32,7 @@ import 'package:hiwiski/core/ui/ui_keys.dart';
 import 'package:hiwiski/domain/calendar/event_draft.dart';
 import 'package:hiwiski/domain/wiki/pinboard.dart';
 import 'package:hiwiski/domain/wiki/pinboard_kinds.dart';
+import 'package:hiwiski/features/wiki/page/page_view_model.dart';
 import 'package:hiwiski/features/wiki/pinboard/view/pinboard_conflict_bar.dart';
 import 'package:hiwiski/features/wiki/pinboard/view/pinboard_corner.dart';
 import 'package:hiwiski/features/wiki/pinboard/view/pinboard_keys.dart';
@@ -170,6 +171,92 @@ void main() {
       height: 40,
       text: 'Berge',
     );
+  });
+
+  // Opened from its preview, the map is the same picture all the way: it starts where
+  // the card shows it, at the card's size, and goes back there. The screen fitted
+  // the map otherwise than the card and was only scaled to cover it — the map
+  // jumped as the way began, and stood in the top left corner for a frame before.
+  testWidgets('the map grows out of its preview and back into it', (
+    tester,
+  ) async {
+    await seed(tester);
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: HiwiskiTheme.light(),
+          localizationsDelegates: const [
+            L.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: L.supportedLocales,
+          locale: const Locale('en'),
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) =>
+                  switch (ref.watch(pageViewModelProvider(pageId)).value) {
+                    final state? => ListView(
+                      padding: const .only(left: 16, top: 200, right: 16),
+                      children: [
+                        PinboardPreviewCard(page: state.page, state: state),
+                      ],
+                    ),
+                    null => const SizedBox(),
+                  },
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    Rect? meer(Finder within) {
+      final found = find.descendant(of: within, matching: find.text('Meer'));
+      return found.evaluate().isEmpty ? null : tester.getRect(found.first);
+    }
+
+    final card = meer(find.byType(PinboardPreviewCard))!;
+    await tester.tap(find.byType(PinboardPreviewCard));
+    final opening = <Rect>[];
+    for (int frame = 0; frame < 40; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (meer(find.byType(PinboardScreen)) case final rect?) {
+        opening.add(rect);
+      }
+    }
+    final screen = meer(find.byType(PinboardScreen))!;
+    expect(screen.width, greaterThan(card.width * 1.1));
+    // From the card to the screen, without a step back on the way.
+    expect(opening.first.topLeft, offsetMoreOrLessEquals(card.topLeft));
+    expect(opening.first.width, moreOrLessEquals(card.width));
+    expect(opening.last, rectMoreOrLessEquals(screen));
+    for (int i = 1; i < opening.length; i++) {
+      expect(
+        opening[i].width,
+        greaterThanOrEqualTo(opening[i - 1].width - 0.01),
+      );
+      expect(
+        (opening[i].left - screen.left).abs(),
+        lessThanOrEqualTo((opening[i - 1].left - screen.left).abs() + 0.01),
+      );
+    }
+
+    Navigator.of(
+      tester.element(find.byType(PinboardScreen)),
+      rootNavigator: true,
+    ).pop();
+    Rect? last;
+    for (int frame = 0; frame < 40; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      last = meer(find.byType(PinboardScreen)) ?? last;
+    }
+    expect(find.byType(PinboardScreen), findsNothing);
+    expect(last!.topLeft, offsetMoreOrLessEquals(card.topLeft, epsilon: 1));
   });
 
   testWidgets('the map shows its elements and is edited with Edit', (
