@@ -51,7 +51,7 @@ class _PinboardAreaScreenState extends State<PinboardAreaScreen> {
             builder: (context, _) => FilledButton(
               key: PinboardKeys.areaTake,
               onPressed: _camera.placed
-                  ? () => Navigator.of(context).pop(_camera.visible)
+                  ? () => Navigator.of(context).pop(_camera.shown)
                   : null,
               child: Text(l.boardPinboardAreaTake),
             ),

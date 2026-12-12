@@ -118,6 +118,9 @@ class _PinboardOnBoardState extends ConsumerState<PinboardOnBoard> {
               return _Notice(message: l.pinboardBoardGone);
             }
             final safe = MediaQuery.paddingOf(context);
+            // What lies over the canvas — on the start page its header, which it runs
+            // under: the part chosen and the whole map are placed below it.
+            _camera.padding = safe;
             final kiosk = widget.kiosk;
             final still = kiosk || widget.choosing;
             // The button shows the whole map to choose a part from, and takes a
