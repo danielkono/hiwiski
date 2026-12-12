@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Rect;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
@@ -63,6 +64,16 @@ class StartSetupViewModel extends _$StartSetupViewModel {
     final current = state.value;
     if (current == null) return;
     await ref.read(boardRepositoryProvider).setPinboard(current.board, pageId);
+  }
+
+  /// Opens the board's pinboard on [area], a part of it — `null`: on the whole
+  /// pinboard.
+  Future<void> setPinboardArea(Rect? area) async {
+    final current = state.value;
+    if (current == null) return;
+    await ref
+        .read(boardRepositoryProvider)
+        .setPinboardArea(current.board, area);
   }
 
   /// A new tile of [kind], placed after the others.

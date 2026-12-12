@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:ui' show Rect;
 
 import 'package:drift/drift.dart';
 
@@ -138,11 +140,73 @@ class BoardRepository {
       _updateBoard(board, {WireFields.token: newToken()});
 
   /// Shows the pinboard [pageId] instead of the tiles — `null`: the tiles again.
-  /// The tiles stay on the board either way.
+  /// The tiles stay on the board either way; a part chosen of the pinboard before
+  /// goes, being a part of another.
   Future<void> setPinboard(Board board, String? pageId) =>
       board.pinboardId == pageId
       ? .value()
-      : _updateBoard(board, {WireFields.pinboardId: pageId});
+      : _updateBoard(board, {
+          WireFields.pinboardId: pageId,
+          if (board.pinboardArea != null) WireFields.pinboardArea: null,
+        });
+
+  /// Opens the board's pinboard on [area], a part of it in the pinboard's units —
+  /// `null`: on the whole pinboard. Kept in whole units, as an element's place is.
+  Future<void> setPinboardArea(Board board, Rect? area) {
+    final rounded = area == null
+        ? null
+        : Rect.fromLTRB(
+            area.left.roundToDouble(),
+            area.top.roundToDouble(),
+            area.right.roundToDouble(),
+            area.bottom.roundToDouble(),
+          );
+    // A part without a size shows nothing: the whole pinboard instead.
+    final part = rounded == null || rounded.width < 1 || rounded.height < 1
+        ? null
+        : rounded;
+    return board.pinboardArea == part
+        ? .value()
+        : _updateBoard(board, {WireFields.pinboardArea: _areaToWire(part)});
+  }
+
+  /// [area] as the wire carries it.
+  static Map<String, int>? _areaToWire(Rect? area) => area == null
+      ? null
+      : {
+          WireFields.x: area.left.toInt(),
+          WireFields.y: area.top.toInt(),
+          WireFields.width: area.width.toInt(),
+          WireFields.height: area.height.toInt(),
+        };
+
+  /// The part stored as JSON — `null` where there is none, or none to read: the
+  /// board then opens on the whole pinboard.
+  static Rect? _areaFromStored(String? stored) {
+    if (stored == null) return null;
+    final Object? value;
+    try {
+      value = jsonDecode(stored);
+    } on FormatException {
+      return null;
+    }
+    if (value
+        case {
+          WireFields.x: final num x,
+          WireFields.y: final num y,
+          WireFields.width: final num width,
+          WireFields.height: final num height,
+        }
+        when width > 0 && height > 0) {
+      return .fromLTWH(
+        x.toDouble(),
+        y.toDouble(),
+        width.toDouble(),
+        height.toDouble(),
+      );
+    }
+    return null;
+  }
 
   /// Changes a board — each field only if given.
   Future<void> updateBoard(
@@ -182,6 +246,12 @@ class BoardRepository {
               : const Value.absent(),
           pinboardId: fields.containsKey(WireFields.pinboardId)
               ? Value(fields[WireFields.pinboardId] as String?)
+              : const Value.absent(),
+          pinboardArea: fields.containsKey(WireFields.pinboardArea)
+              ? Value(switch (fields[WireFields.pinboardArea]) {
+                  null => null,
+                  final area => jsonEncode(area),
+                })
               : const Value.absent(),
         ),
         id: board.id,
@@ -435,6 +505,7 @@ extension on BoardRow {
     columns: columns,
     token: token,
     pinboardId: pinboardId,
+    pinboardArea: BoardRepository._areaFromStored(pinboardArea),
   );
 }
 

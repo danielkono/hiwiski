@@ -2,6 +2,8 @@
 // stores. The repository maps its rows onto them: the layers above see these
 // classes, never a Drift row.
 
+import 'dart:ui' show Rect;
+
 /// A board: the start board or the dashboard.
 class Board {
   const Board({
@@ -15,6 +17,7 @@ class Board {
     required this.columns,
     this.token,
     this.pinboardId,
+    this.pinboardArea,
   });
 
   final String id;
@@ -30,6 +33,10 @@ class Board {
   /// The pinboard shown instead of the tiles; `null`: the tiles.
   final String? pinboardId;
 
+  /// The part of the pinboard the board opens on, and its button goes back to — in
+  /// the pinboard's units; `null`: the whole pinboard.
+  final Rect? pinboardArea;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -43,7 +50,8 @@ class Board {
           other.layout == layout &&
           other.columns == columns &&
           other.token == token &&
-          other.pinboardId == pinboardId;
+          other.pinboardId == pinboardId &&
+          other.pinboardArea == pinboardArea;
 
   @override
   int get hashCode => Object.hashAll([
@@ -57,6 +65,7 @@ class Board {
     columns,
     token,
     pinboardId,
+    pinboardArea,
   ]);
 }
 

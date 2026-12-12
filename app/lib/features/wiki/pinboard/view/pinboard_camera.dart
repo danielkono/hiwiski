@@ -113,6 +113,17 @@ class PinboardCamera extends ChangeNotifier {
         : set(camera.scale, camera.origin);
   }
 
+  /// Shows [area], a part of the map, as large as the view allows and nothing beyond
+  /// it but what the view's shape leaves beside it — a part chosen as what a screen
+  /// showed, for a board to open on ([PinboardCamera.visible] there).
+  void frame(Rect area, {bool glide = false}) {
+    if (_viewport.isEmpty) return;
+    final camera = _into(area, margin: 0, maxScale: maxScale);
+    glide
+        ? _glideTo(camera.scale, camera.origin)
+        : set(camera.scale, camera.origin);
+  }
+
   /// [fitInto] the free part of the view.
   ({double scale, Offset origin}) _into(
     Rect content, {

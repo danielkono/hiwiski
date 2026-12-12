@@ -102,4 +102,46 @@ void main() {
       expect(version.read<int>('user_version'), equals(db.schemaVersion));
     });
   });
+
+  group('22 brings the part of its pinboard a board opens on', () {
+    Future<Set<String>> boardColumns(HiwiskiDatabase db) async => {
+      for (final column
+          in await db.customSelect('PRAGMA table_info(boards)').get())
+        column.read<String>('name'),
+    };
+
+    test('to a device on 21', () async {
+      final dir = await Directory.systemTemp.createTemp('hiwiski_schema');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/hiwiski.sqlite');
+
+      final old = HiwiskiDatabase(NativeDatabase(file));
+      await old.customStatement('ALTER TABLE boards DROP COLUMN pinboard_area');
+      await old.customStatement('PRAGMA user_version = 21');
+      await old.close();
+
+      final db = HiwiskiDatabase(NativeDatabase(file));
+      addTearDown(db.close);
+      expect(await boardColumns(db), contains('pinboard_area'));
+      // And the snapshot fetches what the older app dropped as a field it did not
+      // know.
+      expect(await db.snapshotFrom, isNotNull);
+    });
+
+    test('without failing where the step ran half', () async {
+      final dir = await Directory.systemTemp.createTemp('hiwiski_schema');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/hiwiski.sqlite');
+
+      final old = HiwiskiDatabase(NativeDatabase(file));
+      await old.customStatement('PRAGMA user_version = 21');
+      await old.close();
+
+      final db = HiwiskiDatabase(NativeDatabase(file));
+      addTearDown(db.close);
+      expect(await boardColumns(db), contains('pinboard_area'));
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.read<int>('user_version'), equals(db.schemaVersion));
+    });
+  });
 }

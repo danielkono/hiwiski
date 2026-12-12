@@ -11,6 +11,7 @@ import de.danielkononov.hiwiski.api.model.DashboardTicket;
 import de.danielkononov.hiwiski.api.model.Mutation;
 import de.danielkononov.hiwiski.api.model.MutationResult;
 import de.danielkononov.hiwiski.api.model.MutationStatus;
+import de.danielkononov.hiwiski.api.model.PinboardArea;
 import de.danielkononov.hiwiski.api.model.PushResponse;
 import de.danielkononov.hiwiski.api.model.WidgetView;
 import de.danielkononov.hiwiski.platform.ChangeSequence;
@@ -109,7 +110,25 @@ class PublicBoardController implements DashboardApi {
         // As chosen, whether or not its owner can still see it: the tablet then says the
         // pinboard is not there instead of showing the tiles it was set up not to show.
         view.setPinboardId(board.getPinboardId());
+        view.setPinboardArea(area(board.getPinboardArea()));
         return ResponseEntity.ok(view);
+    }
+
+    /** The part of the pinboard the board opens on, as it was synced; none: the whole. */
+    private PinboardArea area(org.jooq.JSONB stored) {
+        if (stored == null || stored.data() == null) {
+            return null;
+        }
+        var value = mapper.readValue(stored.data(), Object.class);
+        if (!DashboardSyncTypes.area(value)) {
+            return null;
+        }
+        var area = (Map<?, ?>) value;
+        return new PinboardArea(
+                ((Number) area.get("x")).intValue(),
+                ((Number) area.get("y")).intValue(),
+                ((Number) area.get("width")).intValue(),
+                ((Number) area.get("height")).intValue());
     }
 
     /**

@@ -26,7 +26,7 @@ Clock, calendar, week, task lists, shopping list, Kanban board, recipe of the da
 
 {{< steps id="arrange-start-board" title="Arrange your start board" >}}
 1. Open **Account → Customise → Start page**.
-2. Add tiles with **+ Calendar** or **+ Tasks** — or choose a pinboard under **Pinboard** to show instead of the tiles. The tiles stay as they are.
+2. Add tiles with **+ Calendar** or **+ Tasks** — or choose a pinboard under **Pinboard** to show instead of the tiles. The tiles stay as they are. With **Choose part**, move and zoom the pinboard until what the start page should open on fills the screen, then tap **Use**.
 3. Tap a tile to set it up: which calendars, which lists, how wide.
 4. Back on the start page you see what you set up. Only your own start page changes.
 
@@ -37,7 +37,7 @@ Clock, calendar, week, task lists, shopping list, Kanban board, recipe of the da
 *You need:* a server.
 
 1. Create a member of its own for the tablet, for example "Hallway", and share with it the lists and calendars it should show.
-2. Sign in as that member and open **Account → Dashboard**. Set the number of columns and arrange the tiles — or choose a pinboard under **Pinboard** for the tablet to show instead.
+2. Sign in as that member and open **Account → Dashboard**. Set the number of columns and arrange the tiles — or choose a pinboard under **Pinboard** for the tablet to show instead, and with **Choose part** the part of it the tablet opens on.
 3. The dashboard's address is at the top. Open it in the tablet's browser, for example through **Show as QR**.
 4. Put the browser in full screen. The board keeps the screen awake.
 

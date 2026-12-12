@@ -56,6 +56,10 @@ class StartSetupScreen extends ConsumerWidget {
                     onSelected: (pageId) => ref
                         .read(startSetupViewModelProvider.notifier)
                         .setPinboard(pageId),
+                    area: state.board.pinboardArea,
+                    onArea: (area) => ref
+                        .read(startSetupViewModelProvider.notifier)
+                        .setPinboardArea(area),
                   ),
                   // A pinboard shown instead: the tiles stay on the board, out of
                   // sight here as on the start page, until the choice goes back.

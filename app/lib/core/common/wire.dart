@@ -57,6 +57,7 @@ abstract final class WireFields {
 
   /// The pinboard a board shows instead of its tiles.
   static const pinboardId = 'pinboardId';
+  static const pinboardArea = 'pinboardArea';
 
   // Lists and to-dos.
   static const assignees = 'assignees';

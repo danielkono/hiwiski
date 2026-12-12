@@ -26,7 +26,7 @@ Uhr, Kalender, Woche, Aufgabenlisten, Einkaufsliste, Kanban-Board, Rezept des Ta
 
 {{< steps id="start-board-einrichten" title="Das eigene Start-Board einrichten" >}}
 1. Öffne **Konto → Anpassen → Startseite**.
-2. Füge mit **+ Kalender** oder **+ Aufgaben** Kacheln hinzu – oder wähle unter **Pinnwand** eine Pinnwand, die statt der Kacheln erscheint. Die Kacheln bleiben dabei erhalten.
+2. Füge mit **+ Kalender** oder **+ Aufgaben** Kacheln hinzu – oder wähle unter **Pinnwand** eine Pinnwand, die statt der Kacheln erscheint. Die Kacheln bleiben dabei erhalten. Mit **Ausschnitt wählen** verschiebst und zoomst du die Pinnwand, bis das, womit die Startseite öffnen soll, den Bildschirm füllt, und tippst auf **Übernehmen**.
 3. Tippe auf eine Kachel, um sie einzustellen: welche Kalender, welche Listen, wie breit.
 4. Zurück auf der Startseite siehst du, was du eingerichtet hast. Nur deine eigene Startseite ändert sich.
 
@@ -37,7 +37,7 @@ Uhr, Kalender, Woche, Aufgabenlisten, Einkaufsliste, Kanban-Board, Rezept des Ta
 *Du brauchst:* einen Server.
 
 1. Lege für das Tablet ein eigenes Mitglied an, zum Beispiel „Flur“, und teile ihm die Listen und Kalender, die es zeigen soll.
-2. Melde dich als dieses Mitglied an und öffne **Konto → Dashboard**. Stelle die Spaltenzahl ein und ordne die Kacheln an – oder wähle unter **Pinnwand** eine Pinnwand, die das Tablet statt der Kacheln zeigt.
+2. Melde dich als dieses Mitglied an und öffne **Konto → Dashboard**. Stelle die Spaltenzahl ein und ordne die Kacheln an – oder wähle unter **Pinnwand** eine Pinnwand, die das Tablet statt der Kacheln zeigt, und mit **Ausschnitt wählen** den Teil, mit dem es öffnet.
 3. Oben steht die Adresse des Dashboards. Öffne sie im Browser des Tablets, zum Beispiel über **Als QR anzeigen**.
 4. Stelle den Browser auf Vollbild. Das Board hält den Bildschirm wach.
 

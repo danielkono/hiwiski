@@ -26,6 +26,7 @@ import 'package:hiwiski/core/sync/tile_mirror.dart';
 import 'package:hiwiski/core/theme/hiwiski_symbols.dart';
 import 'package:hiwiski/core/theme/hiwiski_theme.dart';
 import 'package:hiwiski/data/board/kiosk_repository.dart';
+import 'package:hiwiski/domain/board/board_items.dart';
 import 'package:hiwiski/domain/common/item_ref.dart';
 import 'package:hiwiski/domain/todo/kanban.dart';
 import 'package:hiwiski/features/todo/view/todo_keys.dart';
@@ -33,7 +34,10 @@ import 'package:hiwiski/features/board/kiosk/view/kiosk_screen.dart';
 import 'package:hiwiski/features/board/start/view/start_screen.dart';
 import 'package:hiwiski/features/board/start_setup/view/start_setup_screen.dart';
 import 'package:hiwiski/features/board/view/board_keys.dart';
+import 'package:hiwiski/features/wiki/pinboard/view/pinboard_area_screen.dart';
+import 'package:hiwiski/features/wiki/pinboard/view/pinboard_camera.dart';
 import 'package:hiwiski/features/wiki/pinboard/view/pinboard_keys.dart';
+import 'package:hiwiski/features/wiki/pinboard/view/pinboard_on_board.dart';
 import 'package:hiwiski/features/wiki/view/pinboard/pinboard_link.dart';
 import 'package:hiwiski/features/wiki/view/pinboard/pinboard_note.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -343,6 +347,159 @@ void main() {
     expect(inView('Milch'), isTrue);
   });
 
+  group('a part chosen for the board', () {
+    // Around the note, wider than high, on a screen of another shape — and not so
+    // small that the closest zoom would keep it from filling the screen.
+    const note = Rect.fromLTWH(400, 0, 600, 300);
+
+    /// Whether [camera] shows all of [area], as large as the screen allows: its
+    /// middle in the middle, and it fills the view one way.
+    void framed(PinboardCamera camera, Rect area) {
+      final view = camera.visible;
+      expect(view.center.dx, closeTo(area.center.dx, 0.5));
+      expect(view.center.dy, closeTo(area.center.dy, 0.5));
+      expect(view.inflate(0.5).contains(area.topLeft), isTrue);
+      expect(view.inflate(0.5).contains(area.bottomRight), isTrue);
+      expect(
+        (view.width - area.width).abs() < 0.5 ||
+            (view.height - area.height).abs() < 0.5,
+        isTrue,
+      );
+    }
+
+    testWidgets('is what it opens on, and the button goes back to it', (
+      tester,
+    ) async {
+      final seeded = await seed(tester);
+      final camera = PinboardCamera();
+      addTearDown(camera.dispose);
+      await show(
+        tester,
+        PinboardOnBoard(pageId: seeded.page, area: note, camera: camera),
+      );
+      framed(camera, note);
+      expect(find.byTooltip(_en.pinboardBoardArea), findsOneWidget);
+
+      // Moved freely from there …
+      await tester.dragFrom(const Offset(500, 400), const Offset(-600, -500));
+      await settle(tester);
+      expect(camera.visible.center.dx, greaterThan(note.right));
+
+      // … until the button brings the part back, not the whole map.
+      await tester.tap(find.byKey(PinboardKeys.boardFit));
+      await settle(tester);
+      framed(camera, note);
+    });
+
+    testWidgets('elsewhere moves the board there', (tester) async {
+      final seeded = await seed(tester);
+      final camera = PinboardCamera();
+      addTearDown(camera.dispose);
+      await show(
+        tester,
+        PinboardOnBoard(pageId: seeded.page, area: note, camera: camera),
+      );
+      const far = Rect.fromLTWH(1700, 1300, 400, 300);
+      await show(
+        tester,
+        PinboardOnBoard(pageId: seeded.page, area: far, camera: camera),
+      );
+      framed(camera, far);
+    });
+
+    testWidgets('is chosen as seen, and the whole pinboard comes back', (
+      tester,
+    ) async {
+      final seeded = await seed(tester);
+      await tester.runAsync(() async {
+        final boards = container.read(boardRepositoryProvider);
+        final board = await boards.ensure(BoardKinds.start);
+        await boards.setPinboard(board, seeded.page);
+      });
+      Future<Rect?> stored() async {
+        final row = await tester.runAsync(
+          () => (db.select(
+            db.boards,
+          )..where((row) => row.kind.equals(BoardKinds.start))).getSingle(),
+        );
+        final area = row!.pinboardArea;
+        if (area == null) return null;
+        final json = jsonDecode(area) as Map<String, dynamic>;
+        return Rect.fromLTWH(
+          (json[WireFields.x] as int).toDouble(),
+          (json[WireFields.y] as int).toDouble(),
+          (json[WireFields.width] as int).toDouble(),
+          (json[WireFields.height] as int).toDouble(),
+        );
+      }
+
+      await show(tester, const StartSetupScreen());
+      expect(find.text(_en.boardPinboardAreaWhole), findsOneWidget);
+      expect(find.byKey(BoardKeys.pinboardAreaReset), findsNothing);
+
+      await tester.tap(find.byKey(BoardKeys.pinboardArea));
+      await settle(tester);
+      expect(find.byType(PinboardAreaScreen), findsOneWidget);
+      // A tap opens nothing while the part is chosen.
+      await tester.tap(inLink(find.text('Milch')), warnIfMissed: false);
+      await settle(tester);
+      expect(find.byType(PinboardAreaScreen), findsOneWidget);
+
+      await tester.dragFrom(const Offset(500, 500), const Offset(-200, -150));
+      await settle(tester);
+      final seen = tester
+          .widget<PinboardOnBoard>(find.byType(PinboardOnBoard))
+          .camera!
+          .visible;
+      await tester.tap(find.byKey(PinboardKeys.areaTake));
+      await settle(tester);
+
+      expect(find.byType(PinboardAreaScreen), findsNothing);
+      final area = (await stored())!;
+      expect(area.left, equals(seen.left.roundToDouble()));
+      expect(area.top, equals(seen.top.roundToDouble()));
+      expect(area.right, equals(seen.right.roundToDouble()));
+      expect(area.bottom, equals(seen.bottom.roundToDouble()));
+      expect(find.text(_en.boardPinboardAreaOwn), findsOneWidget);
+
+      // The start page opens on it.
+      await show(tester, const StartScreen());
+      expect(
+        tester.widget<PinboardOnBoard>(find.byType(PinboardOnBoard)).area,
+        equals(area),
+      );
+
+      // Back to the whole pinboard.
+      await show(tester, const StartSetupScreen());
+      await tester.tap(find.byKey(BoardKeys.pinboardAreaReset));
+      await settle(tester);
+      expect(await stored(), isNull);
+      expect(find.text(_en.boardPinboardAreaWhole), findsOneWidget);
+    });
+
+    testWidgets('goes when another pinboard is chosen', (tester) async {
+      final seeded = await seed(tester);
+      final area = await tester.runAsync(() async {
+        final other = await container
+            .read(wikiRepositoryProvider)
+            .createPage(title: 'Flur', kind: PageKinds.pinboard);
+        final boards = container.read(boardRepositoryProvider);
+        Future<Board> board() async =>
+            (await boards.watchBoards().first).single;
+        await boards.setPinboard(
+          await boards.ensure(BoardKinds.dashboard),
+          seeded.page,
+        );
+        await boards.setPinboardArea(await board(), note);
+        final chosen = (await board()).pinboardArea;
+        await boards.setPinboard(await board(), other);
+        return (chosen: chosen, after: (await board()).pinboardArea);
+      });
+      expect(area!.chosen, equals(note));
+      expect(area.after, isNull);
+    });
+  });
+
   testWidgets('a pinboard that is gone says so instead', (tester) async {
     await show(tester, const BoardPinboard(pageId: 'gone'));
 
@@ -482,6 +639,15 @@ void main() {
       );
       await settle(tester);
     }
+
+    testWidgets('it opens on the part chosen for it', (tester) async {
+      kiosk.area = const PinboardArea(x: -40, y: 20, width: 800, height: 450);
+      await open(tester);
+      expect(
+        tester.widget<PinboardOnBoard>(find.byType(PinboardOnBoard)).area,
+        equals(const Rect.fromLTWH(-40, 20, 800, 450)),
+      );
+    });
 
     testWidgets('nothing opens on it and no text changes', (tester) async {
       kiosk.extras = true;
@@ -670,15 +836,19 @@ class _PinboardKiosk implements KioskRepository {
   @override
   Future<BoardView> publicBoard(String token) async {
     if (offline) throw const HiwiskiFailure.network();
-    return const BoardView(
+    return BoardView(
       boardId: 'b1',
       ownerId: 'flur',
       layout: .grid,
       columns: 4,
-      widgets: [],
+      widgets: const [],
       pinboardId: _page,
+      pinboardArea: area,
     );
   }
+
+  /// The part of the pinboard chosen for the board.
+  PinboardArea? area;
 
   /// The list as a Kanban board with three columns, its task in the first.
   bool kanban = false;

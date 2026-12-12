@@ -29,6 +29,32 @@ BoardView:
         board shows its tiles; an app that does not know the field shows them too. A
         page the owner cannot see (any more) or that is gone shows a notice instead,
         not the tiles: the board was set up to show the pinboard.
+    pinboardArea:
+      $ref: '#/PinboardArea'
+
+PinboardArea:
+  type: object
+  description: |
+    The part of a board's pinboard the board opens on, and its button goes back to:
+    chosen in the board's settings as what a screen showed (the synced field
+    `pinboardArea` of the `BOARD`, this object or `null`), and shown as large as the
+    board's screen allows, more of the pinboard beside it where the screen is shaped
+    otherwise. In the pinboard's units, as an element's place and size. Absent, the
+    board opens on the whole pinboard; an app that does not know the field does too.
+  required: [x, y, width, height]
+  properties:
+    x:
+      type: integer
+      description: The left edge, in logical pixels at a zoom of 1.
+    y:
+      type: integer
+      description: The top edge.
+    width:
+      type: integer
+      minimum: 1
+    height:
+      type: integer
+      minimum: 1
 
 WidgetView:
   type: object

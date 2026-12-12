@@ -5723,6 +5723,11 @@ components:
           gridH: 5
           position: 2
         pinboardId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        pinboardArea:
+          x: 7
+          "y": 9
+          width: 1
+          height: 1
       properties:
         boardId:
           format: uuid
@@ -5753,6 +5758,8 @@ components:
             not the tiles: the board was set up to show the pinboard.
           format: uuid
           type: string
+        pinboardArea:
+          $ref: "#/components/schemas/PinboardArea"
       required:
       - boardId
       - columns
@@ -5801,6 +5808,38 @@ components:
       - id
       - kind
       - position
+      type: object
+    PinboardArea:
+      description: |
+        The part of a board's pinboard the board opens on, and its button goes back to:
+        chosen in the board's settings as what a screen showed (the synced field
+        `pinboardArea` of the `BOARD`, this object or `null`), and shown as large as the
+        board's screen allows, more of the pinboard beside it where the screen is shaped
+        otherwise. In the pinboard's units, as an element's place and size. Absent, the
+        board opens on the whole pinboard; an app that does not know the field does too.
+      example:
+        x: 7
+        "y": 9
+        width: 1
+        height: 1
+      properties:
+        x:
+          description: "The left edge, in logical pixels at a zoom of 1."
+          type: integer
+        "y":
+          description: The top edge.
+          type: integer
+        width:
+          minimum: 1
+          type: integer
+        height:
+          minimum: 1
+          type: integer
+      required:
+      - height
+      - width
+      - x
+      - "y"
       type: object
     DashboardTicket:
       example:

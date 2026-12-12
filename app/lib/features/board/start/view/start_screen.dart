@@ -43,10 +43,12 @@ class StartScreen extends ConsumerWidget {
             return HiwiskiPage(
               header: PageHeader(title: _greeting(l, state.name), kicker: date),
               body: switch ((pinboard, state.widgets)) {
-                // Opened with the whole map in view; moved around from there.
+                // Opened on the part chosen for it, or with the whole map in
+                // view; moved around from there.
                 (final pinboard?, _) => BoardPinboard(
                   key: ValueKey(pinboard),
                   pageId: pinboard,
+                  area: state.board.pinboardArea,
                 ),
                 (null, []) => ListView(
                   padding: padding,
