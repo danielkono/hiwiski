@@ -170,6 +170,14 @@ docs/releasing.md).
 - On the phone, the row of column names above a Kanban board follows the columns:
   swiped or tapped to a later column, its name scrolls into view instead of staying off
   the screen.
+- **A changed share reaches a page that is open.** When the owner lets someone write
+  in a page, list or calendar they could only read — or takes writing away again —,
+  the page open on that person's device follows within moments: *Edit* appears, or
+  goes. Before, it changed only once the page was opened again or the app restarted.
+
+  *Upgrade notes:* both the server and the apps of this version are needed. An older
+  app keeps the earlier behaviour and, on such a change, fetches all of its data once
+  more.
 
 ## 2026.1.15 — 2026-11-20 {#2026.1.15}
 

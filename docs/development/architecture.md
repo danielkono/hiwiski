@@ -343,6 +343,12 @@ check after the query is a time window in which even an item's title leaks.
   the container as a snapshot. **`access_revoked`** makes the device delete the
   container's local data. A wiki move does this for the whole subtree, per member
   affected.
+- **A changed level reaches the open screens.** When the level of someone who sees an
+  item already changes — read to write, or back —, the server writes an
+  `access_granted` for them as well; nothing else in the log would tell their devices.
+  A device that has the item pulls no snapshot for it, and every device asks the share
+  sheets it shows again after a run that brought an access change, so a page left open
+  offers editing as soon as it is allowed — and stops offering it once it is not.
 - **The client is never the authority.** It allows what it last knew; the server checks
   again on push and refuses what it must, visibly.
 - **The share sheet works offline** from the last state the server sent for that item;

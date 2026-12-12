@@ -266,6 +266,71 @@ void main() {
     expect(row.ownerId, equals('ben'));
   });
 
+  // A level changed — Ben let Anna write in a list she could only read — arrives as
+  // an `access_granted` for a list she has. There is nothing to fetch but its share
+  // sheet: pulled anew for it, every task someone assigned meant the whole state.
+  test(
+    'a changed level of an item the device has pulls nothing anew',
+    () async {
+      server.snapshotPages = [
+        page([list('l1', 'Shopping', 3)], 42),
+      ];
+      final engine = container.read(syncEngineProvider);
+      await engine.syncNow();
+      server.pulls.clear();
+      server.logChanges = [
+        {
+          'seq': 43,
+          'entityType': 'TODO_LIST',
+          'entityId': 'l1',
+          'op': 'access_granted',
+          'version': 43,
+        },
+      ];
+
+      await engine.syncNow();
+
+      expect(
+        server.pulls.map((body) => body['snapshot'] ?? false),
+        equals([false]),
+      );
+      // The share sheets shown are asked again (`AccessRepository.refreshSheets`).
+      expect(engine.state.accessChanges, equals(1));
+      expect(await db.lastSeq, equals(43));
+    },
+  );
+
+  test('access to an item the device does not have pulls the state', () async {
+    await db.setOwner(anna);
+    await db.setInstanceId(instance);
+    await db.setLastSeq(7);
+    server.logChanges = [
+      {
+        'seq': 8,
+        'entityType': 'TODO_LIST',
+        'entityId': 'l2',
+        'op': 'access_granted',
+        'version': 8,
+      },
+    ];
+    server.snapshotPages = [
+      page([list('l2', 'Garden', 5)], 8),
+    ];
+
+    final engine = container.read(syncEngineProvider);
+    await engine.syncNow();
+
+    expect(
+      server.pulls.map((body) => body['snapshot'] ?? false),
+      contains(true),
+    );
+    expect(
+      (await db.select(db.todoLists).get()).map((row) => row.name),
+      equals(['Garden']),
+    );
+    expect(engine.state.accessChanges, equals(1));
+  });
+
   test('a device with a position pulls only the log', () async {
     await db.setOwner(anna);
     await db.setInstanceId(instance);
