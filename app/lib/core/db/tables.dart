@@ -513,6 +513,9 @@ class Boards extends Table with SyncedItem {
   /// The part of the pinboard the board opens on, as JSON as it comes from the
   /// server (`{"x", "y", "width", "height"}`); `null`: the whole pinboard.
   TextColumn get pinboardArea => text().nullable()();
+
+  /// The installation of the app whose start page it is — a `DEVICE_START` only.
+  TextColumn get device => text().nullable()();
 }
 
 /// A tile.

@@ -852,7 +852,7 @@
   "boardPinboardNoneYet": "No pinboard yet — make a wiki page a pinboard first.",
   "pinboardBoardGone": "The chosen pinboard is no longer there — deleted, archived or no longer shared.",
   "startSetupTitle": "Start page",
-  "startSetupHint": "What you see when you open the app: your widgets, or a pinboard instead.",
+  "startSetupHint": "What you see when you open the app on this device: your widgets, or a pinboard instead. Each of your devices has its own.",
   "startSetupWidgets": "Widgets",
   "startSetUp": "Set up the start page",
   "widgetClock": "Clock",

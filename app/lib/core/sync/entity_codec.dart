@@ -1331,6 +1331,11 @@ class BoardCodec extends EntityCodec {
               WireFields.pinboardArea,
               (value) => value == null ? null : jsonEncode(value),
             ),
+            device: EntityCodec.optional(
+              fields,
+              WireFields.device,
+              (value) => value as String?,
+            ),
             deletedAt: const Value(null),
           ),
         );
@@ -1371,6 +1376,7 @@ class BoardCodec extends EntityCodec {
         WireFields.columns: row.columns,
         WireFields.pinboardId: ?row.pinboardId,
         WireFields.pinboardArea: ?EntityCodec._json(row.pinboardArea),
+        WireFields.device: ?row.device,
       },
     );
   }

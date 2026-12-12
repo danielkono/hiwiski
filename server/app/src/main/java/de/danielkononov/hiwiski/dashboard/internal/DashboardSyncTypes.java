@@ -67,6 +67,41 @@ class DashboardSyncTypes {
         return ((Number) area.get("width")).longValue() >= 1 && ((Number) area.get("height")).longValue() >= 1;
     }
 
+    static final String DEVICE_INVALID = "dashboard.device_invalid";
+
+    static final String DEVICE_START = "DEVICE_START";
+
+    /**
+     * A device's start page names its device from the start and keeps it, and no other
+     * board names one: moved to another device, or another board turned into one, a
+     * start page would show up on a device it was not made on.
+     */
+    private Optional<String> deviceRefusal(UUID entityId, boolean exists, Map<String, Object> fields) {
+        if (fields == null || !(fields.containsKey("device") || fields.containsKey("kind"))) {
+            return Optional.empty();
+        }
+        if (!exists) {
+            boolean deviceStart = DEVICE_START.equals(fields.get("kind"));
+            boolean named = fields.get("device") instanceof String device && !device.isBlank();
+            return deviceStart == named ? Optional.empty() : Optional.of(DEVICE_INVALID);
+        }
+        var stored = db.select(BOARD.KIND, BOARD.DEVICE)
+                .from(BOARD)
+                .where(BOARD.ID.eq(entityId))
+                .fetchOne();
+        if (stored == null) {
+            return Optional.empty();
+        }
+        Object kind = fields.containsKey("kind") ? fields.get("kind") : stored.value1();
+        Object device = fields.containsKey("device") ? fields.get("device") : stored.value2();
+        boolean touches = DEVICE_START.equals(stored.value1())
+                || DEVICE_START.equals(kind)
+                || fields.containsKey("device");
+        boolean same = java.util.Objects.equals(kind, stored.value1())
+                && java.util.Objects.equals(device, stored.value2());
+        return touches && !same ? Optional.of(DEVICE_INVALID) : Optional.empty();
+    }
+
     /** The layouts the clients know. */
     private static final java.util.Set<Object> LAYOUTS = java.util.Set.of("GRID", "FLOW");
 
@@ -104,7 +139,9 @@ class DashboardSyncTypes {
                         SyncField.uuid("pinboardId", BOARD.PINBOARD_ID),
                         // The part of the pinboard the board opens on: replaced as a
                         // whole, a part is chosen at once.
-                        SyncField.json("pinboardArea", BOARD.PINBOARD_AREA));
+                        SyncField.json("pinboardArea", BOARD.PINBOARD_AREA),
+                        // The installation whose start page it is: a DEVICE_START only.
+                        SyncField.text("device", BOARD.DEVICE));
             }
 
             /**
@@ -127,6 +164,10 @@ class DashboardSyncTypes {
                     // Every app reads the four numbers as they are: a part without one,
                     // or without a size, would leave the board with nothing to show.
                     return Optional.of(AREA_INVALID);
+                }
+                Optional<String> device = deviceRefusal(entityId, exists, fields);
+                if (device.isPresent()) {
+                    return device;
                 }
                 if (fields == null || fields.get("token") == null) {
                     return Optional.empty();

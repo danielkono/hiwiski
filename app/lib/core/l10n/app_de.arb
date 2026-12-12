@@ -658,7 +658,7 @@
   "boardPinboardNoneYet": "Noch keine Pinnwand — leg zuerst eine Wiki-Seite als Pinnwand an.",
   "pinboardBoardGone": "Die gewählte Pinnwand ist nicht mehr da — gelöscht, archiviert oder nicht mehr geteilt.",
   "startSetupTitle": "Startseite",
-  "startSetupHint": "Was du beim Öffnen der App siehst: deine Widgets oder stattdessen eine Pinnwand.",
+  "startSetupHint": "Was du beim Öffnen der App auf diesem Gerät siehst: deine Widgets oder stattdessen eine Pinnwand. Jedes deiner Geräte hat seine eigene.",
   "startSetupWidgets": "Widgets",
   "startSetUp": "Startseite einrichten",
   "widgetClock": "Uhr",

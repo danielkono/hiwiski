@@ -111,6 +111,18 @@ docs/releasing.md).
 
 ### Changed
 
+- **Each device has its own start page.** The start page — its widgets, or a pinboard
+  and the part of it it opens on — is now set up for each phone, tablet and browser
+  on its own, so that the phone can show widgets and the tablet a pinboard. A device
+  starts from the start page the member changed last, on any of their devices; set up
+  there, it changes on that device only. The app installed anew, or opened in another
+  browser, is a new device and starts the same way. The dashboard stays one for all
+  of its tablets.
+
+  *Upgrade notes:* update the server first: an older server refuses a device's start
+  page, and the app's start page then waits in its list of changes that could not
+  sync. An older app keeps showing the start page of before, which this version
+  leaves as it was.
 - **Postgres 19.** The compose file sets up a new server with Postgres 19 instead of
   18; Hiwiski runs on both.
 

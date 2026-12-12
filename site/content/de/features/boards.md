@@ -8,7 +8,7 @@ lead: Ein Start-Board für jedes Mitglied und ein Dashboard für ein Wandtablet.
 
 ## Das Start-Board
 
-Kacheln für Kalender, Woche, Listen und Boards – oder statt der Kacheln eine Pinnwand. Jedes Familienmitglied richtet sein eigenes ein. Eine einzelne Liste lässt sich direkt auf der Kachel abhaken; auf einer Pinnwand öffnet und hakt alles wie auf der Pinnwand selbst.
+Kacheln für Kalender, Woche, Listen und Boards – oder statt der Kacheln eine Pinnwand. Jedes Familienmitglied richtet sein eigenes ein, und zwar für jedes Gerät einzeln: Widgets auf dem Handy, eine Pinnwand auf dem Tablet. Eine einzelne Liste lässt sich direkt auf der Kachel abhaken; auf einer Pinnwand öffnet und hakt alles wie auf der Pinnwand selbst.
 
 {{< scene name="start-board" live=true height=560 >}}Das Start-Board der Beispielfamilie.{{< /scene >}}
 
@@ -28,7 +28,7 @@ Uhr, Kalender, Woche, Aufgabenlisten, Einkaufsliste, Kanban-Board, Rezept des Ta
 1. Öffne **Konto → Anpassen → Startseite**.
 2. Füge mit **+ Kalender** oder **+ Aufgaben** Kacheln hinzu – oder wähle unter **Pinnwand** eine Pinnwand, die statt der Kacheln erscheint. Die Kacheln bleiben dabei erhalten. Mit **Ausschnitt wählen** verschiebst und zoomst du die Pinnwand, bis das, womit die Startseite öffnen soll, den Bildschirm füllt, und tippst auf **Übernehmen**.
 3. Tippe auf eine Kachel, um sie einzustellen: welche Kalender, welche Listen, wie breit.
-4. Zurück auf der Startseite siehst du, was du eingerichtet hast. Nur deine eigene Startseite ändert sich.
+4. Zurück auf der Startseite siehst du, was du eingerichtet hast. Nur deine eigene Startseite ändert sich, und nur auf diesem Gerät; ein neues Gerät beginnt mit der Startseite, die du zuletzt geändert hast.
 
 {{< scene name="start-setup" live=true height=560 >}}Probier es aus: Füge eine Kachel hinzu.{{< /scene >}}
 {{< /steps >}}

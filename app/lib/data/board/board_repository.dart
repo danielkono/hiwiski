@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' show Rect;
 
 import 'package:drift/drift.dart';
@@ -17,11 +18,15 @@ class BoardRepository {
     required this._db,
     required this._writes,
     required this._currentMemberId,
+    required this._device,
   });
 
   final HiwiskiDatabase _db;
   final LocalWrites _writes;
   final String Function() _currentMemberId;
+
+  /// This installation of the app: which start page is this device's.
+  final Future<String> Function() _device;
 
   String get _ownerId => _currentMemberId();
 
@@ -70,6 +75,147 @@ class BoardRepository {
             ]))
           .watch()
           .map((rows) => [for (final row in rows) row.toDomain()]);
+
+  /// This device's start page among [boards] — made if there is none ([ensureStart]);
+  /// `null` while it is too early to tell, for the reasons [boardOf] gives: made
+  /// before the first sync, it would copy nothing of what the member set up.
+  Future<Board?> startOf(List<Board> boards, {required bool answered}) async {
+    final device = await _device();
+    final existing = boards
+        .where(
+          (board) =>
+              board.kind == BoardKinds.deviceStart && board.device == device,
+        )
+        .firstOrNull;
+    if (existing != null) return existing;
+    if (!answered && await neverPulled()) return null;
+    return ensureStart();
+  }
+
+  /// Fetches this device's start page — and makes it if there is none: **a copy of
+  /// the member's start page changed last**, its tiles or its pinboard, so that a
+  /// new device, or the app installed anew, starts from what the member set up
+  /// rather than from nothing. Changed on this device, it changes here only.
+  ///
+  /// Made once, as [ensure] makes a board: asked twice at once, both get the same.
+  Future<Board> ensureStart() => _pending
+      .putIfAbsent(BoardKinds.deviceStart, _ensureStart)
+      .whenComplete(() => _pending.remove(BoardKinds.deviceStart));
+
+  Future<Board> _ensureStart() async {
+    final device = await _device();
+    return _writes.run((write) async {
+      final existing =
+          await (_db.select(_db.boards)..where(
+                (row) =>
+                    row.kind.equals(BoardKinds.deviceStart) &
+                    row.device.equals(device) &
+                    row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (existing != null) return existing.toDomain();
+
+      final template = await _lastChangedStart();
+      final from = template?.board;
+      final row = BoardRow(
+        id: newId(),
+        ownerId: _ownerId,
+        version: 0,
+        kind: BoardKinds.deviceStart,
+        name: from?.name ?? '',
+        layout: from?.layout ?? BoardLayouts.flow,
+        columns: from?.columns ?? 1,
+        pinboardId: from?.pinboardId,
+        pinboardArea: from?.pinboardArea,
+        device: device,
+      );
+      await write.create(
+        _db.boards,
+        row,
+        fields: {
+          WireFields.kind: row.kind,
+          WireFields.device: device,
+          WireFields.layout: row.layout,
+          WireFields.columns: row.columns,
+          if (row.name.isNotEmpty) WireFields.name: row.name,
+          WireFields.pinboardId: ?row.pinboardId,
+          WireFields.pinboardArea: ?_decoded(row.pinboardArea),
+        },
+        label: row.kind,
+      );
+      for (final tile in template?.tiles ?? const <WidgetRow>[]) {
+        await write.create(
+          _db.widgets,
+          tile.copyWith(
+            id: newId(),
+            ownerId: _ownerId,
+            version: 0,
+            boardId: row.id,
+          ),
+          fields: {
+            WireFields.kind: tile.kind,
+            WireFields.config:
+                _decoded(tile.config) ?? const <String, dynamic>{},
+            WireFields.gridX: tile.gridX,
+            WireFields.gridY: tile.gridY,
+            WireFields.gridW: tile.gridW,
+            WireFields.gridH: tile.gridH,
+            WireFields.position: tile.position,
+          },
+          containerType: EntityTypes.board,
+          containerId: row.id,
+          after: row.id,
+          label: tile.kind,
+        );
+      }
+      return row.toDomain();
+    });
+  }
+
+  /// The member's start page changed last — the one of before or another device's
+  /// —, with its tiles; `null` if there is none. Changed last is the highest version
+  /// the server gave the board or one of its tiles: a version is the change's place
+  /// in the server's one sequence.
+  Future<({BoardRow board, List<WidgetRow> tiles})?> _lastChangedStart() async {
+    final boards =
+        await (_db.select(_db.boards)..where(
+              (row) =>
+                  row.kind.isIn([BoardKinds.start, BoardKinds.deviceStart]) &
+                  row.deletedAt.isNull(),
+            ))
+            .get();
+    ({BoardRow board, List<WidgetRow> tiles})? last;
+    int lastVersion = -1;
+    for (final board in boards) {
+      final tiles =
+          await (_db.select(_db.widgets)
+                ..where(
+                  (row) =>
+                      row.boardId.equals(board.id) & row.deletedAt.isNull(),
+                )
+                ..orderBy([(row) => OrderingTerm.asc(row.position)]))
+              .get();
+      final version = tiles.fold(
+        board.version,
+        (highest, tile) => math.max(highest, tile.version),
+      );
+      if (version > lastVersion) {
+        last = (board: board, tiles: tiles);
+        lastVersion = version;
+      }
+    }
+    return last;
+  }
+
+  /// A JSON value as stored, as the wire carries it.
+  static Object? _decoded(String? stored) {
+    if (stored == null) return null;
+    try {
+      return jsonDecode(stored);
+    } on FormatException {
+      return null;
+    }
+  }
 
   /// Fetches the board of this kind — and **creates it if there is none**.
   ///
@@ -506,6 +652,7 @@ extension on BoardRow {
     token: token,
     pinboardId: pinboardId,
     pinboardArea: BoardRepository._areaFromStored(pinboardArea),
+    device: device,
   );
 }
 
