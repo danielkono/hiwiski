@@ -170,6 +170,11 @@ docs/releasing.md).
 - On the phone, the row of column names above a Kanban board follows the columns:
   swiped or tapped to a later column, its name scrolls into view instead of staying off
   the screen.
+- **A pinboard grows smoothly out of its page.** Opened from the preview below a
+  page's text, the pinboard is now the same picture all the way: it starts where the
+  preview shows it and ends where the full screen does, and goes back into the preview
+  the same way when closed. Before, it jumped as it began to grow, stood large in the
+  top left corner for a moment, and stuttered at the end of the way.
 
 ## 2026.1.15 — 2026-11-20 {#2026.1.15}
 

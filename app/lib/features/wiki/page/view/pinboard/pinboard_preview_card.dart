@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../../core/routing/item_navigation.dart';
@@ -16,7 +15,7 @@ import '../../page_view_model.dart';
 /// The pinboard below a page's text, as a picture: the whole canvas fitted into a
 /// card, nothing on it to tap. A tap on the card — or its "Full screen" button, as on
 /// a picture — opens the canvas, where it is moved around and edited.
-class PinboardPreviewCard extends ConsumerWidget {
+class PinboardPreviewCard extends StatefulWidget {
   const PinboardPreviewCard({
     super.key,
     required this.page,
@@ -26,22 +25,53 @@ class PinboardPreviewCard extends ConsumerWidget {
   final WikiPage page;
   final PageState state;
 
+  @override
+  State<PinboardPreviewCard> createState() => _PinboardPreviewCardState();
+}
+
+class _PinboardPreviewCardState extends State<PinboardPreviewCard> {
+  final _card = GlobalKey();
+  final _scene = GlobalKey();
+
+  /// The part of the map the card shows now.
+  Rect _area = .zero;
+
   /// Full screen, growing out of the card.
-  void _open(BuildContext context) {
-    final box = context.findRenderObject();
-    final from = box is RenderBox
-        ? box.localToGlobal(Offset.zero) & box.size
-        : Offset.zero & MediaQuery.sizeOf(context);
+  void _open() {
     // The route answers nothing here.
-    openPinboard(context, pageId: page.id, from: from).ignore();
+    openPinboard(context, pageId: widget.page.id, from: _place).ignore();
+  }
+
+  /// Where the card is and shows the map — asked in every frame of the way out and
+  /// back, so it is where the card is then, with the map as it is then.
+  PinboardPreviewPlace? _place() {
+    final card = _rectOf(_card);
+    if (card == null) return null;
+    final drawn = _rectOf(_scene);
+    return (
+      card: card,
+      map: drawn == null ? null : (scene: _area, drawn: drawn),
+    );
+  }
+
+  /// Where on the screen [key]'s box is drawn.
+  static Rect? _rectOf(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return MatrixUtils.transformRect(
+      box.getTransformTo(null),
+      Offset.zero & box.size,
+    );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = L.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final state = widget.state;
     final map = state.pinboard;
     final area = PinboardScene.areaOf(map);
+    _area = area;
     return Padding(
       padding: const .only(top: HiwiskiMetrics.space20),
       child: LayoutBuilder(
@@ -62,6 +92,7 @@ class PinboardPreviewCard extends ConsumerWidget {
             (height - inset) / area.height,
           );
           return Material(
+            key: _card,
             color: scheme.surfaceContainerLow,
             shape: RoundedRectangleBorder(
               borderRadius: const .all(.circular(HiwiskiMetrics.radiusCard)),
@@ -69,7 +100,7 @@ class PinboardPreviewCard extends ConsumerWidget {
             ),
             clipBehavior: .antiAlias,
             child: InkWell(
-              onTap: () => _open(context),
+              onTap: _open,
               child: SizedBox(
                 height: height,
                 child: Stack(
@@ -86,6 +117,7 @@ class PinboardPreviewCard extends ConsumerWidget {
                                     child: PinboardMembers(
                                       members: state.members,
                                       child: PinboardScene(
+                                        key: _scene,
                                         map: map,
                                         area: area,
                                         detail: fitted,
@@ -104,7 +136,7 @@ class PinboardPreviewCard extends ConsumerWidget {
                       child: IconButton.filledTonal(
                         tooltip: l.pinboardFullscreen,
                         icon: const Icon(HiwiskiSymbols.openInFull),
-                        onPressed: () => _open(context),
+                        onPressed: _open,
                       ),
                     ),
                   ],

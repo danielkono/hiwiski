@@ -194,3 +194,23 @@ class PinboardCamera extends ChangeNotifier {
   static const _margin = HiwiskiMetrics.minTapTarget;
   static const _glideDuration = Duration(milliseconds: 320);
 }
+
+/// What the way a pinboard's screen grows out of its preview needs to know of the
+/// screen: where its camera shows a part of the map. Handed to the screen by whoever
+/// opens it, which lets it see its camera.
+class PinboardOpening {
+  /// The screen's camera, from the moment the screen is there.
+  PinboardCamera? camera;
+
+  /// Where the screen shows [scene], a part of the map, in the screen's own
+  /// coordinates — `null` until the camera has been pointed at the map: the screen
+  /// still loads, or has not been laid out yet.
+  Rect? shown(Rect scene) {
+    final camera = this.camera;
+    if (camera == null || !camera.placed) return null;
+    return .fromPoints(
+      camera.toLocal(scene.topLeft),
+      camera.toLocal(scene.bottomRight),
+    );
+  }
+}
