@@ -77,9 +77,12 @@ docs/releasing.md).
 - **A pinboard as the start page or on the wall tablet.** In the start page's setup
   (*Account › Customise › Start page*) and in the dashboard's (*Account › Dashboard*) a
   pinboard can be chosen to show instead of the widgets; the widgets stay as they are
-  for when the choice goes back to them. The pinboard opens with all of it in view, is
-  moved around and zoomed freely, and the button in its corner brings all of it back
-  into view; nothing on it is edited. On the start page it is read as on the pinboard
+  for when the choice goes back to them. The pinboard opens on the part of it chosen
+  there — **Choose part**: moved and zoomed until that part fills the screen, then
+  **Use** — or, without one, with all of it in view. It is moved around and zoomed
+  freely from there, and the button in its corner brings that part back into view;
+  nothing on it is edited. A screen of another shape than the one the part was chosen
+  on shows all of the part and more of the pinboard beside it. On the start page it is read as on the pinboard
   itself — links, pictures and events open, checklists tick. On the wall tablet
   nothing opens and no text changes: the tasks of the lists and shopping lists on it
   are ticked off and the cards of a Kanban board moved, through the dashboard's
@@ -90,7 +93,7 @@ docs/releasing.md).
   in its place.
 
   *Upgrade notes:* update the server first: an older server does not keep the choice
-  of a pinboard, and its wall tablet shows the widgets.
+  of a pinboard or of its part, and its wall tablet shows the widgets.
 - **The start page shows only what it is for.** Setting it up — its widgets, or a
   pinboard instead — moved from the start page to *Account › Customise › Start page*;
   the start page keeps its greeting and what you chose to see, without buttons.

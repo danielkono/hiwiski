@@ -10,6 +10,9 @@ abstract final class PinboardKeys {
 
   /// "Fit" on a pinboard a board shows.
   static const boardFit = ValueKey('pinboard-board-fit');
+
+  /// "Use" while the part a board opens on is chosen.
+  static const areaTake = ValueKey('pinboard-area-take');
   static const picture = ValueKey('pinboard-picture');
   static const edgeTool = ValueKey('pinboard-edge-tool');
   static const snap = ValueKey('pinboard-snap');

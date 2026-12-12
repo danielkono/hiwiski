@@ -10,6 +10,10 @@ abstract final class BoardKeys {
   /// The board's choice of a pinboard, in the settings of start and dashboard.
   static const pinboardField = ValueKey('board-pinboard-field');
 
+  /// "Choose part" and "Whole pinboard" for the part of it the board opens on.
+  static const pinboardArea = ValueKey('board-pinboard-area');
+  static const pinboardAreaReset = ValueKey('board-pinboard-area-reset');
+
   static const _widgetKanbanCard = 'widget-kanban-card-';
   static ValueKey<String> widgetKanbanCard(String id) =>
       .new('$_widgetKanbanCard$id');

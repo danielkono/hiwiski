@@ -98,7 +98,19 @@ class _Board extends StatelessWidget {
           Expanded(
             child: UncontrolledProviderScope(
               container: tiles,
-              child: BoardPinboard(pageId: pinboard, kiosk: true),
+              child: BoardPinboard(
+                pageId: pinboard,
+                area: switch (board.pinboardArea) {
+                  final area? => .fromLTWH(
+                    area.x.toDouble(),
+                    area.y.toDouble(),
+                    area.width.toDouble(),
+                    area.height.toDouble(),
+                  ),
+                  null => null,
+                },
+                kiosk: true,
+              ),
             ),
           ),
           if (lastUpdate case final lastUpdate? when stale)
