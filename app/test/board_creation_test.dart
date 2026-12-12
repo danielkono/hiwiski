@@ -10,6 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hiwiski/features/board/start/start_view_model.dart';
 import 'package:hiwiski/app/repositories.dart';
+import 'package:hiwiski/core/common/wire.dart';
+import 'package:hiwiski/data/board/board_repository.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 
 /// **Exactly one start board and exactly one dashboard per member**.
 ///
@@ -80,6 +83,110 @@ void main() {
     expect(dashboard.token, isNotNull);
   });
 
+  group('a start page for each device', () {
+    BoardRepository on(String device) => .new(
+      db: db,
+      writes: container.read(localWritesProvider),
+      currentMemberId: () => 'anna',
+      device: () async => device,
+    );
+
+    test(
+      'a new device starts from the start page of before, tiles and all',
+      () async {
+        final before = on('old app');
+        await before.addWidget(
+          board: await before.ensure(BoardKinds.start),
+          kind: 'CALENDAR',
+          existing: const [],
+        );
+        final legacy = (await before.watchBoards().first).single;
+        await before.setPinboard(legacy, 'p1');
+
+        final phone = await on('phone').ensureStart();
+
+        expect(phone.kind, equals(BoardKinds.deviceStart));
+        expect(phone.device, equals('phone'));
+        expect(phone.pinboardId, equals('p1'));
+        final tiles = await on('phone').watchWidgets(phone.id).first;
+        expect(tiles.map((tile) => tile.kind), equals(['CALENDAR']));
+        // Tiles of its own, not the ones of before moved over.
+        final old = await on('phone').watchWidgets(legacy.id).first;
+        expect(tiles.single.id, isNot(old.single.id));
+        // On the server too: the page with its device, the tile after it.
+        final made = await (db.select(
+          db.outboxEntries,
+        )..where((row) => row.entityId.equals(phone.id))).getSingle();
+        expect(made.fields, contains('"device":"phone"'));
+        final tile = await (db.select(
+          db.outboxEntries,
+        )..where((row) => row.entityId.equals(tiles.single.id))).getSingle();
+        expect(tile.containerId, equals(phone.id));
+      },
+    );
+
+    test('each device keeps its own', () async {
+      final phone = await on('phone').ensureStart();
+      final tablet = await on('tablet').ensureStart();
+      expect(tablet.id, isNot(phone.id));
+      // Asked again, each finds its own.
+      expect((await on('phone').ensureStart()).id, equals(phone.id));
+
+      await on('tablet').setPinboard(tablet, 'p2');
+      final boards = await on('phone').watchBoards().first;
+      expect(
+        (await on('phone').startOf(boards, answered: true))!.pinboardId,
+        isNull,
+      );
+      expect(
+        (await on('tablet').startOf(boards, answered: true))!.pinboardId,
+        equals('p2'),
+      );
+    });
+
+    test('a new device copies the start page changed last', () async {
+      // As the server numbered the changes: the tablet's tile changed after the
+      // start page of before, although the tablet's page itself did not.
+      for (final (id, kind, device, version) in [
+        ('before', BoardKinds.start, null, 5),
+        ('tablet', BoardKinds.deviceStart, 'tablet', 3),
+      ]) {
+        await db
+            .into(db.boards)
+            .insert(
+              BoardsCompanion.insert(
+                id: id,
+                ownerId: 'anna',
+                kind: Value(kind),
+                device: Value(device),
+                version: Value(version),
+              ),
+            );
+      }
+      for (final (id, board, kind, version) in [
+        ('t1', 'before', 'CALENDAR', 5),
+        ('t2', 'tablet', 'TODO_LISTS', 9),
+      ]) {
+        await db
+            .into(db.widgets)
+            .insert(
+              WidgetsCompanion.insert(
+                id: id,
+                ownerId: 'anna',
+                boardId: board,
+                kind: kind,
+                version: Value(version),
+              ),
+            );
+      }
+
+      final phone = await on('phone').ensureStart();
+
+      final tiles = await on('phone').watchWidgets(phone.id).first;
+      expect(tiles.map((tile) => tile.kind), equals(['TODO_LISTS']));
+    });
+  });
+
   group('new device', () {
     // The phone opening the page for the first time: empty database, not synced yet.
     // A board created here collides with the one the computer already has.
@@ -126,7 +233,7 @@ void main() {
 
       final board = await start(device);
 
-      expect(board.kind, equals('START'));
+      expect(board.kind, equals('DEVICE_START'));
       expect(await db.select(db.boards).get(), hasLength(1));
     });
 
@@ -135,7 +242,7 @@ void main() {
 
       final board = await start(device);
 
-      expect(board.kind, equals('START'));
+      expect(board.kind, equals('DEVICE_START'));
     });
 
     // The first sync reached the server and failed: waiting for a pull that does not
@@ -145,7 +252,7 @@ void main() {
 
       final board = await start(device);
 
-      expect(board.kind, equals('START'));
+      expect(board.kind, equals('DEVICE_START'));
     });
 
     test('creates one offline anyway', () async {
@@ -153,7 +260,7 @@ void main() {
 
       final board = await start(device);
 
-      expect(board.kind, equals('START'));
+      expect(board.kind, equals('DEVICE_START'));
     });
   });
 }

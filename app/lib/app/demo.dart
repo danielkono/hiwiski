@@ -492,7 +492,7 @@ class Demo {
 
   Future<void> _seedStartBoard(Map<String, dynamic> data) async {
     final boards = _ref.read(boardRepositoryProvider);
-    final board = await boards.ensure(BoardKinds.start);
+    final board = await boards.ensureStart();
     for (final kind
         in (data[_start] as List<dynamic>? ?? const []).cast<String>()) {
       // Only tiles this app knows — the sample data names them by their ids.

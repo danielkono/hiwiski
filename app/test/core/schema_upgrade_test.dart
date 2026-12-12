@@ -144,4 +144,46 @@ void main() {
       expect(version.read<int>('user_version'), equals(db.schemaVersion));
     });
   });
+
+  group('23 brings the device a start page belongs to', () {
+    Future<Set<String>> boardColumns(HiwiskiDatabase db) async => {
+      for (final column
+          in await db.customSelect('PRAGMA table_info(boards)').get())
+        column.read<String>('name'),
+    };
+
+    test('to a device on 22', () async {
+      final dir = await Directory.systemTemp.createTemp('hiwiski_schema');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/hiwiski.sqlite');
+
+      final old = HiwiskiDatabase(NativeDatabase(file));
+      await old.customStatement('ALTER TABLE boards DROP COLUMN device');
+      await old.customStatement('PRAGMA user_version = 22');
+      await old.close();
+
+      final db = HiwiskiDatabase(NativeDatabase(file));
+      addTearDown(db.close);
+      expect(await boardColumns(db), contains('device'));
+      // And the snapshot fetches what the older app dropped as a field it did not
+      // know.
+      expect(await db.snapshotFrom, isNotNull);
+    });
+
+    test('without failing where the step ran half', () async {
+      final dir = await Directory.systemTemp.createTemp('hiwiski_schema');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/hiwiski.sqlite');
+
+      final old = HiwiskiDatabase(NativeDatabase(file));
+      await old.customStatement('PRAGMA user_version = 22');
+      await old.close();
+
+      final db = HiwiskiDatabase(NativeDatabase(file));
+      addTearDown(db.close);
+      expect(await boardColumns(db), contains('device'));
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.read<int>('user_version'), equals(db.schemaVersion));
+    });
+  });
 }

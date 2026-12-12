@@ -18,6 +18,7 @@ class Board {
     this.token,
     this.pinboardId,
     this.pinboardArea,
+    this.device,
   });
 
   final String id;
@@ -37,6 +38,10 @@ class Board {
   /// the pinboard's units; `null`: the whole pinboard.
   final Rect? pinboardArea;
 
+  /// The installation of the app whose start page this is; `null` on every other
+  /// board.
+  final String? device;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -51,7 +56,8 @@ class Board {
           other.columns == columns &&
           other.token == token &&
           other.pinboardId == pinboardId &&
-          other.pinboardArea == pinboardArea;
+          other.pinboardArea == pinboardArea &&
+          other.device == device;
 
   @override
   int get hashCode => Object.hashAll([
@@ -66,6 +72,7 @@ class Board {
     token,
     pinboardId,
     pinboardArea,
+    device,
   ]);
 }
 

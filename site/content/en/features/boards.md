@@ -8,7 +8,7 @@ lead: A start board for every member and a dashboard for a wall tablet.
 
 ## The start board
 
-Tiles for calendar, week, lists and boards — or a pinboard instead of the tiles. Every member arranges their own. A single list can be ticked off right on its tile; on a pinboard everything opens and ticks as on the pinboard itself.
+Tiles for calendar, week, lists and boards — or a pinboard instead of the tiles. Every member arranges their own, and each of their devices on its own: widgets on the phone, a pinboard on the tablet. A single list can be ticked off right on its tile; on a pinboard everything opens and ticks as on the pinboard itself.
 
 {{< scene name="start-board" live=true height=560 >}}The sample family's start board.{{< /scene >}}
 
@@ -28,7 +28,7 @@ Clock, calendar, week, task lists, shopping list, Kanban board, recipe of the da
 1. Open **Account → Customise → Start page**.
 2. Add tiles with **+ Calendar** or **+ Tasks** — or choose a pinboard under **Pinboard** to show instead of the tiles. The tiles stay as they are. With **Choose part**, move and zoom the pinboard until what the start page should open on fills the screen, then tap **Use**.
 3. Tap a tile to set it up: which calendars, which lists, how wide.
-4. Back on the start page you see what you set up. Only your own start page changes.
+4. Back on the start page you see what you set up. Only your own start page changes, and only on this device; a new device starts from the start page you changed last.
 
 {{< scene name="start-setup" live=true height=560 >}}Try it: add a tile.{{< /scene >}}
 {{< /steps >}}

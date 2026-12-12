@@ -7,7 +7,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../app/repositories.dart';
 import '../../../app/stores.dart';
-import '../../../core/common/wire.dart';
 import '../../../domain/board/board_items.dart';
 import '../../../domain/board/widget_kinds.dart';
 import '../../../domain/wiki/wiki_page.dart';
@@ -43,8 +42,8 @@ class StartSetupViewModel extends _$StartSetupViewModel {
   Future<StartSetupState> build() async {
     final answered = ref.watch(syncStatusProvider.select((s) => s.answered));
     final repository = ref.watch(boardRepositoryProvider);
-    final board = await repository.boardOf(
-      BoardKinds.start,
+    // This device's own: each device has a start page of its own.
+    final board = await repository.startOf(
       await ref.watch(_boardsProvider.future),
       answered: answered,
     );

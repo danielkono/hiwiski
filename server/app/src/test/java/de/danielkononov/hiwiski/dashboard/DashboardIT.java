@@ -271,6 +271,53 @@ class DashboardIT {
         assertThat(start.getFirst().get("code")).isEqualTo("dashboard.token_invalid");
     }
 
+    /**
+     * A start page for each device: one per device of a member, besides the one start
+     * page of before; a device's start page names its device from the start and keeps
+     * it, and no other board names one.
+     */
+    @Test
+    void eachDeviceHasAStartPageOfItsOwn() {
+        UUID phoneStart = UUID.randomUUID();
+        UUID tabletStart = UUID.randomUUID();
+        var made = phone.push(
+                SyncClient.mutation(BOARD_TYPE, UUID.randomUUID(), null, Map.of("kind", "START", "layout", "FLOW")),
+                SyncClient.mutation(BOARD_TYPE, phoneStart, null, Map.of(
+                        "kind", "DEVICE_START", "device", "phone", "layout", "FLOW", "columns", 1)),
+                SyncClient.mutation(BOARD_TYPE, tabletStart, null, Map.of(
+                        "kind", "DEVICE_START", "device", "tablet", "layout", "FLOW", "columns", 1)));
+        assertThat(made).extracting(result -> result.get("status")).containsOnly("applied");
+        long phoneVersion = ((Number) made.get(1).get("version")).longValue();
+        long tabletVersion = ((Number) made.get(2).get("version")).longValue();
+
+        // Each device once, and the start page of before still once.
+        var twice = phone.push(
+                SyncClient.mutation(BOARD_TYPE, UUID.randomUUID(), null, Map.of(
+                        "kind", "DEVICE_START", "device", "phone", "layout", "FLOW")),
+                SyncClient.mutation(BOARD_TYPE, UUID.randomUUID(), null, Map.of("kind", "START", "layout", "FLOW")));
+        assertThat(twice).extracting(result -> result.get("code")).containsOnly("sync.constraint_violated");
+
+        var refused = phone.push(
+                // Without its device …
+                SyncClient.mutation(BOARD_TYPE, UUID.randomUUID(), null, Map.of("kind", "DEVICE_START", "layout", "FLOW")),
+                // … a device on another board …
+                SyncClient.mutation(BOARD_TYPE, UUID.randomUUID(), null, Map.of(
+                        "kind", "START", "device", "phone", "layout", "FLOW")),
+                // … moved to another device, or turned into another kind.
+                SyncClient.mutation(BOARD_TYPE, phoneStart, phoneVersion, Map.of("device", "tablet-2")),
+                SyncClient.mutation(BOARD_TYPE, tabletStart, tabletVersion, Map.of("kind", "START")));
+        assertThat(refused).extracting(result -> result.get("code")).containsOnly("dashboard.device_invalid");
+
+        // What else it holds changes as on any board.
+        var renamed = phone.push(SyncClient.mutation(BOARD_TYPE, phoneStart, phoneVersion, Map.of("columns", 2)));
+        assertThat(renamed.getFirst().get("status")).isEqualTo("applied");
+        assertThat(db.select(de.danielkononov.hiwiski.db.generated.Tables.BOARD.DEVICE)
+                        .from(de.danielkononov.hiwiski.db.generated.Tables.BOARD)
+                        .where(de.danielkononov.hiwiski.db.generated.Tables.BOARD.ID.eq(phoneStart))
+                        .fetchOne(de.danielkononov.hiwiski.db.generated.Tables.BOARD.DEVICE))
+                .isEqualTo("phone");
+    }
+
     /** A layout no client knows is refused -- and one already stored does not break the board. */
     @Test
     void anUnknownLayoutBreaksNothing() {

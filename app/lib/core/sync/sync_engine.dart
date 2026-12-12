@@ -373,7 +373,8 @@ class SyncEngine implements SyncTrigger {
 
   // --- Duplicate board -----------------------------------------------------------
 
-  /// What a parked entry's `errorCode` starts with: `board:<kind>:<orphan>`.
+  /// What a parked entry's `errorCode` starts with: `board:<kind>:<orphan>`, and
+  /// `:<device>` after it for a device's start page.
   static const _parkedOnBoard = 'board';
 
   /// A device that creates its start board before the first sync has brought the
@@ -407,8 +408,15 @@ class SyncEngine implements SyncTrigger {
             OutboxEntriesCompanion(
               state: const Value(OutboxStates.parked),
               // Where to move it to is on the entry: the board's kind.
+              // A device's start page is one of several of its kind: its device
+              // goes along, as a fourth part.
               errorCode: Value(
-                '$_parkedOnBoard:${board?.kind ?? BoardKinds.start}:$orphan',
+                [
+                  _parkedOnBoard,
+                  board?.kind ?? BoardKinds.start,
+                  orphan,
+                  ?board?.device,
+                ].join(':'),
               ),
             ),
           );
@@ -431,12 +439,17 @@ class SyncEngine implements SyncTrigger {
     bool moved = false;
     for (final entry in parked) {
       final parts = (entry.errorCode ?? '').split(':');
-      final target = parts.length != 3
+      final target = parts.length < 3 || parts.length > 4
           ? null
-          : await (_db.select(_db.boards)..where(
-                  (row) => row.kind.equals(parts[1]) & row.deletedAt.isNull(),
-                ))
-                .getSingleOrNull();
+          : (await (_db.select(_db.boards)..where((row) {
+                      final ofKind =
+                          row.kind.equals(parts[1]) & row.deletedAt.isNull();
+                      return parts.length == 4
+                          ? ofKind & row.device.equals(parts[3])
+                          : ofKind;
+                    }))
+                    .get())
+                .firstOrNull;
       if (target == null) {
         // Not there yet — try again on the next regular run, not right away. After
         // enough runs without a board of that kind it will not come: the entry is

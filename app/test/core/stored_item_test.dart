@@ -137,6 +137,7 @@ void main() {
           WireFields.width: 800,
           WireFields.height: 450,
         },
+        WireFields.device: 'iphone',
       },
     ),
     EntityTypes.widget: (

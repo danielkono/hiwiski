@@ -163,6 +163,7 @@ BoardRepository boardRepository(Ref ref) => .new(
   db: ref.watch(databaseProvider),
   writes: ref.watch(localWritesProvider),
   currentMemberId: () => _currentMemberId(ref),
+  device: ref.watch(localSettingsProvider).installationId,
 );
 
 @Riverpod(keepAlive: true)

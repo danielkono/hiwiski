@@ -265,10 +265,7 @@ void main() {
       }))!;
       await tester.runAsync(() async {
         final boards = container.read(boardRepositoryProvider);
-        await boards.setPinboard(
-          await boards.ensure(BoardKinds.start),
-          ids.page,
-        );
+        await boards.setPinboard(await boards.ensureStart(), ids.page);
       });
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -439,14 +436,15 @@ void main() {
       final seeded = await seed(tester);
       await tester.runAsync(() async {
         final boards = container.read(boardRepositoryProvider);
-        final board = await boards.ensure(BoardKinds.start);
+        final board = await boards.ensureStart();
         await boards.setPinboard(board, seeded.page);
       });
       Future<Rect?> stored() async {
         final row = await tester.runAsync(
-          () => (db.select(
-            db.boards,
-          )..where((row) => row.kind.equals(BoardKinds.start))).getSingle(),
+          () =>
+              (db.select(db.boards)
+                    ..where((row) => row.kind.equals(BoardKinds.deviceStart)))
+                  .getSingle(),
         );
         final area = row!.pinboardArea;
         if (area == null) return null;
@@ -578,7 +576,7 @@ void main() {
     final seeded = await seed(tester);
     await tester.runAsync(() async {
       final boards = container.read(boardRepositoryProvider);
-      final board = await boards.ensure(BoardKinds.start);
+      final board = await boards.ensureStart();
       await boards.setPinboard(board, seeded.page);
     });
     tester.view.physicalSize = const Size(1000, 800);
@@ -621,7 +619,7 @@ void main() {
     final board = await tester.runAsync(
       () => (db.select(
         db.boards,
-      )..where((row) => row.kind.equals(BoardKinds.start))).getSingle(),
+      )..where((row) => row.kind.equals(BoardKinds.deviceStart))).getSingle(),
     );
     expect(board!.pinboardId, isNull);
   });
