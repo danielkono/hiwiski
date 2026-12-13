@@ -157,8 +157,8 @@ class PinboardCanvas extends StatefulWidget {
   final bool snap;
   final bool grid;
 
-  /// What [PinboardTool.pen] draws with — and [PinboardTool.shape], the shape it
-  /// draws.
+  /// What [PinboardTool.pen] draws with, its width in the map's units — and
+  /// [PinboardTool.shape], the shape it draws.
   final PinboardPen? pen;
   final PinboardPenShape penShape;
 
@@ -352,16 +352,15 @@ class _PinboardCanvasState extends State<PinboardCanvas>
     final at = _sceneAt(event.position);
     if (widget.tool == .shape) {
       final pen = widget.pen;
-      final width = (pen?.width ?? 1) / _camera.scale;
+      // The pen's width is the stroke's on the map, as is the arrow's head: a stroke
+      // drawn while zoomed out came out thick, one drawn zoomed in thin.
+      final width = pen?.width ?? HiwiskiMetrics.hairline;
       _hand.shape(
         at,
         widget.penShape,
         color: pen?.color ?? Colors.transparent,
         width: width,
-        head: penArrowHead(
-          width,
-          least: HiwiskiMetrics.pinboardArrowHead * 2 / _camera.scale,
-        ),
+        head: penArrowHead(width, least: HiwiskiMetrics.pinboardArrowHead * 2),
       );
       return;
     }
@@ -385,7 +384,7 @@ class _PinboardCanvasState extends State<PinboardCanvas>
       _hand.draw(
         at,
         color: widget.pen?.color ?? Colors.transparent,
-        width: (widget.pen?.width ?? 1) / _camera.scale,
+        width: widget.pen?.width ?? HiwiskiMetrics.hairline,
       );
     } else {
       _hand.erase(at, radius: _eraserReach / _camera.scale);

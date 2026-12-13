@@ -2145,6 +2145,45 @@ void main() {
     expect(drawn.width, closeTo(160 + HiwiskiMetrics.pinboardPenWidths[1], 2));
   });
 
+  // The pen's width was taken as on screen: a stroke drawn zoomed in came out thin on
+  // the map, one drawn zoomed out thick.
+  testWidgets('the pen draws as thick on the map at every zoom', (
+    tester,
+  ) async {
+    await seed(tester);
+    await open(tester);
+    double zoom() =>
+        tester.widget<PinboardScene>(find.byType(PinboardScene)).zoom;
+    final before = zoom();
+    const at = Offset(500, 650);
+    await tester.tapAt(at);
+    await tester.pump(const Duration(milliseconds: 100));
+    final gesture = await tester.startGesture(at);
+    for (int step = 1; step <= 10; step++) {
+      await gesture.moveTo(at + Offset(0, step * 10));
+      await tester.pump();
+    }
+    await gesture.up();
+    await settle(tester);
+    expect(zoom(), greaterThan(before * 1.5));
+
+    await tester.tap(find.byKey(PinboardKeys.edit));
+    await settle(tester);
+    await pick(tester, PinboardKeys.drawMenu, PinboardKeys.pen);
+    await settle(tester);
+    await tester.dragFrom(const Offset(200, 600), const Offset(200, 0));
+    await settle(tester);
+
+    final rows = await tester.runAsync(() => db.select(db.pinboardNodes).get());
+    final drawn = rows!
+        .where((row) => row.kind == PinboardKinds.drawing)
+        .single;
+    expect(
+      drawn.strokeWidth,
+      equals(HiwiskiMetrics.pinboardPenWidths[1].round()),
+    );
+  });
+
   testWidgets('a finger tapped twice and dragged down zooms in', (
     tester,
   ) async {
