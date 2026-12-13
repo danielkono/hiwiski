@@ -244,6 +244,34 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('zoomed out a little, a picture keeps the original it has', (
+    tester,
+  ) async {
+    media = _Media(bytes: (await tester.runAsync(_redPng))!);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    int? original() => tester
+        .widgetList<RichImage>(find.byType(RichImage))
+        .singleWhere((image) => !image.preview)
+        .decodeWidth;
+
+    await shownAt(tester, zoom: 4);
+    final sharp = original()!;
+    expect(sharp, greaterThanOrEqualTo(200 * 4 * 2));
+    // Sharp enough as it is: not decoded from the whole file again.
+    await shownAt(tester, zoom: 3);
+    expect(original(), equals(sharp));
+    // Far smaller: decoded smaller, not kept at a size it is not seen at.
+    await shownAt(tester, zoom: 1.5);
+    expect(original(), lessThan(sharp));
+    expect(original(), greaterThanOrEqualTo(200 * 1.5 * 2));
+    // Larger again: as sharp as it is seen.
+    await shownAt(tester, zoom: 4);
+    expect(original(), equals(sharp));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('a picture resized a little is not decoded anew', (tester) async {
     media = _Media(bytes: (await tester.runAsync(_redPng))!);
     tester.view.devicePixelRatio = 2;

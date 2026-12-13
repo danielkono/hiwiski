@@ -2207,6 +2207,45 @@ void main() {
     expect(zoom(), greaterThan(before * 1.5));
   });
 
+  testWidgets('a moved map is drawn as it was built, and built anew at rest', (
+    tester,
+  ) async {
+    await seed(tester);
+    await open(tester);
+    PinboardScene scene() =>
+        tester.widget<PinboardScene>(find.byType(PinboardScene));
+    Rect meer() => tester.getRect(showing('Meer'));
+    final built = scene();
+    final before = meer();
+
+    // The wheel moves the map, a pinch on the trackpad zooms it: drawn where the
+    // camera is in that very frame, but not built anew.
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(const Offset(500, 400)));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 40)));
+    await tester.pump();
+    expect(scene(), same(built));
+    expect(meer().top, closeTo(before.top - 40, 0.5));
+    await tester.sendEventToBinding(mouse.scale(1.5));
+    await tester.pump();
+    expect(scene(), same(built));
+    expect(meer().width, closeTo(before.width * 1.5, 0.5));
+
+    // Kept still for a moment: built for the zoom it is seen at, where it was.
+    final zoomed = meer();
+    for (int i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(scene().zoom, closeTo(built.zoom * 1.5, 1e-9));
+    expect(meer().left, closeTo(zoomed.left, 0.5));
+    expect(meer().width, closeTo(zoomed.width, 0.5));
+
+    // Zoomed twice as large or more: built anew in that very frame.
+    await tester.sendEventToBinding(mouse.scale(2));
+    await tester.pump();
+    expect(scene().zoom, closeTo(built.zoom * 3, 1e-9));
+  });
+
   testWidgets('a short snippet is taken a finger\'s width around it', (
     tester,
   ) async {

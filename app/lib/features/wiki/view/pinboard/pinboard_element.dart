@@ -700,6 +700,12 @@ class _PictureState extends State<_Picture> {
   /// The pixels the picture takes across on screen.
   double _pixels = 0;
 
+  /// The width the original is decoded at ([_decodeStep]). Seen smaller, it keeps
+  /// the one it has as long as that is no more than twice as wide as wanted: each
+  /// decode reads the whole file again, which in Safari holds up the screen for a
+  /// moment — a zoom out decoded every picture anew on the way.
+  int? _originalWidth;
+
   /// The preview's width: its longest side is [_previewEdge], and the element has the
   /// picture's shape.
   double get _previewWidth =>
@@ -718,6 +724,7 @@ class _PictureState extends State<_Picture> {
     if (old.node.imageId != widget.node.imageId) {
       _original = false;
       _originalShown = false;
+      _originalWidth = null;
     }
     _decide();
   }
@@ -733,6 +740,15 @@ class _PictureState extends State<_Picture> {
       _original = false;
       _originalShown = false;
     }
+    final wanted = _decodeStep(_pixels);
+    final held = _originalWidth;
+    _originalWidth =
+        _original &&
+            held != null &&
+            held >= wanted &&
+            held <= wanted * _keptWider
+        ? held
+        : wanted;
   }
 
   void _arrived(double _) {
@@ -764,7 +780,7 @@ class _PictureState extends State<_Picture> {
         if (_original)
           RichImage(
             imageId: id,
-            decodeWidth: _decodeStep(_pixels),
+            decodeWidth: _originalWidth,
             radius: radius,
             // Over the preview: loading and failing show there, not twice.
             placeholder: false,
@@ -787,6 +803,9 @@ class _PictureState extends State<_Picture> {
   /// this one it is let go again.
   static const _sharper = 1.25;
   static const _softer = 0.8;
+
+  /// How much wider than wanted the original may stay decoded.
+  static const _keptWider = 2;
 }
 
 /// [pixels] rounded up to the next width a picture is decoded at. The widths go up
