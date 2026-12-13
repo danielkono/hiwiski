@@ -102,12 +102,14 @@ class AppShell extends ConsumerWidget {
         return;
       }
       if (selected case final from?) {
+        // The page on top, not the router's address: a pushed page — a list opened
+        // from a link's preview on the start page, a wiki page on the phone — leaves
+        // the address as it was below it. The area left is the pushed page's, and with
+        // the start page's address remembered for "Tasks", "Tasks" led to the start
+        // page every time after.
         ref
             .read(shellViewModelProvider.notifier)
-            .leaveArea(
-              from,
-              router.routerDelegate.currentConfiguration.uri.toString(),
-            );
+            .leaveArea(from, router.state.uri.toString());
       }
       final back = areas[index];
       if (back == null) {
