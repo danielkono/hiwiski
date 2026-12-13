@@ -51,6 +51,11 @@ hiwiski:
   # uploads are processed at once.
   media-quota-per-member: ${HIWISKI_MEDIA_QUOTA_PER_MEMBER:5GB}
   media-parallel-uploads: ${HIWISKI_MEDIA_PARALLEL_UPLOADS:4}
+  # The longest edges of the thumbnails the apps keep of every image, to show offline:
+  # the sizes S, M and L each device chooses from, smallest first, L the preview itself.
+  # A property only because both the media store and the handshake read it; not an
+  # operator's setting.
+  media-thumbnail-edges: 384,512,640
   # Only for an instance open to the public; a family's server leaves
   # them empty.
   legal-notice-url: ${HIWISKI_LEGAL_NOTICE_URL:}

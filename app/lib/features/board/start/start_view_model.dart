@@ -6,7 +6,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../app/repositories.dart';
 import '../../../app/stores.dart';
-import '../../../core/common/wire.dart';
 import '../../../domain/board/board_items.dart';
 
 part 'start_view_model.g.dart';
@@ -39,8 +38,8 @@ class StartViewModel extends _$StartViewModel {
     );
     final answered = ref.watch(syncStatusProvider.select((s) => s.answered));
     final repository = ref.watch(boardRepositoryProvider);
-    final board = await repository.boardOf(
-      BoardKinds.start,
+    // This device's own: each device has a start page of its own.
+    final board = await repository.startOf(
       await ref.watch(_boardsProvider.future),
       answered: answered,
     );

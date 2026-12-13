@@ -45,6 +45,18 @@ Handshake:
         `503 instance.restoring`; the app shows that it waits and asks again.
         Absent or
         `false` otherwise.
+    imageThumbnailEdges:
+      type: array
+      description: |
+        The longest edges the server makes an image's thumbnail in
+        (`/api/v1/images/{id}/thumbnail`), in pixels, smallest first — the sizes S, M
+        and L a device chooses from. The largest is the preview's edge: a thumbnail of
+        it is the preview itself. The app keeps a thumbnail of every image it can see,
+        to show offline. Absent from a server older than thumbnails: the app then keeps
+        none and asks for none.
+      items:
+        type: integer
+      example: [384, 512, 640]
     cleartext:
       type: boolean
       description: |

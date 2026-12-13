@@ -239,6 +239,14 @@ class AccessService implements Access {
      * filled last month, those changes lie <em>before</em> their state — they would never
      * get them. Hence {@code access_granted}, on which the client pulls the container
      * again in full, and {@code access_revoked}, on which it deletes the local data.
+     *
+     * <p>A level that changed for someone who still sees the item -- read to write, or
+     * back -- goes out as {@code access_granted} too: nothing else in the log tells their
+     * devices, and a page left open there kept offering only reading, or editing that
+     * the server then refused, until it was opened again. Not an operation of its own:
+     * an app that does not know one takes it for a change of the item and writes it.
+     * The app asks for the item's share sheet again; an older one pulls its state anew,
+     * which costs a moment and changes nothing.
      */
     private void announce(EffectiveAccessService.Changed changed, UUID cause) {
         if (changed.isEmpty()) {
@@ -256,6 +264,12 @@ class AccessService implements Access {
                     continue;
                 }
                 synthetic.append(sequence.next(), "access_revoked", item.itemType(), item.itemId(), member);
+            }
+            for (UUID member : item.relevelled()) {
+                if (member.equals(cause)) {
+                    continue;
+                }
+                synthetic.append(sequence.next(), "access_granted", item.itemType(), item.itemId(), member);
             }
         }
     }

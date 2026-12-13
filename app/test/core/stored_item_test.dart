@@ -131,6 +131,13 @@ void main() {
         WireFields.layout: 'GRID',
         WireFields.columns: 6,
         WireFields.pinboardId: 'p1',
+        WireFields.pinboardArea: {
+          WireFields.x: -40,
+          WireFields.y: 20,
+          WireFields.width: 800,
+          WireFields.height: 450,
+        },
+        WireFields.device: 'iphone',
       },
     ),
     EntityTypes.widget: (

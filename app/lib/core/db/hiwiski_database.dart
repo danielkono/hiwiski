@@ -58,7 +58,7 @@ class HiwiskiDatabase extends _$HiwiskiDatabase {
   /// 20: a pinboard's elements and connections.
   /// 21: the pinboard a board shows instead of its tiles.
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 23;
 
   @override
   MigrationStrategy get migration => .new(
@@ -82,6 +82,14 @@ class HiwiskiDatabase extends _$HiwiskiDatabase {
         // Asked first: the background sync opens the file through a connection of
         // its own and may have added the column already, or been stopped after it.
         await m.addColumn(boards, boards.pinboardId);
+      }
+      if (from < 22 && !await _hasColumn(boards, boards.pinboardArea)) {
+        // The part of its pinboard a board opens on; asked first, as above.
+        await m.addColumn(boards, boards.pinboardArea);
+      }
+      if (from < 23 && !await _hasColumn(boards, boards.device)) {
+        // The device a start page belongs to; asked first, as above.
+        await m.addColumn(boards, boards.device);
       }
       await requestSnapshot();
     },

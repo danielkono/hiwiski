@@ -149,6 +149,79 @@ void main() {
     await unmount(tester);
   });
 
+  // The tabs stayed at the row's start while the pages moved on: a few columns in,
+  // the current column's tab was off the screen.
+  testWidgets('on the phone the current column\'s tab scrolls into view', (
+    tester,
+  ) async {
+    final columns = [
+      for (final name in const [
+        'Ideas',
+        'Backlog',
+        'Planned',
+        'This week',
+        'Today',
+        'Waiting',
+      ])
+        KanbanColumn(id: 'c-${name.toLowerCase()}', name: name),
+      const KanbanColumn(id: 'c-finished', name: 'Finished', done: true),
+    ];
+    // Real database work: outside the test's fake clock.
+    listId = (await tester.runAsync(() async {
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          localSettingsProvider.overrideWithValue(settings),
+        ],
+      );
+      try {
+        return await container
+            .read(todoRepositoryProvider)
+            .createList(name: 'Week', kind: kindKanban, columns: columns);
+      } finally {
+        container.dispose();
+      }
+    }))!;
+    await pumpBoard(tester, const Size(390, 800));
+
+    Finder tab(KanbanColumn column) =>
+        find.byKey(ValueKey('kanban-tab-${column.id}'));
+    final row = tester.getRect(
+      find.ancestor(of: tab(columns.first), matching: find.byType(Scrollable)),
+    );
+    bool inView(KanbanColumn column) {
+      final rect = tester.getRect(tab(column));
+      return rect.left >= row.left && rect.right <= row.right;
+    }
+
+    // A tap on the tab cut off at the right edge brings it in whole.
+    final cut = columns[2];
+    expect(tester.getRect(tab(cut)).left, lessThan(row.right));
+    expect(inView(cut), isFalse);
+    await tester.tap(tab(cut));
+    await settle(tester);
+    expect(inView(cut), isTrue);
+
+    // Swiped on to the last column, page by page: each tab comes along.
+    expect(inView(columns.last), isFalse);
+    for (int page = 3; page < columns.length; page++) {
+      await tester.fling(
+        find.byKey(const ValueKey('kanban-pages')),
+        const Offset(-300, 0),
+        1000,
+      );
+      await settle(tester);
+      expect(inView(columns[page]), isTrue, reason: columns[page].name);
+    }
+    expect(
+      tester
+          .getRect(find.byKey(ValueKey('kanban-column-${columns.last.id}')))
+          .left,
+      lessThan(390 * 0.2),
+    );
+    await unmount(tester);
+  });
+
   testWidgets('a card dragged into the done column is done', (tester) async {
     await pumpBoard(tester, const Size(1200, 800));
 

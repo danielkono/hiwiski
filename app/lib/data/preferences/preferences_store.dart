@@ -56,6 +56,8 @@ class PreferencesStore extends Store<Preferences> {
     pinboardSnap: settings.pinboardSnap,
     pinboardGrid: settings.pinboardGrid,
     pinboardSizes: _sizesOf(settings.pinboardSizes),
+    imagePreviews:
+        ImagePreviews.values.asNameMap()[settings.imagePreviews] ?? .small,
   );
 
   /// Reads what another engine — the background sync — may have written meanwhile.
@@ -68,6 +70,12 @@ class PreferencesStore extends Store<Preferences> {
     if (value.themeMode == mode) return;
     value = value.copyWith(themeMode: mode);
     await _settings.setThemeMode(mode);
+  }
+
+  Future<void> setImagePreviews(ImagePreviews previews) async {
+    if (value.imagePreviews == previews) return;
+    value = value.copyWith(imagePreviews: previews);
+    await _settings.setImagePreviews(previews.name);
   }
 
   Future<void> setKeepFilters(bool keep) async {

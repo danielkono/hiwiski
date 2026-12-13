@@ -553,6 +553,65 @@ void main() {
     },
   );
 
+  // A device's start page is one of several of its kind: a tile parked for it moves to
+  // this device's, not to another device's.
+  test('a parked tile moves to the start page of its own device', () async {
+    for (final (id, device) in [
+      ('tablet-start', 'tablet'),
+      ('phone-start', 'phone'),
+    ]) {
+      await db
+          .into(db.boards)
+          .insert(
+            BoardsCompanion.insert(
+              id: id,
+              ownerId: 'anna',
+              kind: const Value('DEVICE_START'),
+              device: Value(device),
+              version: const Value(4),
+            ),
+          );
+    }
+    await db
+        .into(db.widgets)
+        .insert(
+          WidgetsCompanion.insert(
+            id: 'w1',
+            ownerId: 'anna',
+            boardId: 'orphan',
+            kind: 'CALENDAR',
+          ),
+        );
+    await db
+        .into(db.outboxEntries)
+        .insert(
+          OutboxEntriesCompanion.insert(
+            mutationId: 'm1',
+            entityType: 'WIDGET',
+            entityId: 'w1',
+            op: 'upsert',
+            // The fake server notes what is pushed by its name.
+            fields: const Value('{"name":"Calendar"}'),
+            state: const Value('parked'),
+            errorCode: const Value('board:DEVICE_START:orphan:phone'),
+            containerId: const Value('orphan'),
+            createdAt: DateTime.now(),
+          ),
+        );
+
+    await container.read(syncEngineProvider).syncNow();
+
+    final tile = await (db.select(
+      db.widgets,
+    )..where((row) => row.id.equals('w1'))).getSingle();
+    expect(tile.boardId, equals('phone-start'));
+    expect(server.pushed, equals(['Calendar']));
+    final parked = await (db.select(
+      db.outboxEntries,
+    )..where((row) => row.state.equals('parked'))).get();
+    expect(parked, isEmpty);
+  });
+
   // An answer this version cannot place — here a status it does not know — leaves
   // the batch in the queue: the run goes on to the pull instead of resending it.
   test('a full batch that stays pending is not resent in a loop', () async {

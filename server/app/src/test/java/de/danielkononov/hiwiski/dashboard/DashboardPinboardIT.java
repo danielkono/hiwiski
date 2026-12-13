@@ -226,6 +226,59 @@ class DashboardPinboardIT {
      * Ticking off goes through, in the owner's name -- and nothing else does: no other
      * field, no task the pinboard does not show, no deleting.
      */
+    /**
+     * The part of the pinboard chosen in the board's settings goes to the tablet with the
+     * board; one without a size, or with something besides its four numbers, is refused
+     * where it comes in.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void theBoardOpensOnThePartChosenForIt() {
+        UUID boardId = UUID.randomUUID();
+        String token = "tablet-" + UUID.randomUUID();
+        phone.push(SyncClient.mutation("BOARD", boardId, null, Map.of(
+                "kind", "DASHBOARD",
+                "layout", "GRID",
+                "columns", 4,
+                "token", token,
+                "pinboardId", pinboard.toString(),
+                "pinboardArea", Map.of("x", -40, "y", 20, "width", 800, "height", 450))));
+
+        var board = rest.get()
+                .uri("/api/v1/boards/" + token)
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(Map.class)
+                .returnResult()
+                .getResponseBody();
+        assertThat((Map<String, Object>) board.get("pinboardArea"))
+                .containsExactlyInAnyOrderEntriesOf(Map.of("x", -40, "y", 20, "width", 800, "height", 450));
+
+        for (Object wrong : List.of(
+                Map.of("x", 0, "y", 0, "width", 0, "height", 450),
+                Map.of("x", 0, "y", 0, "width", 800),
+                Map.of("x", 0, "y", 0, "width", 800, "height", 450, "zoom", 2),
+                Map.of("x", 0.5, "y", 0, "width", 800, "height", 450),
+                "0,0,800,450")) {
+            var refused = phone.push(SyncClient.mutation("BOARD", boardId, 1L, Map.of("pinboardArea", wrong)));
+            assertThat(refused.getFirst().get("code")).as(wrong.toString()).isEqualTo("dashboard.area_invalid");
+        }
+
+        // Back to the whole pinboard.
+        var whole = new java.util.HashMap<String, Object>();
+        whole.put("pinboardArea", null);
+        assertThat(phone.push(SyncClient.mutation("BOARD", boardId, 1L, whole)).getFirst().get("status"))
+                .isEqualTo("applied");
+        var after = rest.get()
+                .uri("/api/v1/boards/" + token)
+                .exchange()
+                .expectBody(Map.class)
+                .returnResult()
+                .getResponseBody();
+        assertThat(after.get("pinboardArea")).isNull();
+    }
+
     @Test
     void theBoardTicksOffWhatThePinboardShowsAndNothingElse() {
         String token = dashboard(phone, pinboard);

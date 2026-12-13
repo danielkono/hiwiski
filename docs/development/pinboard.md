@@ -157,8 +157,24 @@ instead of its tiles (`pinboardId` on the board, chosen in the setup of each: th
 start page's under *Customise*, the dashboard's under *Account*). The tiles stay on the
 board meanwhile. What the board shows is the pinboard's canvas, never edited
 (`PinboardOnBoard`, reached from the board's screens through
-`core/routing/board_pinboard.dart`): it opens with the whole map in view, is moved and
-zoomed freely, and its button brings the whole map back.
+`core/routing/board_pinboard.dart`): it opens on the part chosen for the board, is
+moved and zoomed freely, and its button brings that part back.
+
+The part (`pinboardArea` on the board, a rectangle in the map's units; none: the whole
+map) is chosen as it was seen: *Choose part* in the setup opens the pinboard as the
+board shows it (`PinboardAreaScreen`), and *Use* takes exactly what is in view
+(`PinboardCamera.shown`). The board shows it with `PinboardCamera.frame`: all of the
+part as large as the screen allows, without the margin a fit leaves, and more of the
+map beside it where the screen has another shape than the one it was chosen on — the
+same part on a phone held upright and on a tablet across.
+
+On the start page the pinboard runs under the greeting, which lies over it on a fading
+ground (`HiwiskiPage.bodyUnderHeader`): more of the pinboard is seen. The page tells it
+how much the header covers as the top of `MediaQuery.paddingOf`, measured in the same
+layout; the board gives that to the camera as its `padding`, so the part chosen and
+the whole map are placed below the greeting, not under it. A new part chosen while a
+board shows the pinboard moves it there; choosing another pinboard drops the part,
+which belonged to the one before.
 
 On the start page it is read as on the pinboard's own page: a tap on an element does
 what it does there (`openPinboardElement`, shared by both), a note's boxes tick, a

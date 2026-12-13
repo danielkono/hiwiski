@@ -1,6 +1,8 @@
 import '../../core/common/theme_preference.dart';
+import '../media/image_previews.dart';
 
 export '../../core/common/theme_preference.dart';
+export '../media/image_previews.dart';
 
 /// What this device remembers about how its member likes to see things.
 class Preferences {
@@ -24,6 +26,7 @@ class Preferences {
     this.pinboardSnap = true,
     this.pinboardGrid = false,
     this.pinboardSizes = const {},
+    this.imagePreviews = .small,
   });
 
   /// After this many pulls the hint has done its job: the member knows the bar is
@@ -96,6 +99,11 @@ class Preferences {
 
   static String pinboardSizeKey(String pageId, String kind) => '$pageId $kind';
 
+  /// What the device keeps of every image, to show offline (Account → Storage). S by
+  /// default: the smallest thumbnails take little room, and a picture that shows
+  /// nothing offline is what the setting is there to prevent.
+  final ImagePreviews imagePreviews;
+
   /// Whether the hint ("Pull for filters") shows above a filter bar on the phone.
   bool get showsPullHint => pullHint ?? pullHintPulls < pullHintLearned;
 
@@ -119,6 +127,7 @@ class Preferences {
     bool? pinboardSnap,
     bool? pinboardGrid,
     Map<String, ({int width, int height})>? pinboardSizes,
+    ImagePreviews? imagePreviews,
   }) => .new(
     themeMode: themeMode ?? this.themeMode,
     keepFilters: keepFilters ?? this.keepFilters,
@@ -140,5 +149,6 @@ class Preferences {
     pinboardSnap: pinboardSnap ?? this.pinboardSnap,
     pinboardGrid: pinboardGrid ?? this.pinboardGrid,
     pinboardSizes: pinboardSizes ?? this.pinboardSizes,
+    imagePreviews: imagePreviews ?? this.imagePreviews,
   );
 }

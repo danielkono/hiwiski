@@ -49,6 +49,8 @@ class LocalSettings {
   static const _pinboardSnapKey = 'hiwiski.pinboard.snap';
   static const _pinboardGridKey = 'hiwiski.pinboard.grid';
   static const _pinboardSizesKey = 'hiwiski.pinboard.sizes';
+  static const _imagePreviewsKey = 'hiwiski.images.previews';
+  static const _imageListKey = 'hiwiski.images.listed';
 
   static Future<LocalSettings> open() async =>
       LocalSettings(await SharedPreferences.getInstance());
@@ -247,6 +249,26 @@ class LocalSettings {
   /// Whether a pinboard's elements snap to one another while they are moved or
   /// resized. On by default.
   bool get pinboardSnap => _preferences.getBool(_pinboardSnapKey) ?? true;
+
+  /// What the device keeps of every image its member can see, to show offline
+  /// (Account → Storage), by its name: off, or the size of the thumbnails. `null`
+  /// until chosen.
+  String? get imagePreviews => _preferences.getString(_imagePreviewsKey);
+
+  Future<void> setImagePreviews(String value) =>
+      _preferences.setString(_imagePreviewsKey, value);
+
+  /// Where the thumbnails stand: whose list was read last, up to when, and when the
+  /// whole list was read — as JSON (`MediaRepository.prefetchThumbnails`).
+  String? get imageList => _preferences.getString(_imageListKey);
+
+  Future<void> setImageList(String? value) async {
+    if (value == null) {
+      await _preferences.remove(_imageListKey);
+    } else {
+      await _preferences.setString(_imageListKey, value);
+    }
+  }
 
   Future<void> setPinboardSnap(bool value) =>
       _preferences.setBool(_pinboardSnapKey, value);

@@ -98,7 +98,7 @@ handling and the change log twice — and would drift.
 | What | Mirrored |
 | --- | --- |
 | every item the member may see | **completely** — the basis of working offline |
-| images | those that were viewed, kept afterwards; those added here, until they are uploaded |
+| images | those that were viewed, kept afterwards; a thumbnail of every image the member may see (Account → Storage, on by default); those added here, until they are uploaded |
 | wiki revisions, history | no: they never change, can be long, are rarely needed |
 
 Revisions and history are therefore not available offline, and the screens say so in
@@ -343,6 +343,12 @@ check after the query is a time window in which even an item's title leaks.
   the container as a snapshot. **`access_revoked`** makes the device delete the
   container's local data. A wiki move does this for the whole subtree, per member
   affected.
+- **A changed level reaches the open screens.** When the level of someone who sees an
+  item already changes — read to write, or back —, the server writes an
+  `access_granted` for them as well; nothing else in the log would tell their devices.
+  A device that has the item pulls no snapshot for it, and every device asks the share
+  sheets it shows again after a run that brought an access change, so a page left open
+  offers editing as soon as it is allowed — and stops offering it once it is not.
 - **The client is never the authority.** It allows what it last knew; the server checks
   again on push and refuses what it must, visibly.
 - **The share sheet works offline** from the last state the server sent for that item;
@@ -490,7 +496,7 @@ reaches back as far as the log does, and says so.
 | `wiki_page` | `parent_id` (any depth; `null` is a root), `position`, `kind`, `title`, `content` (Markdown), `tags`, `properties` (what the kind adds), archive fields |
 | `wiki_revision` | REST only; `kind` `SAVE` or `CONFLICT` |
 | `pinboard_node`, `pinboard_edge` | a pinboard's elements and the connections between them, items of their own in their page (`page_id`, the container whose share they inherit), so that each field of each element has its own conflict; they go and come back with their page and have no entry of their own in the trash. An element: `kind` (`PLAIN`, `NOTE`, `IMAGE`, `LINK`, `MEMBER`, `DRAWING` — one stroke drawn by hand), `x`, `y`, `width`, `height`, `layer` (a fraction, so a step up or down writes one element), `text` (a picture element's picture as a Markdown image, as in a page's text), `target` (a link element's item; a member element's member as `hiwiski://member/<id>`, which is no link of the page), `link_view` (`TITLE` or `CONTENT`), `color`, `shape`, `text_size`, `text_color`, `points` and `stroke_width` (a stroke's points across its element, so it scales with it, and its thickness; a stroke's `shape` names what it was drawn as — `RECTANGLE`, `ELLIPSE`, `TRIANGLE`, `DIAMOND`, `LINE`, `ARROW` — and makes it resizable, empty: freehand), `rotation` (whole degrees 0–359 clockwise about the centre; connections still meet the unturned outline), `text_align` (where a note's text stands: `TOP_LEFT` … `CENTER` … `BOTTOM_RIGHT`, nine in all; empty: top left), `text_flow` (what a note's lines fill: `BOX`, the largest box inside its shape, or `SHAPE`, the shape itself, each line as wide as the shape at its height; empty: `BOX`). `text_size` is `S`, `M`, `L`, `XL` or a size of its own in logical pixels (`"18"`, 4 to 400). A connection: `from_id`, `to_id`, `text`, `color`, `stroke_width`, `line` (`SOLID`, `DASHED`, `DOTTED`) and `arrows` (`NONE`, `END`, `START`, `BOTH`) — names in capitals, an unknown one drawn plain; both ends living elements of its page, checked on every write. |
-| `board`, `widget` | one start board and one dashboard per member, created on first open; `layout` `FLOW` or `GRID`; the dashboard's `token`; `pinboard_id`, a pinboard shown instead of the tiles, which stay on the board ([`pinboard.md`](pinboard.md), "On a board"). A widget kind the app does not know shows a placeholder. |
+| `board`, `widget` | a start page for each device (`DEVICE_START`, its `device` the app's installation id, made on first open as a copy of the member's start page changed last — the highest version of a start page or its tiles; the one `START` of before stays for that and for older apps) and one dashboard per member, created on first open; `layout` `FLOW` or `GRID`; the dashboard's `token`; `pinboard_id`, a pinboard shown instead of the tiles, which stay on the board ([`pinboard.md`](pinboard.md), "On a board"). A widget kind the app does not know shows a placeholder. |
 | `product`, `aisle` | the shopping list's catalog and categories — the only domain data **without an owner**, shared by the family. Built-in categories have a `key`, own ones a `name`; built-in ones are hidden, never deleted. Over REST, not sync. |
 | `media` | images: owner, content type, size, dimensions, `sha256` (stored once), and the item they are attached to. The bytes are files under `HIWISKI_MEDIA_PATH`. |
 
@@ -512,9 +518,25 @@ becomes a board once (`STANDARD` → `KANBAN`), and a card cannot repeat.
 
 **Images** belong to an item and have no sharing of their own: whoever sees the item
 sees its images. An upload always names its item; an image attached to nothing is
-removed by the weekly cleanup. Two sizes — the original, with its metadata (EXIF, GPS,
-…) stripped on upload, and a preview (longest edge 640). Limits: 100 megapixels, a quota
+removed by the weekly cleanup. Three sizes — the original, with its metadata (EXIF,
+GPS, …) stripped on upload, a preview (longest edge 640), and a thumbnail made from the
+preview the first time it is asked for in its size — S, M or L, longest edge 384, 512 or
+640, named in the handshake as `imageThumbnailEdges`; L is the preview itself, and a
+device that keeps it does not fetch the preview of an image it views again. Limits: 100 megapixels, a quota
 per member, a cap on parallel uploads.
+
+**Offline, an image the device does not have is not asked for.** It is
+`ImageUnreachable` at once — no request, no tries — and asked for again once a sync
+reaches the server; the app shows a quiet placeholder, not an error. What the device has
+of the image stands in meanwhile, online too while the image is on its way: the preview
+for the original, else the thumbnail. The device keeps a thumbnail of every image the
+member can see, in the size chosen on it (Account → Storage: off, S, M or L — each
+device for itself, as its room and screen differ; another size replaces the thumbnails
+of the one before) (`MediaRepository.prefetchThumbnails`): after each sync it asks
+`GET /images` for those new since the last list (the whole list once a day, for images
+whose item was shared later) and fetches the thumbnails it lacks, four at a time; the
+background sync does the same with the time it has left. A server without
+`imageThumbnailEdges` in its handshake makes none, and the app asks for none.
 
 An image added to a text in the editor is **kept on the device first**, under the id
 the text points to, and uploaded under that id after the sync, once its item has no

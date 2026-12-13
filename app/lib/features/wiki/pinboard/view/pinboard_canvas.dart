@@ -954,152 +954,169 @@ class _PinboardCanvasState extends State<PinboardCanvas>
                     onScaleStart: _scaleStart,
                     onScaleUpdate: _scaleUpdate,
                     onScaleEnd: _scaleEnd,
-                    child: Stack(
-                      clipBehavior: .none,
-                      children: [
-                        if (widget.grid)
-                          Positioned.fill(child: PinboardGrid(camera: _camera)),
-                        Positioned(
-                          left: _camera.origin.dx + area.left * scale,
-                          top: _camera.origin.dy + area.top * scale,
-                          child: Transform.scale(
-                            scale: scale,
-                            alignment: .topLeft,
-                            child: PinboardScene(
-                              map: map,
-                              area: area,
-                              visible: _camera.nearby,
-                              zoom: scale,
-                              linkTarget: state.targetOf,
-                              // Read, what is on an element is used — pictures
-                              // turned, a chip followed; edited, a drag moves it.
-                              interactive: !editing,
-                              onToggleTask: !editing && state.writable
-                                  ? widget.onToggleTask
-                                  : null,
-                              selected: {
-                                ?selection?.id,
-                                ?widget.current,
-                                ?target?.id,
-                                ...widget.group,
-                                ?_linkFrom,
-                              },
-                              found: widget.found,
-                              conflicts: state.conflicts.keys.toSet(),
-                              mine: widget.mine,
-                              labels: widget.labels,
-                              hand: _hand,
-                              guides: _guides,
-                              pendingLine: drawing == null
-                                  ? null
-                                  : (drawing.$1.center, drawing.$2),
-                              pendingStyle: widget.linkStyle,
-                              pendingLook: widget.linkLook,
-                              writing: writing == null
-                                  ? null
-                                  : (id: writing.node.id, field: writing.field),
-                              // Written in, an element is not moved: a drag on it
-                              // selects words.
-                              // Drawing or erasing, a finger acts on the canvas,
-                              // not on the element under it.
-                              element: (node, child) =>
-                                  node.id == writing?.node.id || _byHand
-                                  ? child
-                                  : _Element(
-                                      editing: editing,
-                                      precise:
-                                          node.kind == PinboardKinds.drawing,
-                                      onTap: () {
-                                        if (!editing) {
-                                          widget.onOpen(node);
-                                        } else if (selection ==
-                                            PinboardSelection.node(node.id)) {
-                                          widget.onOpen(node);
-                                        } else {
-                                          widget.onSelect(.node(node.id));
-                                        }
-                                      },
-                                      onDragStart: (details) => _dragStart(
-                                        state.map.node(node.id) ?? node,
-                                        details,
+                    // Out of sight until the camera is pointed at the map, right
+                    // after this first frame: drawn where the camera starts, the map
+                    // stood large in the top left corner for a frame before it
+                    // jumped into place.
+                    child: Opacity(
+                      opacity: _camera.placed ? 1 : 0,
+                      child: Stack(
+                        clipBehavior: .none,
+                        children: [
+                          if (widget.grid)
+                            Positioned.fill(
+                              child: PinboardGrid(camera: _camera),
+                            ),
+                          Positioned(
+                            left: _camera.origin.dx + area.left * scale,
+                            top: _camera.origin.dy + area.top * scale,
+                            child: Transform.scale(
+                              scale: scale,
+                              alignment: .topLeft,
+                              child: PinboardScene(
+                                map: map,
+                                area: area,
+                                visible: _camera.nearby,
+                                zoom: scale,
+                                linkTarget: state.targetOf,
+                                // Read, what is on an element is used — pictures
+                                // turned, a chip followed; edited, a drag moves it.
+                                interactive: !editing,
+                                onToggleTask: !editing && state.writable
+                                    ? widget.onToggleTask
+                                    : null,
+                                selected: {
+                                  ?selection?.id,
+                                  ?widget.current,
+                                  ?target?.id,
+                                  ...widget.group,
+                                  ?_linkFrom,
+                                },
+                                found: widget.found,
+                                conflicts: state.conflicts.keys.toSet(),
+                                mine: widget.mine,
+                                labels: widget.labels,
+                                hand: _hand,
+                                guides: _guides,
+                                pendingLine: drawing == null
+                                    ? null
+                                    : (drawing.$1.center, drawing.$2),
+                                pendingStyle: widget.linkStyle,
+                                pendingLook: widget.linkLook,
+                                writing: writing == null
+                                    ? null
+                                    : (
+                                        id: writing.node.id,
+                                        field: writing.field,
                                       ),
-                                      onDragUpdate: (details) => _dragUpdate(
-                                        state.map.node(node.id) ?? node,
-                                        details,
+                                // Written in, an element is not moved: a drag on it
+                                // selects words.
+                                // Drawing or erasing, a finger acts on the canvas,
+                                // not on the element under it.
+                                element: (node, child) =>
+                                    node.id == writing?.node.id || _byHand
+                                    ? child
+                                    : _Element(
+                                        editing: editing,
+                                        precise:
+                                            node.kind == PinboardKinds.drawing,
+                                        onTap: () {
+                                          if (!editing) {
+                                            widget.onOpen(node);
+                                          } else if (selection ==
+                                              PinboardSelection.node(node.id)) {
+                                            widget.onOpen(node);
+                                          } else {
+                                            widget.onSelect(.node(node.id));
+                                          }
+                                        },
+                                        onDragStart: (details) => _dragStart(
+                                          state.map.node(node.id) ?? node,
+                                          details,
+                                        ),
+                                        onDragUpdate: (details) => _dragUpdate(
+                                          state.map.node(node.id) ?? node,
+                                          details,
+                                        ),
+                                        onDragEnd: () => _dragEnd(
+                                          state.map.node(node.id) ?? node,
+                                        ),
+                                        child: child,
                                       ),
-                                      onDragEnd: () => _dragEnd(
-                                        state.map.node(node.id) ?? node,
-                                      ),
-                                      child: child,
-                                    ),
-                              // Not while it is written: its size follows the text.
-                              // A stroke is not resized: drawn again, if need be.
-                              // A stroke drawn freehand is not resized: drawn
-                              // again, if need be. One drawn as a shape is.
-                              resizable:
-                                  editing &&
-                                      !_byHand &&
-                                      switch (map.node(selection?.id ?? '')) {
-                                        final node? =>
-                                          node.kind != PinboardKinds.drawing ||
-                                              node.penShape != null,
-                                        null => false,
-                                      } &&
-                                      selection?.edge == false &&
-                                      selection?.id != writing?.node.id
-                                  ? selection?.id
-                                  : null,
-                              // Every element turns — not while written in.
-                              rotatable:
-                                  editing &&
-                                      !_byHand &&
-                                      selection?.edge == false &&
-                                      selection?.id != writing?.node.id
-                                  ? selection?.id
-                                  : null,
-                              rotate: (node, knob) => GestureDetector(
-                                behavior: .opaque,
-                                excludeFromSemantics: true,
-                                supportedDevices: _pointing,
-                                dragStartBehavior: .down,
-                                onPanUpdate: (details) => _rotateUpdate(
-                                  state.map.node(node.id) ?? node,
-                                  details,
+                                // Not while it is written: its size follows the text.
+                                // A stroke is not resized: drawn again, if need be.
+                                // A stroke drawn freehand is not resized: drawn
+                                // again, if need be. One drawn as a shape is.
+                                resizable:
+                                    editing &&
+                                        !_byHand &&
+                                        switch (map.node(selection?.id ?? '')) {
+                                          final node? =>
+                                            node.kind !=
+                                                    PinboardKinds.drawing ||
+                                                node.penShape != null,
+                                          null => false,
+                                        } &&
+                                        selection?.edge == false &&
+                                        selection?.id != writing?.node.id
+                                    ? selection?.id
+                                    : null,
+                                // Every element turns — not while written in.
+                                rotatable:
+                                    editing &&
+                                        !_byHand &&
+                                        selection?.edge == false &&
+                                        selection?.id != writing?.node.id
+                                    ? selection?.id
+                                    : null,
+                                rotate: (node, knob) => GestureDetector(
+                                  behavior: .opaque,
+                                  excludeFromSemantics: true,
+                                  supportedDevices: _pointing,
+                                  dragStartBehavior: .down,
+                                  onPanUpdate: (details) => _rotateUpdate(
+                                    state.map.node(node.id) ?? node,
+                                    details,
+                                  ),
+                                  onPanEnd: (_) => _rotateEnd(
+                                    state.map.node(node.id) ?? node,
+                                  ),
+                                  onPanCancel: () => _rotateEnd(
+                                    state.map.node(node.id) ?? node,
+                                  ),
+                                  child: MouseRegion(
+                                    cursor: SystemMouseCursors.grab,
+                                    child: knob,
+                                  ),
                                 ),
-                                onPanEnd: (_) =>
-                                    _rotateEnd(state.map.node(node.id) ?? node),
-                                onPanCancel: () =>
-                                    _rotateEnd(state.map.node(node.id) ?? node),
-                                child: MouseRegion(
-                                  cursor: SystemMouseCursors.grab,
-                                  child: knob,
-                                ),
-                              ),
-                              resize: (node, corner) => GestureDetector(
-                                behavior: .opaque,
-                                excludeFromSemantics: true,
-                                supportedDevices: _pointing,
-                                // From where the finger came down: begun where the
-                                // drag was recognised, the corner lagged behind it.
-                                dragStartBehavior: .down,
-                                onPanStart: _resizeStart,
-                                onPanUpdate: (details) => _resizeUpdate(
-                                  state.map.node(node.id) ?? node,
-                                  details,
-                                ),
-                                onPanEnd: (_) =>
-                                    _resizeEnd(state.map.node(node.id) ?? node),
-                                onPanCancel: () =>
-                                    _resizeEnd(state.map.node(node.id) ?? node),
-                                child: MouseRegion(
-                                  cursor: SystemMouseCursors.resizeDownRight,
-                                  child: corner,
+                                resize: (node, corner) => GestureDetector(
+                                  behavior: .opaque,
+                                  excludeFromSemantics: true,
+                                  supportedDevices: _pointing,
+                                  // From where the finger came down: begun where the
+                                  // drag was recognised, the corner lagged behind it.
+                                  dragStartBehavior: .down,
+                                  onPanStart: _resizeStart,
+                                  onPanUpdate: (details) => _resizeUpdate(
+                                    state.map.node(node.id) ?? node,
+                                    details,
+                                  ),
+                                  onPanEnd: (_) => _resizeEnd(
+                                    state.map.node(node.id) ?? node,
+                                  ),
+                                  onPanCancel: () => _resizeEnd(
+                                    state.map.node(node.id) ?? node,
+                                  ),
+                                  child: MouseRegion(
+                                    cursor: SystemMouseCursors.resizeDownRight,
+                                    child: corner,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 );

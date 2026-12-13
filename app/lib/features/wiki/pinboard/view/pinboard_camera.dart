@@ -34,6 +34,14 @@ class PinboardCamera extends ChangeNotifier {
     _viewport.height / _scale,
   );
 
+  /// The part of the map in the free part of the view — between what lies over the
+  /// canvas at its edges ([padding]): what is seen of it.
+  Rect get shown {
+    final free = padding.deflateRect(Offset.zero & _viewport);
+    if (free.isEmpty) return visible;
+    return .fromPoints(toScene(free.topLeft), toScene(free.bottomRight));
+  }
+
   /// What the canvas builds: the part in view and a screen's worth around it. An
   /// element is built before it comes into view while the map is moved or zoomed —
   /// its pictures are loaded by then, not shown blank for a moment at the edge.
@@ -108,6 +116,17 @@ class PinboardCamera extends ChangeNotifier {
   void fit(Rect? content, {bool glide = false}) {
     if (_viewport.isEmpty) return;
     final camera = _into(content ?? .zero, margin: _margin, maxScale: 1);
+    glide
+        ? _glideTo(camera.scale, camera.origin)
+        : set(camera.scale, camera.origin);
+  }
+
+  /// Shows [area], a part of the map, as large as the view allows and nothing beyond
+  /// it but what the view's shape leaves beside it — a part chosen as what a screen
+  /// showed, for a board to open on ([shown] there).
+  void frame(Rect area, {bool glide = false}) {
+    if (_viewport.isEmpty) return;
+    final camera = _into(area, margin: 0, maxScale: maxScale);
     glide
         ? _glideTo(camera.scale, camera.origin)
         : set(camera.scale, camera.origin);
@@ -193,4 +212,24 @@ class PinboardCamera extends ChangeNotifier {
 
   static const _margin = HiwiskiMetrics.minTapTarget;
   static const _glideDuration = Duration(milliseconds: 320);
+}
+
+/// What the way a pinboard's screen grows out of its preview needs to know of the
+/// screen: where its camera shows a part of the map. Handed to the screen by whoever
+/// opens it, which lets it see its camera.
+class PinboardOpening {
+  /// The screen's camera, from the moment the screen is there.
+  PinboardCamera? camera;
+
+  /// Where the screen shows [scene], a part of the map, in the screen's own
+  /// coordinates — `null` until the camera has been pointed at the map: the screen
+  /// still loads, or has not been laid out yet.
+  Rect? shown(Rect scene) {
+    final camera = this.camera;
+    if (camera == null || !camera.placed) return null;
+    return .fromPoints(
+      camera.toLocal(scene.topLeft),
+      camera.toLocal(scene.bottomRight),
+    );
+  }
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,9 +11,11 @@ import '../../domain/links/link_text.dart';
 import '../../features/calendar/event/view/event_body.dart';
 import '../../features/todo/detail/view/todo_body.dart';
 import '../../features/todo/list/view/todo_list_body.dart';
+import '../../features/wiki/pinboard/view/pinboard_camera.dart';
 import '../../features/wiki/pinboard/view/pinboard_screen.dart';
 import '../../features/wiki/page/view/page_preview.dart';
 import '../theme/hiwiski_metrics.dart';
+import '../theme/hiwiski_tokens.dart';
 import '../ui/board_reading.dart';
 import '../common/wire.dart';
 import 'leave_for_target.dart';
@@ -169,74 +173,226 @@ void goBack(BuildContext context, VoidCallback toParent) {
 bool canGoBack(BuildContext context) =>
     ModalRoute.of(context)?.canPop ?? GoRouter.of(context).canPop();
 
-/// Opens a page's pinboard full screen, growing out of [from] — the global rect of
-/// the preview it was opened from — as a picture grows out of its card, and shrinking
+/// Where a preview shows a pinboard, on the screen: the preview itself, and — while
+/// it shows a map — the part of the map it shows ([PinboardPreviewMap]).
+typedef PinboardPreviewPlace = ({Rect card, PinboardPreviewMap? map});
+
+/// The part of the map a preview shows, in the map's units, and where on the screen
+/// it is drawn there.
+typedef PinboardPreviewMap = ({Rect scene, Rect drawn});
+
+/// Opens a page's pinboard full screen, growing out of its preview, and shrinking
 /// back into it when closed.
 ///
+/// The map is the same picture all the way: it starts where the preview shows it, at
+/// the preview's size, and ends where the screen shows it — the screen's frame grows
+/// from the preview around it. [from] tells where the preview is and shows the map,
+/// asked again in every frame: the way back ends where the preview is then, with the
+/// map as it is then. `null`: the preview is gone, and the screen only fades.
+///
 /// A route of its own over everything, not the shell's: the canvas takes the whole
-/// screen. The screen is laid out at its full size from the first frame and only
-/// shown through the growing frame, so the canvas fits the map once, to the screen.
+/// screen. The screen is laid out at its full size from the first frame and only shown
+/// through the growing frame, so the canvas fits the map once, to the screen.
 Future<void> openPinboard(
   BuildContext context, {
   required String pageId,
-  required Rect from,
-}) => Navigator.of(context, rootNavigator: true).push(
-  PageRouteBuilder<void>(
-    opaque: false,
-    transitionDuration: const Duration(milliseconds: 360),
-    reverseTransitionDuration: const Duration(milliseconds: 300),
-    pageBuilder: (context, _, _) => PinboardScreen(pageId: pageId),
-    transitionsBuilder: (context, animation, _, child) => _GrowFrom(
-      from: from,
-      animation: CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeInOutCubic,
-        reverseCurve: Curves.easeInOutCubic.flipped,
+  required PinboardPreviewPlace? Function() from,
+}) {
+  final opening = PinboardOpening();
+  return Navigator.of(context, rootNavigator: true).push(
+    PageRouteBuilder<void>(
+      opaque: false,
+      transitionDuration: const Duration(milliseconds: 360),
+      reverseTransitionDuration: const Duration(milliseconds: 300),
+      pageBuilder: (context, _, _) =>
+          PinboardScreen(pageId: pageId, opening: opening),
+      transitionsBuilder: (context, animation, _, child) => _GrowFrom(
+        from: from,
+        opening: opening,
+        animation: animation,
+        child: child,
       ),
-      child: child,
     ),
-  ),
-);
+  );
+}
 
-/// The screen seen through a frame that grows from [from] to the whole screen.
-class _GrowFrom extends StatelessWidget {
+/// The screen seen through a frame that grows from the preview to the whole screen,
+/// the map on it carried from where the preview shows it to where the screen does.
+///
+/// Built the same way at every step, the way's end included, where it changes
+/// nothing: a screen moved to another place in the tree at the way's end — and back
+/// at the start of the way back — was built anew there as a whole, and the map
+/// stalled in that frame.
+class _GrowFrom extends StatefulWidget {
   const _GrowFrom({
     required this.from,
+    required this.opening,
     required this.animation,
     required this.child,
   });
 
-  final Rect from;
+  final PinboardPreviewPlace? Function() from;
+  final PinboardOpening opening;
   final Animation<double> animation;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final screen = Offset.zero & MediaQuery.sizeOf(context);
-    return AnimatedBuilder(
-      animation: animation,
-      child: child,
-      builder: (context, child) {
-        final t = animation.value;
-        if (t >= 1) return child ?? const SizedBox.shrink();
-        final frame = Rect.lerp(from, screen, t) ?? screen;
-        return Stack(
-          children: [
-            Positioned.fromRect(
-              rect: frame,
-              child: ClipRRect(
-                borderRadius: .circular(HiwiskiMetrics.radiusCard * (1 - t)),
-                child: FittedBox(
-                  fit: .cover,
-                  child: SizedBox.fromSize(size: screen.size, child: child),
-                ),
+  State<_GrowFrom> createState() => _GrowFromState();
+}
+
+class _GrowFromState extends State<_GrowFrom> {
+  late final _curve = CurvedAnimation(
+    parent: widget.animation,
+    curve: Curves.easeInOutCubic,
+    reverseCurve: Curves.easeInOutCubic.flipped,
+  );
+
+  /// How far the route had come when the screen first showed its map: the way out
+  /// of the preview starts there and takes what time is left. Grown before, the
+  /// screen showed its loading state in the frame, and the map appeared in it half
+  /// way, at its full place.
+  double? _start;
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _curve,
+    child: widget.child,
+    builder: (context, child) {
+      final screen = Offset.zero & MediaQuery.sizeOf(context);
+      final t = _curve.value;
+      final step = t >= 1 ? null : _step(screen, t);
+      final frame = step?.frame ?? screen;
+      final progress = step?.progress ?? 1;
+      final scheme = context.scheme;
+      return Offstage(
+        // Until the screen shows its map, the preview stays in sight below.
+        offstage: step == null && t < 1,
+        child: Opacity(
+          opacity: step?.opacity ?? 1,
+          child: ClipRRect(
+            clipper: _FrameClip(
+              frame,
+              HiwiskiMetrics.radiusCard * (1 - progress),
+            ),
+            clipBehavior: step == null ? .none : .antiAlias,
+            // The frame's own ground, from the preview's colour to the screen's:
+            // the screen, shrunk with the map, covers only part of the frame on
+            // the way, and the page showed through beside it.
+            child: ColoredBox(
+              color:
+                  Color.lerp(
+                    scheme.surfaceContainerLow,
+                    scheme.surface,
+                    progress,
+                  ) ??
+                  scheme.surface,
+              child: Transform(
+                transform: step?.transform ?? Matrix4.identity(),
+                child: child,
               ),
             ),
-          ],
-        );
-      },
+          ),
+        ),
+      );
+    },
+  );
+
+  /// Where the way stands at [t]: the frame, where the screen is drawn in it and how
+  /// much of it is seen. `null` while the screen does not show its map yet.
+  _Step? _step(Rect screen, double t) {
+    final place = widget.from();
+    if (place == null) {
+      // The preview is gone — left by a link: no place to come from or go back to.
+      return (
+        progress: t,
+        frame: screen,
+        transform: Matrix4.identity(),
+        opacity: t,
+      );
+    }
+    final map = place.map;
+    final shown = map == null ? null : widget.opening.shown(map.scene);
+    if (map == null || shown == null) {
+      if (map != null && _curve.status != .reverse) return null;
+      // No map in the preview: the screen as large as the frame, as a picture fills
+      // its card.
+      final frame = Rect.lerp(place.card, screen, t) ?? screen;
+      final cover = _cover(screen.size, frame);
+      return (
+        progress: t,
+        frame: frame,
+        transform: cover,
+        opacity: (t / _blend).clamp(0.0, 1.0),
+      );
+    }
+    final progress = switch (_curve.status) {
+      // Back the whole way, from where the map is seen now.
+      .reverse => t,
+      _ => () {
+        final start = _start ??= t;
+        return start >= 1 ? 1.0 : ((t - start) / (1 - start)).clamp(0.0, 1.0);
+      }(),
+    };
+    final frame = Rect.lerp(place.card, screen, progress) ?? screen;
+    final drawn = Rect.lerp(map.drawn, shown, progress) ?? shown;
+    // Where the map lies on the preview's at the ends of the way, the two fade
+    // into each other: the preview's edge and buttons go, and on the way back what
+    // the screen had out of view comes into the preview.
+    final opacity = (progress / _blend).clamp(0.0, 1.0);
+    final scale = drawn.width / shown.width;
+    final offset = drawn.topLeft - shown.topLeft * scale;
+    return (
+      progress: progress,
+      frame: frame,
+      transform: Matrix4.identity()
+        ..translateByDouble(offset.dx, offset.dy, 0, 1)
+        ..scaleByDouble(scale, scale, 1, 1),
+      opacity: opacity,
     );
   }
+
+  /// How much of the way the screen and the preview fade into each other.
+  static const _blend = 0.06;
+
+  /// The screen scaled to cover [frame], centred in it.
+  static Matrix4 _cover(Size screen, Rect frame) {
+    final scale = math.max(
+      frame.width / screen.width,
+      frame.height / screen.height,
+    );
+    final offset = frame.center - screen.center(Offset.zero) * scale;
+    return Matrix4.identity()
+      ..translateByDouble(offset.dx, offset.dy, 0, 1)
+      ..scaleByDouble(scale, scale, 1, 1);
+  }
+}
+
+typedef _Step = ({
+  double progress,
+  Rect frame,
+  Matrix4 transform,
+  double opacity,
+});
+
+/// The growing frame, with its corners rounded as the preview's are at its start.
+class _FrameClip extends CustomClipper<RRect> {
+  const _FrameClip(this.frame, this.radius);
+
+  final Rect frame;
+  final double radius;
+
+  @override
+  RRect getClip(Size size) => .fromRectAndRadius(frame, .circular(radius));
+
+  @override
+  bool shouldReclip(_FrameClip oldClipper) =>
+      oldClipper.frame != frame || oldClipper.radius != radius;
 }
 
 /// The jump into the view of an occurrence.

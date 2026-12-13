@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Rect;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
@@ -6,7 +7,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../app/repositories.dart';
 import '../../../app/stores.dart';
-import '../../../core/common/wire.dart';
 import '../../../domain/board/board_items.dart';
 import '../../../domain/board/widget_kinds.dart';
 import '../../../domain/wiki/wiki_page.dart';
@@ -42,8 +42,8 @@ class StartSetupViewModel extends _$StartSetupViewModel {
   Future<StartSetupState> build() async {
     final answered = ref.watch(syncStatusProvider.select((s) => s.answered));
     final repository = ref.watch(boardRepositoryProvider);
-    final board = await repository.boardOf(
-      BoardKinds.start,
+    // This device's own: each device has a start page of its own.
+    final board = await repository.startOf(
       await ref.watch(_boardsProvider.future),
       answered: answered,
     );
@@ -63,6 +63,16 @@ class StartSetupViewModel extends _$StartSetupViewModel {
     final current = state.value;
     if (current == null) return;
     await ref.read(boardRepositoryProvider).setPinboard(current.board, pageId);
+  }
+
+  /// Opens the board's pinboard on [area], a part of it — `null`: on the whole
+  /// pinboard.
+  Future<void> setPinboardArea(Rect? area) async {
+    final current = state.value;
+    if (current == null) return;
+    await ref
+        .read(boardRepositoryProvider)
+        .setPinboardArea(current.board, area);
   }
 
   /// A new tile of [kind], placed after the others.

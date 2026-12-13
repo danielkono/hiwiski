@@ -462,7 +462,11 @@ class _KeepWhileDraggingState extends State<_KeepWhileDragging>
 }
 
 /// The row of column names above the phone's pages: where one is, and a tap jumps.
-class _ColumnTabs extends StatelessWidget {
+///
+/// The row follows the pages: the current column's tab is scrolled to the middle, as
+/// far as the row's ends allow. Otherwise a swipe to the fifth of seven columns left
+/// its tab off the screen, and one no longer saw which column one was in.
+class _ColumnTabs extends StatefulWidget {
   const _ColumnTabs({
     required this.columns,
     required this.counts,
@@ -478,28 +482,96 @@ class _ColumnTabs extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   @override
+  State<_ColumnTabs> createState() => _ColumnTabsState();
+}
+
+class _ColumnTabsState extends State<_ColumnTabs> {
+  final _scroll = ScrollController();
+
+  /// Each tab's chip by column id — what the row scrolls to.
+  final _tabKeys = <String, GlobalKey>{};
+
+  @override
+  void initState() {
+    super.initState();
+    // The row may start on a later column: it is built anew when a wide board turns
+    // narrow, and the board keeps its column meanwhile. That tab is shown at once,
+    // without a scroll to watch.
+    _reveal(animate: false);
+  }
+
+  @override
+  void didUpdateWidget(_ColumnTabs old) {
+    super.didUpdateWidget(old);
+    if (old.current != widget.current) _reveal();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  GlobalKey _keyOf(KanbanColumn column) =>
+      _tabKeys.putIfAbsent(column.id, () => GlobalKey());
+
+  /// Scrolls the current column's tab to the middle of the row.
+  ///
+  /// After the frame: only then is the tab laid out where it now stands. The row's
+  /// own position moves, not [Scrollable.ensureVisible] — that would also move any
+  /// scrollable around the board to bring the row into view.
+  void _reveal({bool animate = true}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final current = widget.current;
+      // Broken column data leaves a board without columns, and no tab to show.
+      if (!mounted || current < 0 || current >= widget.columns.length) return;
+      final tab = _tabKeys[widget.columns[current].id]?.currentContext;
+      final box = tab?.findRenderObject();
+      if (box == null || !box.attached || !_scroll.hasClients) return;
+      // Nothing waits for the scroll, and it cannot fail.
+      _scroll.position
+          .ensureVisible(
+            box,
+            alignment: 0.5,
+            duration: animate
+                ? const Duration(milliseconds: 250)
+                : Duration.zero,
+            curve: Curves.easeOut,
+          )
+          .ignore();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = context.scheme;
     return SingleChildScrollView(
+      controller: _scroll,
       scrollDirection: .horizontal,
-      padding: padding,
+      padding: widget.padding,
       child: Row(
         children: [
-          for (final (index, column) in columns.indexed)
+          for (final (index, column) in widget.columns.indexed)
             Padding(
               padding: const .only(right: HiwiskiMetrics.space6),
               child: InkWell(
                 key: TodoKeys.kanbanTab(column.id),
                 borderRadius: const .all(.circular(HiwiskiMetrics.radiusChip)),
-                onTap: () => onTap(index),
+                onTap: () {
+                  // The current column's tab moves no page, so nothing else
+                  // would bring it back after the row was scrolled by hand.
+                  if (index == widget.current) _reveal();
+                  widget.onTap(index);
+                },
                 child: AnimatedContainer(
+                  key: _keyOf(column),
                   duration: const Duration(milliseconds: 200),
                   padding: const .symmetric(
                     horizontal: HiwiskiMetrics.space10,
                     vertical: HiwiskiMetrics.space6,
                   ),
                   decoration: BoxDecoration(
-                    color: index == current
+                    color: index == widget.current
                         ? scheme.secondaryContainer
                         : scheme.surfaceContainerLow,
                     borderRadius: const .all(
@@ -507,7 +579,7 @@ class _ColumnTabs extends StatelessWidget {
                     ),
                     border: .fromBorderSide(
                       BorderSide(
-                        color: index == current
+                        color: index == widget.current
                             ? scheme.secondaryContainer
                             : scheme.outlineVariant,
                       ),
@@ -530,13 +602,13 @@ class _ColumnTabs extends StatelessWidget {
                       Text(
                         column.name,
                         style: context.texts.labelLarge?.copyWith(
-                          color: index == current
+                          color: index == widget.current
                               ? scheme.onSecondaryContainer
                               : scheme.onSurfaceVariant,
                         ),
                       ),
                       Text(
-                        '${counts[column.id] ?? 0}',
+                        '${widget.counts[column.id] ?? 0}',
                         style: context.tokens.text.entityKey,
                       ),
                     ],

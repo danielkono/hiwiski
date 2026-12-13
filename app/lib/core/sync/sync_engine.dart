@@ -373,7 +373,8 @@ class SyncEngine implements SyncTrigger {
 
   // --- Duplicate board -----------------------------------------------------------
 
-  /// What a parked entry's `errorCode` starts with: `board:<kind>:<orphan>`.
+  /// What a parked entry's `errorCode` starts with: `board:<kind>:<orphan>`, and
+  /// `:<device>` after it for a device's start page.
   static const _parkedOnBoard = 'board';
 
   /// A device that creates its start board before the first sync has brought the
@@ -407,8 +408,15 @@ class SyncEngine implements SyncTrigger {
             OutboxEntriesCompanion(
               state: const Value(OutboxStates.parked),
               // Where to move it to is on the entry: the board's kind.
+              // A device's start page is one of several of its kind: its device
+              // goes along, as a fourth part.
               errorCode: Value(
-                '$_parkedOnBoard:${board?.kind ?? BoardKinds.start}:$orphan',
+                [
+                  _parkedOnBoard,
+                  board?.kind ?? BoardKinds.start,
+                  orphan,
+                  ?board?.device,
+                ].join(':'),
               ),
             ),
           );
@@ -431,12 +439,17 @@ class SyncEngine implements SyncTrigger {
     bool moved = false;
     for (final entry in parked) {
       final parts = (entry.errorCode ?? '').split(':');
-      final target = parts.length != 3
+      final target = parts.length < 3 || parts.length > 4
           ? null
-          : await (_db.select(_db.boards)..where(
-                  (row) => row.kind.equals(parts[1]) & row.deletedAt.isNull(),
-                ))
-                .getSingleOrNull();
+          : (await (_db.select(_db.boards)..where((row) {
+                      final ofKind =
+                          row.kind.equals(parts[1]) & row.deletedAt.isNull();
+                      return parts.length == 4
+                          ? ofKind & row.device.equals(parts[3])
+                          : ofKind;
+                    }))
+                    .get())
+                .firstOrNull;
       if (target == null) {
         // Not there yet — try again on the next regular run, not right away. After
         // enough runs without a board of that kind it will not come: the entry is
@@ -752,7 +765,11 @@ class SyncEngine implements SyncTrigger {
     // A share takes effect retroactively: the prior history lies *before* the local
     // state. If an `access_granted` comes in this run, the state is pulled once
     // afterwards — then the same filter also delivers what was not visible before.
+    // Not for an item the device has already: that is a level that changed — read to
+    // write, or back —, and there is nothing to fetch but its share sheet. Pulled
+    // anew for it, a task someone assigned meant the whole state again.
     bool grantSeen = false;
+    bool accessChanged = false;
 
     while (true) {
       final lastSeq = await _db.lastSeq;
@@ -784,7 +801,12 @@ class SyncEngine implements SyncTrigger {
       // tasks from someone else meant 300 times all tasks and the whole link index.
       await _db.transaction(() async {
         for (final change in response.changes) {
-          if (change.op == .accessGranted) grantSeen = true;
+          if (change.op case .accessGranted || .accessRevoked) {
+            accessChanged = true;
+          }
+          if (change.op == .accessGranted && !await _holds(change)) {
+            grantSeen = true;
+          }
           await _applyChange(change);
         }
         await _db.setLastSeq(response.latestSeq);
@@ -800,6 +822,19 @@ class SyncEngine implements SyncTrigger {
       await _snapshot();
       await _pullPages();
     }
+    if (accessChanged) {
+      state = state.copyWith(accessChanges: state.accessChanges + 1);
+    }
+  }
+
+  /// Whether this device has [change]'s item — deleted or not. An item of a type it
+  /// does not know it never has.
+  Future<bool> _holds(ChangeEnvelope change) async {
+    final codec = _codecs
+        .where((candidate) => candidate.entityType == change.entityType)
+        .firstOrNull;
+    return codec != null &&
+        await codec.localVersion(_db, change.entityId) != null;
   }
 
   /// The state instead of the history: every visible item once, with all fields.

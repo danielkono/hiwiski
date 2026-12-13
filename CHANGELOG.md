@@ -19,12 +19,23 @@ docs/releasing.md).
 
 ### Added
 
+- **Pictures offline.** Phones and tablets now keep a small preview of every picture
+  the member can see, fetched after each sync and in the background, so that offline
+  a picture never opened on the device still shows. Offline, a picture the device does
+  not have is no longer loaded with a spinner and a warning, only a quiet placeholder;
+  it appears by itself once the device is online again. While a picture loads, its
+  preview stands in. *Account → Storage → Previews of all pictures* sets their size
+  on each device — S (the default), M or L, the same size as a picture shown in a page:
+  the larger, the sharper and the more space — or switches them off, for a device that
+  should keep only the pictures opened on it.
+
 - **Pinboards.** A new kind of wiki page: its text as on any page, and below it a
-  pinboard that opens full screen. You move around and zoom with fingers, trackpad or
-  mouse wheel — on a touch screen also by tapping twice and dragging — and search
-  what is on it, the hits in order as they lie, alphabetically or by when they were
-  made. With **Edit**, three buttons in a quarter circle in the bottom right corner
-  hold what there is to add, draw and do:
+  pinboard that grows out of its preview to full screen when opened, and back into it
+  when closed. You move around and zoom with fingers, trackpad or mouse wheel — on a
+  touch screen also by tapping twice and dragging — and search what is on it, the hits
+  in order as they lie, alphabetically or by when they were made. With **Edit**, three
+  buttons in a quarter circle in the bottom right corner hold what there is to add,
+  draw and do:
   - **Elements:** text written right on the board; notes in Markdown, their text
     placed top, middle or bottom, left, centre or right, their lines filling the box
     inside the shape or following the shape itself; pictures in their own shape,
@@ -67,9 +78,14 @@ docs/releasing.md).
 - **A pinboard as the start page or on the wall tablet.** In the start page's setup
   (*Account › Customise › Start page*) and in the dashboard's (*Account › Dashboard*) a
   pinboard can be chosen to show instead of the widgets; the widgets stay as they are
-  for when the choice goes back to them. The pinboard opens with all of it in view, is
-  moved around and zoomed freely, and the button in its corner brings all of it back
-  into view; nothing on it is edited. On the start page it is read as on the pinboard
+  for when the choice goes back to them. The pinboard opens on the part of it chosen
+  there — **Choose part**: moved and zoomed until that part fills the screen, then
+  **Use** — or, without one, with all of it in view. It is moved around and zoomed
+  freely from there, and the button in its corner brings that part back into view;
+  nothing on it is edited. A screen of another shape than the one the part was chosen
+  on shows all of the part and more of the pinboard beside it. On the start page the
+  pinboard runs under the greeting, which lies over it on a fading ground, so that
+  more of it is seen. On the start page it is read as on the pinboard
   itself — links, pictures and events open, checklists tick. On the wall tablet
   nothing opens and no text changes: the tasks of the lists and shopping lists on it
   are ticked off and the cards of a Kanban board moved, through the dashboard's
@@ -80,7 +96,7 @@ docs/releasing.md).
   in its place.
 
   *Upgrade notes:* update the server first: an older server does not keep the choice
-  of a pinboard, and its wall tablet shows the widgets.
+  of a pinboard or of its part, and its wall tablet shows the widgets.
 - **The start page shows only what it is for.** Setting it up — its widgets, or a
   pinboard instead — moved from the start page to *Account › Customise › Start page*;
   the start page keeps its greeting and what you chose to see, without buttons.
@@ -96,6 +112,18 @@ docs/releasing.md).
 
 ### Changed
 
+- **Each device has its own start page.** The start page — its widgets, or a pinboard
+  and the part of it it opens on — is now set up for each phone, tablet and browser
+  on its own, so that the phone can show widgets and the tablet a pinboard. A device
+  starts from the start page the member changed last, on any of their devices; set up
+  there, it changes on that device only. The app installed anew, or opened in another
+  browser, is a new device and starts the same way. The dashboard stays one for all
+  of its tablets.
+
+  *Upgrade notes:* update the server first: an older server refuses a device's start
+  page, and the app's start page then waits in its list of changes that could not
+  sync. An older app keeps showing the start page of before, which this version
+  leaves as it was.
 - **Postgres 19.** The compose file sets up a new server with Postgres 19 instead of
   18; Hiwiski runs on both.
 
@@ -157,6 +185,17 @@ docs/releasing.md).
   reminders after signing out** in *Account › Customize*. Changing the server, or a
   device set to delete everything when it loses its access, takes them away in any
   case.
+- On the phone, the row of column names above a Kanban board follows the columns:
+  swiped or tapped to a later column, its name scrolls into view instead of staying off
+  the screen.
+- **A changed share reaches a page that is open.** When the owner lets someone write
+  in a page, list or calendar they could only read — or takes writing away again —,
+  the page open on that person's device follows within moments: *Edit* appears, or
+  goes. Before, it changed only once the page was opened again or the app restarted.
+
+  *Upgrade notes:* both the server and the apps of this version are needed. An older
+  app keeps the earlier behaviour and, on such a change, fetches all of its data once
+  more.
 
 ## 2026.1.15 — 2026-11-20 {#2026.1.15}
 

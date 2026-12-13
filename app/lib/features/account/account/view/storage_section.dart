@@ -6,11 +6,14 @@ import 'package:intl/intl.dart';
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/theme/hiwiski_metrics.dart';
 import '../../../../core/theme/hiwiski_tokens.dart';
+import '../../../../domain/preferences/preferences.dart';
+import '../../view/account_keys.dart';
 import '../account_view_model.dart';
 
-/// **Storage** in the account: space used, split into data and images, with
-/// "Free up storage" below. That only throws away cached images — they come back
-/// the next time they are viewed. Pending changes stay, and it says so.
+/// **Storage** in the account: space used, split into data and images, whether and how
+/// large a preview of every picture stays on the device, and "Free up storage" below. That
+/// only throws away cached images — they come back the next time they are viewed, the
+/// previews with the next sync. Pending changes stay, and it says so.
 class StorageSection extends ConsumerWidget {
   const StorageSection({super.key, required this.state});
 
@@ -50,6 +53,39 @@ class StorageSection extends ConsumerWidget {
             l.storageImages,
             storage == null ? '—' : _format(l, storage.images, locale),
           ),
+        ],
+        // Each device chooses: a phone short of space S, a tablet that shows
+        // pictures large L. The server makes all three.
+        if (state.imagePreviews case final previews?) ...[
+          const SizedBox(height: HiwiskiMetrics.space16),
+          Text(l.storagePreviews, style: context.texts.bodyLarge),
+          const SizedBox(height: HiwiskiMetrics.space4),
+          Text(
+            l.storagePreviewsHint,
+            style: context.texts.bodyMedium?.copyWith(color: muted),
+          ),
+          const SizedBox(height: HiwiskiMetrics.space8),
+          SegmentedButton<ImagePreviews>(
+            key: AccountKeys.imagePreviews,
+            showSelectedIcon: false,
+            segments: [
+              for (final choice in ImagePreviews.values)
+                ButtonSegment(
+                  value: choice,
+                  label: Text(switch (choice) {
+                    .off => l.storagePreviewsOff,
+                    .small => l.storagePreviewsSmall,
+                    .medium => l.storagePreviewsMedium,
+                    .large => l.storagePreviewsLarge,
+                  }),
+                ),
+            ],
+            selected: {previews},
+            onSelectionChanged: (value) => ref
+                .read(accountViewModelProvider.notifier)
+                .setImagePreviews(value.firstOrNull ?? previews),
+          ),
+          const SizedBox(height: HiwiskiMetrics.space8),
         ],
         if (pending > 0)
           Padding(

@@ -198,11 +198,22 @@ class SyncStatusValue extends _$SyncStatusValue {
           ref.exists(accessRepositoryProvider)) {
         ref.read(accessRepositoryProvider).refreshFailed();
       }
+      // A share of this member changed elsewhere: what the screens shown offer
+      // follows it (AccessRepository.refreshSheets).
+      if (status.accessChanges != state.accessChanges &&
+          ref.exists(accessRepositoryProvider)) {
+        ref.read(accessRepositoryProvider).refreshSheets();
+      }
       // A picture another device uploads after its own sync tells this one nothing:
       // a run here is the next moment to ask again for those that gave up.
       if (status.lastSyncedAt != state.lastSyncedAt &&
           ref.exists(mediaRepositoryProvider)) {
         ref.read(mediaRepositoryProvider).refreshFailed();
+      }
+      // The same moment for the thumbnails of images new since the last run: a sync
+      // has just reached the server. Not awaited; it never throws.
+      if (status.lastSyncedAt != state.lastSyncedAt) {
+        unawaited(ref.read(mediaRepositoryProvider).prefetchThumbnails());
       }
       state = status;
     });

@@ -251,11 +251,13 @@ class EffectiveAccessService {
     }
 
     /**
-     * Writes the result and reports who was added and who dropped out.
+     * Writes the result and reports who was added, who dropped out and whose level
+     * changed.
      *
-     * <p>The two sets carry the synthetic log entries: without them, someone newly
+     * <p>The three sets carry the synthetic log entries: without them, someone newly
      * granted access would never get the history, because it lies <em>before</em> their
-     * state.
+     * state -- and someone whose level changed would go on being offered what they may
+     * no longer do, or not offered what they now may, on a screen left open.
      */
     private ItemChange write(String itemType, UUID itemId, Map<UUID, Grant> resolved) {
         Map<UUID, Grant> before = new HashMap<>();
@@ -305,22 +307,38 @@ class EffectiveAccessService {
 
         List<UUID> granted = resolved.keySet().stream().filter(member -> !before.containsKey(member)).toList();
         List<UUID> revoked = before.keySet().stream().filter(member -> !resolved.containsKey(member)).toList();
-        return new ItemChange(itemType, itemId, granted, revoked, !stale.isEmpty() || !fresh.isEmpty());
+        List<UUID> relevelled = resolved.entrySet().stream()
+                .filter(entry -> before.containsKey(entry.getKey())
+                        && before.get(entry.getKey()).level() != entry.getValue().level())
+                .map(Map.Entry::getKey)
+                .toList();
+        return new ItemChange(
+                itemType, itemId, granted, revoked, relevelled, !stale.isEmpty() || !fresh.isEmpty());
     }
 
     /**
-     * Who was added to an item and who dropped out.
+     * Who was added to an item, who dropped out, and who still sees it but may now do
+     * more or less with it.
      *
      * @param changed whether any row changed -- a level or where it comes from too, not
      *     only who sees the item
      */
-    record ItemChange(String itemType, UUID itemId, List<UUID> granted, List<UUID> revoked, boolean changed) {}
+    record ItemChange(
+            String itemType,
+            UUID itemId,
+            List<UUID> granted,
+            List<UUID> revoked,
+            List<UUID> relevelled,
+            boolean changed) {}
 
     /** The same for a whole subtree. */
     record Changed(List<ItemChange> items) {
 
         boolean isEmpty() {
-            return items.stream().allMatch(item -> item.granted().isEmpty() && item.revoked().isEmpty());
+            return items.stream()
+                    .allMatch(item -> item.granted().isEmpty()
+                            && item.revoked().isEmpty()
+                            && item.relevelled().isEmpty());
         }
     }
 

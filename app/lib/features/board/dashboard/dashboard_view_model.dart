@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Rect;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
@@ -79,6 +80,11 @@ class DashboardViewModel extends _$DashboardViewModel {
   /// Shows the pinboard [pageId] instead of the tiles — `null`: the tiles again.
   Future<void> setPinboard(Board board, String? pageId) =>
       ref.read(boardRepositoryProvider).setPinboard(board, pageId);
+
+  /// Opens the board's pinboard on [area], a part of it — `null`: on the whole
+  /// pinboard.
+  Future<void> setPinboardArea(Board board, Rect? area) =>
+      ref.read(boardRepositoryProvider).setPinboardArea(board, area);
 
   /// A new tile of [kind], placed in the first free cell.
   Future<void> addWidget(WidgetKind kind) async {

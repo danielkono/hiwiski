@@ -57,6 +57,8 @@ abstract final class WireFields {
 
   /// The pinboard a board shows instead of its tiles.
   static const pinboardId = 'pinboardId';
+  static const pinboardArea = 'pinboardArea';
+  static const device = 'device';
 
   // Lists and to-dos.
   static const assignees = 'assignees';
@@ -342,8 +344,13 @@ abstract final class PinboardTextSizes {
 
 /// The `kind` of a board.
 abstract final class BoardKinds {
+  /// The member's one start page of before: what a new device starts from, and what
+  /// an older app still shows.
   static const start = 'START';
   static const dashboard = 'DASHBOARD';
+
+  /// The start page of one device ([WireFields.device]), one for each.
+  static const deviceStart = 'DEVICE_START';
 }
 
 /// The `layout` of a board.

@@ -93,6 +93,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     onSelected: (pageId) => ref
                         .read(dashboardViewModelProvider.notifier)
                         .setPinboard(state.board, pageId),
+                    area: state.board.pinboardArea,
+                    onArea: (area) => ref
+                        .read(dashboardViewModelProvider.notifier)
+                        .setPinboardArea(state.board, area),
                   ),
                   if (tiles) ...[
                     const Divider(height: HiwiskiMetrics.space32),

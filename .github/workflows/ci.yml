@@ -236,13 +236,20 @@ jobs:
         working-directory: app
         run: flutter build ios --simulator --debug
 
+      # The tests run on the chosen simulator itself, booted before xcodebuild starts.
+      # Because the scheme marks the tests as parallelizable, xcodebuild would otherwise
+      # boot a fresh clone of the simulator for them, and on the runner such a clone once
+      # lost its simulator service and never started the app, so not a single test ran.
+      # The few widget tests gain nothing from running in parallel.
       - name: Widget tests
         working-directory: app/ios
         run: |
           device="$(xcrun simctl list devices available -j \
             | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')"
+          xcrun simctl bootstatus "$device" -b
           xcodebuild test -workspace Runner.xcworkspace -scheme Runner \
-            -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO
+            -destination "platform=iOS Simulator,id=$device" \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
 
   # The website: every page in both languages, a build that warns of
   # nothing, and on main and the release branches every merged branch saying in the
