@@ -22,6 +22,10 @@ class const StartSetupState({
 
   /// The pinboards the board may show instead of its tiles.
   final List<WikiPage> pinboards = const [],
+
+  /// Whom the start page greets: its header lies over the pinboard there, and the
+  /// part the pinboard opens on is chosen under it.
+  final String name = '',
 });
 
 @riverpod
@@ -40,6 +44,9 @@ Stream<List<WikiPage>> _pinboards(Ref ref) =>
 class StartSetupViewModel extends _$StartSetupViewModel {
   @override
   Future<StartSetupState> build() async {
+    final name = ref.watch(
+      sessionProvider.select((s) => s.member?.displayName ?? ''),
+    );
     final answered = ref.watch(syncStatusProvider.select((s) => s.answered));
     final repository = ref.watch(boardRepositoryProvider);
     // This device's own: each device has a start page of its own.
@@ -55,6 +62,7 @@ class StartSetupViewModel extends _$StartSetupViewModel {
       board: board,
       widgets: await widgets,
       pinboards: await pinboards,
+      name: name,
     );
   }
 

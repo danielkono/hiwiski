@@ -445,6 +445,10 @@ class HiwiskiMetrics {
   /// How far around the finger the eraser takes a stroke, on screen.
   static const double pinboardEraser = 12;
 
+  /// The widest the bar over a pinboard gets while a board's part of it is chosen:
+  /// its hint reads in two or three lines, and the map stays in view beside it.
+  static const double pinboardAreaBarWidth = 400;
+
   /// The pen's widths to choose from, in the map's units, and the widest of its own.
   static const List<double> pinboardPenWidths = [2, 4, 8, 16];
   static const double pinboardPenMaxWidth = 100;
