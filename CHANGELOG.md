@@ -52,8 +52,9 @@ docs/releasing.md).
     in a colour and thickness chosen beforehand, from one element to the next and on
     from there.
   - **Pen and eraser:** strokes freehand or as a rectangle, ellipse, triangle,
-    diamond, line or arrow, which can be resized; the eraser takes away every stroke
-    it is swiped over, and one tap hides the drawings.
+    diamond, line or arrow, as thick on the board as the pen is set at every zoom,
+    which can be resized; the eraser takes away every stroke it is swiped over, and
+    one tap hides the drawings.
   - **Groups:** a lasso or a rectangle selects several elements to move, colour or
     delete together, to align them, put them side by side or one below the other a
     gap apart, distribute them evenly or give them one width, height or size.

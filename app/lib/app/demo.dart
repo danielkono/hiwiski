@@ -407,7 +407,7 @@ class Demo {
         final pen = PinboardPenShape.values
             .where((shape) => penShapeName(shape) == node[_pen])
             .firstOrNull;
-        // As the pen draws it: a shape along its outline, as thick as on the screen.
+        // As the pen draws it: a shape along its outline, as thick as the pen is set.
         final stroke = strokeOf(
           pen == null || points.length < 2
               ? points

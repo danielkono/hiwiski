@@ -1893,8 +1893,8 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
   /// A stroke was drawn: on the map at once, written meanwhile.
   void _drew(List<Offset> points, PinboardPenShape? drawnAs) {
     final shape = drawnAs == null ? null : penShapeName(drawnAs);
-    // As thick on the map as it was on screen.
-    final width = math.max(1, (_penWidth / _camera.scale).round());
+    // As thick on the map as the pen is set to, at every zoom.
+    final width = math.max(1, _penWidth.round());
     // As the ViewModel will keep it: the same points, so the map's own is known.
     final stroke = strokeOf(points, width.toDouble());
     final shown = PinboardNode(
