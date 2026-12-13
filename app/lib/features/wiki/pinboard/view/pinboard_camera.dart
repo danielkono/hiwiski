@@ -45,10 +45,10 @@ class PinboardCamera extends ChangeNotifier {
   /// What the canvas builds: the part in view and a screen's worth around it. An
   /// element is built before it comes into view while the map is moved or zoomed —
   /// its pictures are loaded by then, not shown blank for a moment at the edge.
-  Rect get nearby {
-    final view = visible;
-    return view.inflate(view.longestSide);
-  }
+  Rect get nearby => around(visible);
+
+  /// [view], a part of the map in view, and a screen's worth around it ([nearby]).
+  static Rect around(Rect view) => view.inflate(view.longestSide);
 
   /// The point of the map under [local], a point of the canvas.
   Offset toScene(Offset local) => (local - _origin) / _scale;

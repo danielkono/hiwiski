@@ -33,9 +33,10 @@ docs/releasing.md).
   pinboard that grows out of its preview to full screen when opened, and back into it
   when closed. You move around and zoom with fingers, trackpad or mouse wheel — on a
   touch screen also by tapping twice and dragging — and search what is on it, the hits
-  in order as they lie, alphabetically or by when they were made. With **Edit**, three
-  buttons in a quarter circle in the bottom right corner hold what there is to add,
-  draw and do:
+  in order as they lie, alphabetically or by when they were made. Moving and zooming
+  stay smooth in the browser too, with lists, weeks and photos on the board; a photo
+  turns sharp once the board is still. With **Edit**, three buttons in a quarter
+  circle in the bottom right corner hold what there is to add, draw and do:
   - **Elements:** text written right on the board; notes in Markdown, their text
     placed top, middle or bottom, left, centre or right, their lines filling the box
     inside the shape or following the shape itself; pictures in their own shape,

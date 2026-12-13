@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/common/wire.dart';
@@ -24,6 +25,10 @@ class const PinboardWriting({
   required final Widget field,
   required final bool isNew,
 });
+
+/// The camera the map is built for: its scale, the part of the map it showed, and
+/// whether it had been pointed at the map.
+typedef _Built = ({double scale, Rect view, bool placed});
 
 /// What a finger does on the canvas while editing: select and move, draw a stroke
 /// or a shape, erase the strokes it goes over, select a group with a lasso or a
@@ -249,18 +254,39 @@ class _PinboardCanvasState extends State<PinboardCanvas>
 
   PinboardCamera get _camera => widget.camera;
 
+  /// The camera the map is built for. A move of the camera moves and zooms the map
+  /// as it is built, and builds it anew only once the camera rests, has zoomed by a
+  /// factor of two, or comes near the edge of what is built: built anew in every
+  /// frame — every element, a list's rows and a week's events with it, and the
+  /// pictures decoded again at each step of their size — the map stuttered as it was
+  /// moved, in Safari above all.
+  _Built? _built;
+
+  /// Whether the camera moved since the last frame, when it moved last, and the
+  /// frame that looks whether it rests by now.
+  bool _moved = false;
+  Duration _movedAt = .zero;
+  int? _restCheck;
+
   @override
   void initState() {
     super.initState();
-    _camera.attach(this);
+    _camera
+      ..attach(this)
+      ..addListener(_cameraMoved);
   }
 
   @override
   void didUpdateWidget(PinboardCanvas old) {
     super.didUpdateWidget(old);
     if (old.camera != widget.camera) {
-      old.camera.detach(this);
-      widget.camera.attach(this);
+      old.camera
+        ..detach(this)
+        ..removeListener(_cameraMoved);
+      _camera
+        ..attach(this)
+        ..addListener(_cameraMoved);
+      _built = null;
     }
     // Gone from the map: nothing left to hide — and back with "Undo", shown again.
     _erased.removeWhere((id) => widget.state.map.node(id) == null);
@@ -283,9 +309,72 @@ class _PinboardCanvasState extends State<PinboardCanvas>
       limit.cancel();
     }
     _hand.dispose();
-    widget.camera.detach(this);
+    if (_restCheck case final check?) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(check);
+    }
+    _camera.removeListener(_cameraMoved);
+    _camera.detach(this);
     super.dispose();
   }
+
+  /// The camera as it is now, to build the map for.
+  _Built get _now =>
+      (scale: _camera.scale, view: _camera.visible, placed: _camera.placed);
+
+  void _cameraMoved() {
+    final built = _built;
+    if (built == null || built.placed != _camera.placed || _outgrown(built)) {
+      setState(() => _built = _now);
+      return;
+    }
+    _moved = true;
+    _restCheck ??= SchedulerBinding.instance.scheduleFrameCallback(_rests);
+  }
+
+  /// Whether the camera has gone so far from what the map is built for that it is
+  /// built anew while it moves: zoomed by a factor of two — the pictures would turn
+  /// blurred, the grips too large or small —, or near the edge of what is built
+  /// around the view.
+  bool _outgrown(_Built built) {
+    final zoomed = _camera.scale / built.scale;
+    if (zoomed >= _zoomReach || zoomed <= 1 / _zoomReach) return true;
+    final room = built.view.inflate(built.view.longestSide * _viewReach);
+    final view = _camera.visible;
+    return view.left < room.left ||
+        view.top < room.top ||
+        view.right > room.right ||
+        view.bottom > room.bottom;
+  }
+
+  /// Looks in each frame whether the camera has rested for [_restAfter], and builds
+  /// the map for it once it has: as sharp as it is now seen, its grips as large as
+  /// they belong.
+  void _rests(Duration now) {
+    _restCheck = null;
+    if (!mounted) return;
+    if (_moved) {
+      _moved = false;
+      _movedAt = now;
+    }
+    if (now - _movedAt < _restAfter) {
+      _restCheck = SchedulerBinding.instance.scheduleFrameCallback(_rests);
+      SchedulerBinding.instance.scheduleFrame();
+      return;
+    }
+    if (_now != _built) setState(() => _built = _now);
+  }
+
+  /// How far the camera zooms from what the map is built for before it is built
+  /// anew while it moves.
+  static const _zoomReach = 2.0;
+
+  /// How near the view comes to the edge of what is built before the map is built
+  /// anew: what is built reaches a view's size beyond it on every side
+  /// ([PinboardCamera.around]); half of that is left.
+  static const _viewReach = 0.5;
+
+  /// How long the camera keeps still before the map is built for it.
+  static const _restAfter = Duration(milliseconds: 150);
 
   /// Shows [to] for [from] until the element changes in the map — the change
   /// written, or someone else's — or, should nothing be written after all, until a
@@ -560,7 +649,11 @@ class _PinboardCanvasState extends State<PinboardCanvas>
     _camera.set(scale, details.localFocalPoint - anchor * scale);
   }
 
-  void _scaleEnd(ScaleEndDetails _) => _panning = false;
+  void _scaleEnd(ScaleEndDetails _) {
+    _panning = false;
+    // The fingers lifted: the camera rests, the map is built for it at once.
+    if (_built != null && _now != _built) setState(() => _built = _now);
+  }
 
   /// How far a stroke's points may stray from its line once thinned out, on screen.
   static const _thinning = 0.5;
@@ -896,86 +989,93 @@ class _PinboardCanvasState extends State<PinboardCanvas>
   double get _strokeReach => HiwiskiMetrics.minTapTarget / 4 / _camera.scale;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _camera,
-    builder: (context, _) {
-      final state = widget.state;
-      final editing = widget.editing && state.writable;
-      // What is written, or being written, but not in the map yet.
-      Pinboard shown = state.map;
-      for (final extra in [...widget.held, ?widget.writing?.node]) {
-        shown = shown.node(extra.id) == null
-            ? shown.plus(extra)
-            : shown.withNodes({extra.id: extra});
-      }
-      shown = _withoutHidden(shown);
-      final writing = widget.writing;
-      final map = shown.withNodes({
-        // Only while the element is as it was: once it changed in the map, the map
-        // shows it.
-        for (final MapEntry(key: id, value: (:from, :to)) in _settling.entries)
-          if (state.map.node(id) == from) id: to,
-        ..._moving,
-      });
-      final scale = _camera.scale;
-      final area = PinboardScene.areaOf(map, zoom: scale);
-      final selection = widget.selection;
-      final drawing = _drawing;
-      final target = drawing == null
-          ? null
-          : _nodeAt(drawing.$2, except: drawing.$1.id);
-      return Semantics(
-        label: L.of(context).pinboardCanvas,
-        child: Listener(
-          onPointerSignal: _signal,
-          onPointerHover: _hover,
-          onPointerDown: _fingerDown,
-          onPointerMove: _fingerMove,
-          onPointerUp: _fingerUp,
-          onPointerCancel: _fingerUp,
-          child: DragTarget<String>(
-            onAcceptWithDetails: (details) =>
-                widget.onDrop(details.data, _sceneAt(details.offset)),
-            builder: (context, _, _) => LayoutBuilder(
-              builder: (context, constraints) {
-                _camera.resize(constraints.biggest);
-                if (!_camera.placed) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted && !_camera.placed) widget.onReady();
-                  });
-                }
-                return ClipRect(
-                  child: GestureDetector(
-                    key: _area,
-                    behavior: .opaque,
-                    excludeFromSemantics: true,
-                    onTapUp: _byHand ? null : _tap,
-                    onScaleStart: _scaleStart,
-                    onScaleUpdate: _scaleUpdate,
-                    onScaleEnd: _scaleEnd,
-                    // Out of sight until the camera is pointed at the map, right
-                    // after this first frame: drawn where the camera starts, the map
-                    // stood large in the top left corner for a frame before it
-                    // jumped into place.
-                    child: Opacity(
-                      opacity: _camera.placed ? 1 : 0,
-                      child: Stack(
-                        clipBehavior: .none,
-                        children: [
-                          if (widget.grid)
-                            Positioned.fill(
-                              child: PinboardGrid(camera: _camera),
+  Widget build(BuildContext context) {
+    final state = widget.state;
+    final editing = widget.editing && state.writable;
+    // What is written, or being written, but not in the map yet.
+    Pinboard shown = state.map;
+    for (final extra in [...widget.held, ?widget.writing?.node]) {
+      shown = shown.node(extra.id) == null
+          ? shown.plus(extra)
+          : shown.withNodes({extra.id: extra});
+    }
+    shown = _withoutHidden(shown);
+    final writing = widget.writing;
+    final map = shown.withNodes({
+      // Only while the element is as it was: once it changed in the map, the map
+      // shows it.
+      for (final MapEntry(key: id, value: (:from, :to)) in _settling.entries)
+        if (state.map.node(id) == from) id: to,
+      ..._moving,
+    });
+    final selection = widget.selection;
+    final drawing = _drawing;
+    final target = drawing == null
+        ? null
+        : _nodeAt(drawing.$2, except: drawing.$1.id);
+    return Semantics(
+      label: L.of(context).pinboardCanvas,
+      child: Listener(
+        onPointerSignal: _signal,
+        onPointerHover: _hover,
+        onPointerDown: _fingerDown,
+        onPointerMove: _fingerMove,
+        onPointerUp: _fingerUp,
+        onPointerCancel: _fingerUp,
+        child: DragTarget<String>(
+          onAcceptWithDetails: (details) =>
+              widget.onDrop(details.data, _sceneAt(details.offset)),
+          builder: (context, _, _) => LayoutBuilder(
+            builder: (context, constraints) {
+              final viewport = _camera.viewport;
+              _camera.resize(constraints.biggest);
+              if (!_camera.placed) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted && !_camera.placed) widget.onReady();
+                });
+              }
+              // Another size shows another part of the map: built for it.
+              if (_built == null || viewport != _camera.viewport) _built = _now;
+              final built = _built ?? _now;
+              final scale = built.scale;
+              final area = PinboardScene.areaOf(map, zoom: scale);
+              return ClipRect(
+                child: GestureDetector(
+                  key: _area,
+                  behavior: .opaque,
+                  excludeFromSemantics: true,
+                  onTapUp: _byHand ? null : _tap,
+                  onScaleStart: _scaleStart,
+                  onScaleUpdate: _scaleUpdate,
+                  onScaleEnd: _scaleEnd,
+                  // Out of sight until the camera is pointed at the map, right
+                  // after this first frame: drawn where the camera starts, the map
+                  // stood large in the top left corner for a frame before it
+                  // jumped into place.
+                  child: Opacity(
+                    opacity: _camera.placed ? 1 : 0,
+                    child: Stack(
+                      clipBehavior: .none,
+                      children: [
+                        if (widget.grid)
+                          Positioned.fill(child: PinboardGrid(camera: _camera)),
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          // In every frame of a move only where the map is drawn
+                          // changes, not the map: it is drawn once, and moved and
+                          // zoomed as drawn.
+                          child: ListenableBuilder(
+                            listenable: _camera,
+                            builder: (context, scene) => Transform(
+                              transform: _placing(area),
+                              child: scene,
                             ),
-                          Positioned(
-                            left: _camera.origin.dx + area.left * scale,
-                            top: _camera.origin.dy + area.top * scale,
-                            child: Transform.scale(
-                              scale: scale,
-                              alignment: .topLeft,
+                            child: RepaintBoundary(
                               child: PinboardScene(
                                 map: map,
                                 area: area,
-                                visible: _camera.nearby,
+                                visible: PinboardCamera.around(built.view),
                                 zoom: scale,
                                 linkTarget: state.targetOf,
                                 // Read, what is on an element is used — pictures
@@ -1114,18 +1214,26 @@ class _PinboardCanvasState extends State<PinboardCanvas>
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
+
+  /// Where the map, built for [area], lies on the canvas as the camera is now.
+  Matrix4 _placing(Rect area) {
+    final scale = _camera.scale;
+    final at = _camera.toLocal(area.topLeft);
+    return Matrix4.translationValues(at.dx, at.dy, 0)
+      ..scaleByDouble(scale, scale, 1, 1);
+  }
 
   static const _wheelZoom = 1.002;
 
