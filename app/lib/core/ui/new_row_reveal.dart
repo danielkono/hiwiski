@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 /// Brings a row just added into view — a new card at the end of a long column, a
@@ -66,13 +70,7 @@ class NewRowReveal {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final context = _key.currentContext;
       if (context != null && context.mounted) {
-        // Nothing waits for the scroll, and it cannot fail.
-        Scrollable.ensureVisible(
-          context,
-          alignment: 0.5,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOut,
-        ).ignore();
+        _bringIntoView(context);
         return;
       }
       final scroll = position();
@@ -83,5 +81,41 @@ class NewRowReveal {
       );
       _scroll(share, position, left - 1);
     });
+  }
+
+  /// Moves the row's own list just far enough for all of the row to be seen — not
+  /// at all while it is. [Scrollable.ensureVisible] put the row in the middle of
+  /// every scrollable around it: on the phone a Kanban board lies in a page that
+  /// scrolls on to the list's details below it, and a card added to a column took
+  /// the whole board up with it, and a row at the end of a list pulled the details
+  /// below it into view.
+  void _bringIntoView(BuildContext row) {
+    final box = row.findRenderObject();
+    final position = Scrollable.maybeOf(row)?.position;
+    if (box == null || !box.attached || position == null) return;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return;
+    // The row at the list's top edge, and at its bottom edge: between the two it
+    // is seen whole, or as much of it as the list has room for.
+    final atTop = viewport.getOffsetToReveal(box, 0).offset;
+    final atBottom = viewport.getOffsetToReveal(box, 1).offset;
+    final to = clampDouble(
+      clampDouble(
+        position.pixels,
+        math.min(atTop, atBottom),
+        math.max(atTop, atBottom),
+      ),
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (to == position.pixels) return;
+    // Nothing waits for the scroll, and it cannot fail.
+    position
+        .animateTo(
+          to,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        )
+        .ignore();
   }
 }

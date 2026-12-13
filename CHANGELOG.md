@@ -203,6 +203,11 @@ docs/releasing.md).
   from then on, until the app was restarted; a task, an event or a page opened the
   same way did it to its own area. Every area now comes back to the page it was left
   on — on the phone a wiki page too, where the wiki opened its tree instead.
+- **A new card or entry no longer scrolls the page too far.** On the phone, a card
+  added to a Kanban column moved the whole board up and showed the list's details below
+  it, and a task or shopping entry added at the end of a list pulled them into view as
+  well. Now only the column or the list moves, and only as far as it takes to see the
+  new entry — not at all when it is already in view.
 
 ## 2026.1.15 — 2026-11-20 {#2026.1.15}
 
