@@ -196,6 +196,12 @@ docs/releasing.md).
   *Upgrade notes:* both the server and the apps of this version are needed. An older
   app keeps the earlier behaviour and, on such a change, fetches all of its data once
   more.
+- **The navigation leads to the tasks again after a list was opened from a link.** A
+  list opened with *Open* in a link's preview — from a pinboard on the start page,
+  say — and then left through the navigation made *Tasks* lead to the start page
+  from then on, until the app was restarted; a task, an event or a page opened the
+  same way did it to its own area. Every area now comes back to the page it was left
+  on — on the phone a wiki page too, where the wiki opened its tree instead.
 
 ## 2026.1.15 — 2026-11-20 {#2026.1.15}
 
