@@ -849,6 +849,7 @@
   "boardPinboardAreaReset": "Whole pinboard",
   "boardPinboardAreaTake": "Use",
   "boardPinboardAreaHint": "Move and zoom until what should be shown fills the screen. A screen of another shape shows more beside it.",
+  "boardPinboardAreaHintStart": "This is how the start page shows the pinboard. Move and zoom until what should be shown fills the space below the greeting.",
   "boardPinboardNoneYet": "No pinboard yet — make a wiki page a pinboard first.",
   "pinboardBoardGone": "The chosen pinboard is no longer there — deleted, archived or no longer shared.",
   "startSetupTitle": "Start page",

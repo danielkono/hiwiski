@@ -655,6 +655,7 @@
   "boardPinboardAreaReset": "Ganze Pinnwand",
   "boardPinboardAreaTake": "Übernehmen",
   "boardPinboardAreaHint": "Verschiebe und zoome, bis das, was gezeigt werden soll, den Bildschirm füllt. Ein anders geformter Bildschirm zeigt daneben mehr.",
+  "boardPinboardAreaHintStart": "So zeigt die Startseite die Pinnwand. Verschiebe und zoome, bis das, was gezeigt werden soll, den Platz unter der Begrüßung füllt.",
   "boardPinboardNoneYet": "Noch keine Pinnwand — leg zuerst eine Wiki-Seite als Pinnwand an.",
   "pinboardBoardGone": "Die gewählte Pinnwand ist nicht mehr da — gelöscht, archiviert oder nicht mehr geteilt.",
   "startSetupTitle": "Startseite",

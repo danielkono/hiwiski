@@ -81,7 +81,8 @@ docs/releasing.md).
   pinboard can be chosen to show instead of the widgets; the widgets stay as they are
   for when the choice goes back to them. The pinboard opens on the part of it chosen
   there — **Choose part**: moved and zoomed until that part fills the screen, then
-  **Use** — or, without one, with all of it in view. It is moved around and zoomed
+  **Use**; for the start page under its greeting, as the start page shows it — or,
+  without one, with all of it in view. It is moved around and zoomed
   freely from there, and the button in its corner brings that part back into view;
   nothing on it is edited. A screen of another shape than the one the part was chosen
   on shows all of the part and more of the pinboard beside it. On the start page the

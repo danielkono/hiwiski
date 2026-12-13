@@ -13,6 +13,9 @@ abstract final class PinboardKeys {
 
   /// "Use" while the part a board opens on is chosen.
   static const areaTake = ValueKey('pinboard-area-take');
+
+  /// "Cancel" while the part is chosen under the board's header.
+  static const areaCancel = ValueKey('pinboard-area-cancel');
   static const picture = ValueKey('pinboard-picture');
   static const edgeTool = ValueKey('pinboard-edge-tool');
   static const snap = ValueKey('pinboard-snap');

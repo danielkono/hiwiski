@@ -12,6 +12,7 @@ import '../../../../core/ui/hiwiski_page.dart';
 import '../../../../domain/board/widget_kinds.dart';
 import '../../view/board_grid.dart';
 import '../../view/board_pinboard_field.dart';
+import '../../view/start_greeting.dart';
 import '../../view/start_tiles.dart';
 import '../start_setup_view_model.dart';
 
@@ -60,6 +61,8 @@ class StartSetupScreen extends ConsumerWidget {
                     onArea: (area) => ref
                         .read(startSetupViewModelProvider.notifier)
                         .setPinboardArea(area),
+                    // Chosen under the greeting, as the start page shows it.
+                    over: startHeaderOf(context, state.name),
                   ),
                   // A pinboard shown instead: the tiles stay on the board, out of
                   // sight here as on the start page, until the choice goes back.

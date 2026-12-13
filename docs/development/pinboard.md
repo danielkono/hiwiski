@@ -169,10 +169,13 @@ map beside it where the screen has another shape than the one it was chosen on â
 same part on a phone held upright and on a tablet across.
 
 On the start page the pinboard runs under the greeting, which lies over it on a fading
-ground (`HiwiskiPage.bodyUnderHeader`): more of the pinboard is seen. The page tells it
-how much the header covers as the top of `MediaQuery.paddingOf`, measured in the same
-layout; the board gives that to the camera as its `padding`, so the part chosen and
-the whole map are placed below the greeting, not under it. A new part chosen while a
+ground (`HiwiskiPage.bodyUnderHeader`), and on a phone under the status bar too: more
+of the pinboard is seen. The page tells it how much the header and the status bar
+cover as the top of `MediaQuery.paddingOf`, measured in the same layout; the board
+gives that to the camera as its `padding`, so the part chosen and the whole map are
+placed below the greeting, not under it. Its part is chosen under the same greeting
+(`over` of `PinboardAreaScreen`, given by the start page's setup): what is seen below
+it there is what the start page shows below it. A new part chosen while a
 board shows the pinboard moves it there; choosing another pinboard drops the part,
 which belonged to the one before.
 

@@ -469,12 +469,18 @@ void main() {
       await settle(tester);
       expect(find.byType(PinboardAreaScreen), findsOneWidget);
 
+      // Under the start page's greeting, as the start page shows it.
+      expect(find.textContaining('Anna'), findsOneWidget);
+      expect(find.text(_en.boardPinboardAreaHintStart), findsOneWidget);
+
       await tester.dragFrom(const Offset(500, 500), const Offset(-200, -150));
       await settle(tester);
+      // What is seen below the greeting, not what runs under it.
       final seen = tester
           .widget<PinboardOnBoard>(find.byType(PinboardOnBoard))
           .camera!
-          .visible;
+          .shown;
+      final milk = tester.getRect(inLink(find.text('Milch')));
       await tester.tap(find.byKey(PinboardKeys.areaTake));
       await settle(tester);
 
@@ -486,12 +492,17 @@ void main() {
       expect(area.bottom, equals(seen.bottom.roundToDouble()));
       expect(find.text(_en.boardPinboardAreaOwn), findsOneWidget);
 
-      // The start page opens on it.
+      // The start page opens on it — with the pinboard where it lay while it was
+      // chosen.
       await show(tester, const StartScreen());
       expect(
         tester.widget<PinboardOnBoard>(find.byType(PinboardOnBoard)).area,
         equals(area),
       );
+      final shown = tester.getRect(inLink(find.text('Milch')));
+      expect(shown.left, closeTo(milk.left, 1));
+      expect(shown.top, closeTo(milk.top, 1));
+      expect(shown.width, closeTo(milk.width, 1));
 
       // Back to the whole pinboard.
       await show(tester, const StartSetupScreen());

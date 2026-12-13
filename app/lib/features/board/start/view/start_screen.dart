@@ -1,7 +1,5 @@
-import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/routing/board_pinboard.dart';
@@ -12,6 +10,7 @@ import '../../../../core/theme/hiwiski_symbols.dart';
 import '../../../../core/theme/hiwiski_tokens.dart';
 import '../../../../core/ui/page_header.dart';
 import '../../../../core/ui/hiwiski_page.dart';
+import '../../view/start_greeting.dart';
 import '../../view/start_tile_frame.dart';
 import '../../view/start_tiles.dart';
 import '../start_view_model.dart';
@@ -27,8 +26,7 @@ class StartScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final locale = Localizations.localeOf(context).toString();
-    final date = DateFormat.yMMMMEEEEd(locale).format(clock.now());
+    final date = startHeaderOf(context, '').kicker;
     final header = PageHeader(title: '', kicker: date);
     return ref
         .watch(startViewModelProvider)
@@ -37,11 +35,14 @@ class StartScreen extends ConsumerWidget {
           loading: () => HiwiskiPage.loading(header: header),
           error: (error, _) => HiwiskiPage.error(header: header, error: error),
           data: (state) {
-            final l = L.of(context);
             final padding = Breakpoint.of(context).pagePadding;
             final pinboard = state.board.pinboardId;
+            final greeting = startHeaderOf(context, state.name);
             return HiwiskiPage(
-              header: PageHeader(title: _greeting(l, state.name), kicker: date),
+              header: PageHeader(
+                title: greeting.title,
+                kicker: greeting.kicker,
+              ),
               // A pinboard runs under the greeting and shows more of itself; tiles
               // stay below it.
               bodyUnderHeader: pinboard != null,
@@ -67,14 +68,6 @@ class StartScreen extends ConsumerWidget {
             );
           },
         );
-  }
-
-  /// "Good morning, Anna" — depending on the time of day.
-  static String _greeting(L l, String name) {
-    final hour = clock.now().hour;
-    if (hour < 11) return l.homeGreetingMorning(name);
-    if (hour < 18) return l.homeGreetingDay(name);
-    return l.homeGreetingEvening(name);
   }
 }
 
