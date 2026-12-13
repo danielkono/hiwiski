@@ -72,9 +72,10 @@ class HiwiskiPage extends StatelessWidget {
   final Widget? floatingActionButton;
 
   /// Lets the content run under the header, which then lies over it on a fading
-  /// ground — for a pinboard, which shows more of itself that way. The content learns
-  /// how much the header covers as the top of `MediaQuery.paddingOf`, and places what
-  /// has to be seen below it.
+  /// ground — for a pinboard, which shows more of itself that way. On the phone it
+  /// runs under the status bar too, as a pinboard does on its own page. The content
+  /// learns how much the header and the status bar cover as the top of
+  /// `MediaQuery.paddingOf`, and places what has to be seen below it.
   final bool bodyUnderHeader;
 
   /// False for [HiwiskiPage.loading] and [HiwiskiPage.error].
@@ -153,32 +154,39 @@ class HiwiskiPage extends StatelessWidget {
               ),
               body: content,
             )
-          : Column(
-              crossAxisAlignment: .stretch,
-              children: [
-                // Inside another screen the strip lies over the header's top edge and
-                // takes no room: the title has to stand level with the row of the panel
-                // beside it, and the strip's height put it below.
-                if (embedded)
-                  Stack(
-                    children: [
-                      header,
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: LoadingStrip(loading: loading),
-                      ),
-                    ],
-                  )
-                else ...[
-                  LoadingStrip(loading: loading),
-                  header,
-                  // Once per page: the screen around an embedded one shows it already.
-                  const SyncBanner(),
+          // Below the phone's status bar, which the shell leaves to the page; inside
+          // another screen, and beside the navigation from 600, there is none left.
+          : SafeArea(
+              bottom: false,
+              left: false,
+              right: false,
+              child: Column(
+                crossAxisAlignment: .stretch,
+                children: [
+                  // Inside another screen the strip lies over the header's top edge and
+                  // takes no room: the title has to stand level with the row of the panel
+                  // beside it, and the strip's height put it below.
+                  if (embedded)
+                    Stack(
+                      children: [
+                        header,
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: LoadingStrip(loading: loading),
+                        ),
+                      ],
+                    )
+                  else ...[
+                    LoadingStrip(loading: loading),
+                    header,
+                    // Once per page: the screen around an embedded one shows it already.
+                    const SyncBanner(),
+                  ],
+                  Expanded(child: content),
                 ],
-                Expanded(child: content),
-              ],
+              ),
             ),
       floatingActionButton: floatingActionButton,
     );
@@ -200,6 +208,7 @@ class _UnderHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ground = context.scheme.surface;
+    final statusBar = MediaQuery.paddingOf(context).top;
     return CustomMultiChildLayout(
       delegate: _UnderHeaderLayout(),
       children: [
@@ -225,26 +234,60 @@ class _UnderHeader extends StatelessWidget {
         ),
         LayoutId(
           id: _UnderHeaderSlot.top,
-          // Fading from the page's ground into the content: the title stays legible
-          // over what lies under it, and the content shows through below it.
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: .topCenter,
-                end: .bottomCenter,
-                colors: [
-                  ground.withValues(alpha: 0.9),
-                  ground.withValues(alpha: 0.6),
-                  ground.withValues(alpha: 0),
-                ],
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .stretch,
+            children: [
+              // The phone's status bar shows the content through it, as over a
+              // pinboard on its own page; its ground only gathers towards the title
+              // below. Laid on the page's ground in full, it stood as a band above
+              // the content.
+              if (statusBar > 0)
+                SizedBox(
+                  height: statusBar,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: .topCenter,
+                        end: .bottomCenter,
+                        colors: [
+                          ground.withValues(alpha: 0),
+                          ground.withValues(alpha: _titleGround),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              // Fading from the page's ground into the content: the title stays
+              // legible over what lies under it, and the content shows through
+              // below it.
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: .topCenter,
+                    end: .bottomCenter,
+                    colors: [
+                      ground.withValues(alpha: _titleGround),
+                      ground.withValues(alpha: 0.6),
+                      ground.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: top,
+                ),
               ),
-            ),
-            child: top,
+            ],
           ),
         ),
       ],
     );
   }
+
+  /// How much of the page's ground lies behind the title.
+  static const _titleGround = 0.9;
 }
 
 enum _UnderHeaderSlot { body, top }

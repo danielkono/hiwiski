@@ -145,7 +145,10 @@ class AppShell extends ConsumerWidget {
     // Only the navigation next to or below the content changes.
     return Scaffold(
       body: switch ((breakpoint, drawer)) {
-        (.compact, _) => SafeArea(bottom: false, child: content),
+        // The status bar is left to each page ([HiwiskiPage]): a pinboard on the start
+        // page runs under it as on its own page, and the pages laid over it keep
+        // their place below it.
+        (.compact, _) => SafeArea(top: false, bottom: false, child: content),
         (.medium, _) || (.wide, false) => SafeArea(
           child: Row(
             children: [
