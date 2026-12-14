@@ -6,15 +6,16 @@ import '../../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../../core/theme/hiwiski_metrics.dart';
 import '../../../../../core/theme/hiwiski_symbols.dart';
 import '../../../../../core/theme/hiwiski_tokens.dart';
-import '../../../../../core/ui/bounded_image.dart';
 import '../../../../../core/ui/failure_text.dart';
 import '../../../../../components/rich_text/view/image_files.dart';
+import '../../../../../components/rich_text/view/previewed_image.dart';
 import '../../../../../domain/wiki/wiki_page.dart';
 import '../../page_view_model.dart';
 
-/// The recipe image from the media store. As long as there is none — or while it
-/// loads — the hatched area from the design: a gap of the same size, so the layout does
-/// not jump when the image arrives.
+/// The recipe image from the media store, loaded and opened large as a text's images
+/// are ([PreviewedImage]). As long as there is none — or while it loads — the hatched
+/// area from the design: a gap of the same size, so the layout does not jump when the
+/// image arrives.
 ///
 /// With [editable], "Choose image" or "Change image" sits on it at the bottom right.
 class RecipeImage extends ConsumerStatefulWidget {
@@ -31,7 +32,8 @@ class RecipeImage extends ConsumerStatefulWidget {
   final double height;
   final double radius;
 
-  /// The small version (longest edge 640) — for cards in the grid.
+  /// The server's preview alone, which does not open large — for cards in the
+  /// grid.
   final bool preview;
   final bool editable;
 
@@ -76,9 +78,6 @@ class _RecipeImageState extends ConsumerState<RecipeImage> {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final imageId = widget.page.imageId;
-    final bytes = imageId == null
-        ? null
-        : ref.watch(pageImageViewModelProvider(imageId, widget.preview)).value;
     final scheme = context.scheme;
 
     final placeholder = CustomPaint(
@@ -102,22 +101,14 @@ class _RecipeImageState extends ConsumerState<RecipeImage> {
         child: Stack(
           fit: .expand,
           children: [
-            if (bytes == null)
+            if (imageId == null)
               placeholder
             else
-              Image(
-                // At most as wide as the screen: the header never shows more, and
-                // a file may declare any size.
-                image: boundedImage(
-                  bytes,
-                  width:
-                      (MediaQuery.sizeOf(context).width *
-                              MediaQuery.devicePixelRatioOf(context))
-                          .ceil(),
-                ),
-                fit: .cover,
-                gaplessPlayback: true,
-                errorBuilder: (context, error, stack) => placeholder,
+              PreviewedImage(
+                imageId: imageId,
+                placeholder: placeholder,
+                // A card in the grid opens the recipe.
+                openable: !widget.preview,
               ),
             if (widget.editable)
               Positioned(

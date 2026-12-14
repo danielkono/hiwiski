@@ -219,6 +219,11 @@ docs/releasing.md).
   scrolled down, an entry for a category near the top sent the page to its end, down
   to the list's details, and the entry stayed out of sight. The list now scrolls to
   where the entry is shown.
+- **A recipe's picture shows quickly and opens large.** The recipe waited for the
+  whole photo, which took long for a large one, and showed nothing until then. Like
+  the pictures in a page's text, it now shows the server's smaller preview at once and
+  the photo over it once it has come, and the button in its corner — or a tap — opens
+  it in the same large view, to zoom into.
 
 ## 2026.1.15 — 2026-11-20 {#2026.1.15}
 
