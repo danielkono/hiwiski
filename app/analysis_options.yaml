@@ -16,6 +16,10 @@ analyzer:
     - "lib/core/api/generated/**"
     - "lib/core/l10n/generated/**"
     - "lib/core/theme/hiwiski_symbols.dart"
+    # The project's analyzer rules are a package of their own, analyzed in their folder
+    # (CI's "Lint rules"). From Dart 3.14 on the plugins below would reach into it too and
+    # hold the rules' own code to them: a rule's messages are string literals.
+    - tool/hiwiski_lints/**
     - build/**
     - android/**
     - ios/**

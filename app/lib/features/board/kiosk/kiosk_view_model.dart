@@ -99,7 +99,7 @@ class KioskViewModel extends _$KioskViewModel {
       // The tablet has no sync: each load is when a picture that gave up is asked
       // for again — one uploaded after the element that shows it had arrived. A
       // board that shows no picture has no images to ask for.
-      if (state.tiles.exists(mediaRepositoryProvider)) {
+      if (state.tiles.read(mediaRepositoryProvider.exists)) {
         state.tiles.read(mediaRepositoryProvider).refreshFailed();
       }
       kiosk.setReadOnly(readOnly: false);

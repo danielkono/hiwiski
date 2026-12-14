@@ -8,8 +8,7 @@ import 'package:hiwiski/core/common/wire.dart';
 import 'package:hiwiski/domain/calendar/event_draft.dart';
 import 'package:hiwiski/domain/calendar/occurrence.dart';
 import 'package:hiwiski/features/calendar/event_sheet/view/event_sheet.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -59,12 +58,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: HiwiskiTheme.light(),
-          localizationsDelegates: const [
-            L.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: L.localizationsDelegates,
           supportedLocales: L.supportedLocales,
           locale: const Locale('en'),
           home: Scaffold(
@@ -212,12 +206,7 @@ void main() {
           container: container,
           child: MaterialApp(
             theme: HiwiskiTheme.light(),
-            localizationsDelegates: const [
-              L.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
+            localizationsDelegates: L.localizationsDelegates,
             supportedLocales: L.supportedLocales,
             locale: const Locale('en'),
             home: Scaffold(
@@ -305,12 +294,7 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: HiwiskiTheme.light(),
-          localizationsDelegates: const [
-            L.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: L.localizationsDelegates,
           supportedLocales: L.supportedLocales,
           locale: const Locale('en'),
           home: Scaffold(

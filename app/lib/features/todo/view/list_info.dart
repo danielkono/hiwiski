@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../components/export/view/info_export_button.dart';
 import '../../../components/item_info/view/item_info.dart';

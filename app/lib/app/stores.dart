@@ -146,7 +146,7 @@ class _RemindersForSession implements SessionReminders {
 
   @override
   Future<void> leave({required bool keep}) async {
-    if (_ref.exists(reminderRepositoryProvider)) {
+    if (_ref.read(reminderRepositoryProvider.exists)) {
       await _ref.read(reminderRepositoryProvider).leave(keep: keep);
     } else if (!keep) {
       // Nothing follows the data then — a device that started locked schedules no
@@ -195,19 +195,19 @@ class SyncStatusValue extends _$SyncStatusValue {
       // A finished run may have brought an item to the server whose share sheet
       // failed a moment ago — fetched again, not left failed (Query.refreshFailed).
       if (status.lastSyncedAt != state.lastSyncedAt &&
-          ref.exists(accessRepositoryProvider)) {
+          ref.read(accessRepositoryProvider.exists)) {
         ref.read(accessRepositoryProvider).refreshFailed();
       }
       // A share of this member changed elsewhere: what the screens shown offer
       // follows it (AccessRepository.refreshSheets).
       if (status.accessChanges != state.accessChanges &&
-          ref.exists(accessRepositoryProvider)) {
+          ref.read(accessRepositoryProvider.exists)) {
         ref.read(accessRepositoryProvider).refreshSheets();
       }
       // A picture another device uploads after its own sync tells this one nothing:
       // a run here is the next moment to ask again for those that gave up.
       if (status.lastSyncedAt != state.lastSyncedAt &&
-          ref.exists(mediaRepositoryProvider)) {
+          ref.read(mediaRepositoryProvider.exists)) {
         ref.read(mediaRepositoryProvider).refreshFailed();
       }
       // The same moment for the thumbnails of images new since the last run: a sync

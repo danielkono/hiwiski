@@ -9,7 +9,7 @@ same apart from how the tools are installed.
 | Tool | Version | What for | Install (macOS) |
 | --- | --- | --- | --- |
 | **JDK** | 25 | the server (Gradle toolchain, `server/gradle/libs.versions.toml`) | `brew install openjdk@25` |
-| **Flutter** | 3.47.1, pinned in `app/.fvmrc` | the apps, the web version, the website's scenes | [FVM](https://fvm.app): `brew install fvm`, then `fvm install` in `app/` |
+| **Flutter** | 3.50.3, pinned in `app/.fvmrc` | the apps, the web version, the website's scenes | [FVM](https://fvm.app): `brew install fvm`, then `fvm install` in `app/` |
 | **Docker** | any recent | the server's tests (Testcontainers), a local Postgres, the release images | Docker Desktop, or [Colima](https://github.com/abiosoft/colima): `brew install colima docker` |
 | **Python** | 3 | `app/tool/generate_symbols.py` (new Material symbols) | preinstalled |
 | **Hugo** (extended) | 0.168.0, pinned in `tool/site_tools.sh` | the website | `brew install hugo` |
@@ -33,7 +33,7 @@ profile, or before working in a new shell:
 
 ```sh
 export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home
-export PATH="$HOME/fvm/versions/3.47.1/bin:$PATH"   # or use `fvm flutter …`
+export PATH="$HOME/fvm/versions/3.50.3/bin:$PATH"   # or use `fvm flutter …`
 ```
 
 Use `fvm flutter` and `fvm dart` if you prefer not to touch the `PATH`. Avoid

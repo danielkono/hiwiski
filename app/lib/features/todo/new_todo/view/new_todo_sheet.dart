@@ -1,5 +1,5 @@
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -135,6 +135,10 @@ class _NewTodoBodyState extends ConsumerState<NewTodoBody> {
           .kind ==
       kindKanban;
 
+  /// The text color of a field in use.
+  static TextStyle _inUse(BuildContext context) =>
+      .new(color: Theme.of(context).colorScheme.onSurfaceVariant);
+
   @override
   Widget build(BuildContext context) {
     return ref
@@ -248,6 +252,23 @@ class _NewTodoBodyState extends ConsumerState<NewTodoBody> {
                     errorText: _listError,
                     // Without a list there is nowhere to put the task.
                     helperText: lists.isEmpty ? l.todoNoListYet : null,
+                    // Without a list the field cannot open, and Material draws
+                    // it disabled, dimmed to 38 % — the hint below too, which
+                    // then no longer reads. It keeps the look of a field in use:
+                    // the hint says where to go first.
+                    labelStyle: lists.isEmpty
+                        ? Theme.of(context).inputDecorationTheme.labelStyle
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurface,
+                              )
+                        : null,
+                    helperStyle: lists.isEmpty ? _inUse(context) : null,
+                    prefixIconColor: lists.isEmpty
+                        ? _inUse(context).color
+                        : null,
+                    disabledBorder: Theme.of(context)
+                        .inputDecorationTheme
+                        .enabledBorder,
                   ),
                   items: [
                     for (final summary in lists)

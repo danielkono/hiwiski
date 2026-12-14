@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../api/hiwiski_failure.dart';
 import '../l10n/generated/app_localizations.dart';

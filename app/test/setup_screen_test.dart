@@ -8,8 +8,7 @@ import 'package:hiwiski/core/storage/local_settings.dart';
 import 'package:hiwiski/core/theme/hiwiski_theme.dart';
 import 'package:hiwiski/features/setup/view/setup_keys.dart';
 import 'package:hiwiski/features/setup/view/setup_screen.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -49,12 +48,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: HiwiskiTheme.light(),
-          localizationsDelegates: const [
-            L.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: L.localizationsDelegates,
           supportedLocales: L.supportedLocales,
           locale: const Locale('de'),
           home: const SetupScreen(),

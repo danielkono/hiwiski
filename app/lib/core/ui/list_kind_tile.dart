@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../common/wire.dart';
 import '../theme/hiwiski_accents.dart';

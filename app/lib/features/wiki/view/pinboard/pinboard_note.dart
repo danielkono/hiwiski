@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../components/links/view/linked_flow.dart';
 import '../../../../core/common/wire.dart';
 import '../../../../core/routing/item_navigation.dart';
+import '../../../../core/theme/markdown_style.dart';
 import '../../../../core/ui/flowing_text.dart';
 import '../../../../domain/wiki/pinboard.dart';
 import 'pinboard_element.dart';
@@ -51,7 +51,7 @@ class PinboardNote extends ConsumerWidget {
         null => null,
       },
     );
-    final sheet = MarkdownStyleSheet.fromTheme(theme).copyWith(
+    final sheet = markdownStyleOf(theme).copyWith(
       p: style,
       h1: heading(theme.textTheme.titleLarge),
       h2: heading(theme.textTheme.titleMedium),

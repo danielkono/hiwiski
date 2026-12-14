@@ -136,6 +136,9 @@ docs/releasing.md).
   `docker-compose.yml`, keep your line `image: postgres:18-alpine` in it: Postgres 19
   does not start on the data of 18. Moving the database to 19 is optional, with a dump
   and a restore; the website's update guide shows how, under *Postgres 19*.
+- **Flutter 3.50.** The apps and the web version are built with Flutter 3.50 and
+  the current versions of the libraries they use. A dialog or a sheet now darkens the
+  screen behind it a little less.
 
 ### Fixed
 

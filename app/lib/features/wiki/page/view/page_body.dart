@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/theme/hiwiski_metrics.dart';
 import '../../../../core/theme/hiwiski_tokens.dart';
+import '../../../../core/theme/markdown_style.dart';
 import '../../../../core/ui/archived_banner.dart';
 import '../../../../core/ui/notice_bar.dart';
 import '../../../../domain/wiki/markdown_editing.dart';
@@ -116,7 +116,7 @@ class _PageBodyContent extends ConsumerWidget {
       ),
     ];
 
-    final styleSheet = MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+    final styleSheet = markdownStyleOf(Theme.of(context)).copyWith(
       p: context.tokens.text.prose,
       code: context.tokens.text.monoSmall,
     );

@@ -1,7 +1,7 @@
 import 'package:hiwiski/core/theme/hiwiski_accents.dart';
 import 'package:hiwiski/core/theme/hiwiski_theme.dart';
 import 'package:hiwiski/core/theme/hiwiski_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The design tokens, measured again.

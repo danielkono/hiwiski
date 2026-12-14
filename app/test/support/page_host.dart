@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hiwiski/core/ui/edit_actions.dart';
 import 'package:hiwiski/domain/wiki/wiki_page.dart';
 import 'package:hiwiski/features/wiki/page/view/page_actions.dart';

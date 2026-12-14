@@ -7,8 +7,7 @@ import 'package:hiwiski/core/theme/hiwiski_theme.dart';
 import 'package:hiwiski/core/l10n/generated/app_localizations.dart';
 import 'package:hiwiski/app/data_providers.dart';
 import 'package:hiwiski/core/storage/local_settings.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,11 +37,7 @@ void main() {
         overrides: [localSettingsProvider.overrideWithValue(settings)],
         child: MaterialApp(
           theme: HiwiskiTheme.light(),
-          localizationsDelegates: const [
-            L.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-          ],
+          localizationsDelegates: L.localizationsDelegates,
           supportedLocales: L.supportedLocales,
           home: AppShell(location: location, child: const SizedBox.shrink()),
         ),
@@ -67,11 +62,7 @@ void main() {
           overrides: [localSettingsProvider.overrideWithValue(settings)],
           child: MaterialApp(
             theme: HiwiskiTheme.light(),
-            localizationsDelegates: const [
-              L.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-            ],
+            localizationsDelegates: L.localizationsDelegates,
             supportedLocales: L.supportedLocales,
             home: AppShell(location: '/tasks', child: page),
           ),
