@@ -87,9 +87,10 @@ docs/releasing.md).
   freely from there, and the button in its corner brings that part back into view;
   nothing on it is edited. A screen of another shape than the one the part was chosen
   on shows all of the part and more of the pinboard beside it. On the start page the
-  pinboard runs under the greeting, which lies over it on a fading ground, so that
-  more of it is seen — on a phone under the status bar too, as on the pinboard's own
-  page. On the start page it is read as on the pinboard
+  pinboard runs under the greeting, so that more of it is seen — on a phone under the
+  status bar too, as on the pinboard's own page. One ground lies over both, fading
+  from the screen's top edge down to below the greeting, which stays easy to read. On
+  the start page the pinboard is read as on the pinboard
   itself — links, pictures and events open, checklists tick. On the wall tablet
   nothing opens and no text changes: the tasks of the lists and shopping lists on it
   are ticked off and the cards of a Kanban board moved, through the dashboard's
