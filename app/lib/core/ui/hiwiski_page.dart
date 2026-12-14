@@ -234,60 +234,66 @@ class _UnderHeader extends StatelessWidget {
         ),
         LayoutId(
           id: _UnderHeaderSlot.top,
-          child: Column(
-            mainAxisSize: .min,
-            crossAxisAlignment: .stretch,
-            children: [
-              // The phone's status bar shows the content through it, as over a
-              // pinboard on its own page; its ground only gathers towards the title
-              // below. Laid on the page's ground in full, it stood as a band above
-              // the content.
-              if (statusBar > 0)
-                SizedBox(
-                  height: statusBar,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: .topCenter,
-                        end: .bottomCenter,
-                        colors: [
-                          ground.withValues(alpha: 0),
-                          ground.withValues(alpha: _titleGround),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              // Fading from the page's ground into the content: the title stays
-              // legible over what lies under it, and the content shows through
-              // below it.
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: .topCenter,
-                    end: .bottomCenter,
-                    colors: [
-                      ground.withValues(alpha: _titleGround),
-                      ground.withValues(alpha: 0.6),
-                      ground.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeTop: true,
-                  child: top,
-                ),
+          child: CustomPaint(
+            painter: _FadingGround(ground: ground, statusBar: statusBar),
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: Padding(
+                padding: .only(top: statusBar),
+                child: top,
               ),
-            ],
+            ),
           ),
         ),
       ],
     );
   }
+}
 
-  /// How much of the page's ground lies behind the title.
-  static const _titleGround = 0.9;
+/// The page's ground behind the status bar and the header, as one fade: nearly whole
+/// at the screen's top edge, thinning out to nothing at the header's lower edge. The
+/// title stays legible over what lies under it, and the content shows through below
+/// it. A fade of its own for the status bar, from nothing up there to the title's
+/// ground below, met the header's at its densest: a pale band across the content.
+class _FadingGround extends CustomPainter {
+  const _FadingGround({required this.ground, required this.statusBar});
+
+  final Color ground;
+
+  /// How much of the top the phone's status bar takes; none inside another screen.
+  final double statusBar;
+
+  /// At the screen's top edge: the content shows through a little.
+  static const _atTop = 0.9;
+
+  /// Halfway down the header, as before the status bar joined the fade.
+  static const _atMiddle = 0.6;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final header = math.min(statusBar / size.height, 1.0);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: .topCenter,
+          end: .bottomCenter,
+          colors: [
+            ground.withValues(alpha: _atTop),
+            ground.withValues(alpha: _atMiddle),
+            ground.withValues(alpha: 0),
+          ],
+          stops: [0, (1 + header) / 2, 1],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FadingGround old) =>
+      old.ground != ground || old.statusBar != statusBar;
 }
 
 enum _UnderHeaderSlot { body, top }
