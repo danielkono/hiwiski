@@ -214,6 +214,10 @@ docs/releasing.md).
   it, and a task or shopping entry added at the end of a list pulled them into view as
   well. Now only the column or the list moves, and only as far as it takes to see the
   new entry — not at all when it is already in view.
+- **A new shopping entry is scrolled to its category.** Added while the list was
+  scrolled down, an entry for a category near the top sent the page to its end, down
+  to the list's details, and the entry stayed out of sight. The list now scrolls to
+  where the entry is shown.
 
 ## 2026.1.15 — 2026-11-20 {#2026.1.15}
 

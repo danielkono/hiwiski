@@ -63,6 +63,20 @@ class ShoppingState {
   /// The ticked-off entries — what "Untick all" and "Delete ticked-off" touch.
   List<Todo> get done => rules.doneItems(items);
 
+  /// The entries in the order the page shows them: by category, in the family's
+  /// order. A new entry comes last in [items] whatever its category; scrolled to by
+  /// its place there, one for the first category sent the page to its end.
+  List<Todo> get inAisleOrder => [
+    for (final (_, rows) in groupByAisle(
+      items,
+      title: (todo) => todo.title,
+      productId: (todo) => todo.productId,
+      products: products,
+      aisles: aisles,
+    ))
+      ...rows,
+  ];
+
   bool mayCheckOff(Todo todo) =>
       rules.mayCheckOff(list, todo, level: level, me: me);
 }
