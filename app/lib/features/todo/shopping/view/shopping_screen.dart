@@ -91,8 +91,9 @@ class _ShoppingPageState extends ConsumerState<_ShoppingPage> {
     final listId = widget.listId;
     final state = widget.state;
     final list = state.list;
+    // In the order of the page: the list is moved toward the row by its share of it.
     _newRow.reveal([
-      for (final todo in state.items) todo.id,
+      for (final todo in state.inAisleOrder) todo.id,
     ], position: () => _scroll.hasClients ? _scroll.position : null);
 
     Future<void> save({
