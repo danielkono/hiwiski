@@ -17,7 +17,7 @@ dart run build_runner build --delete-conflicting-outputs  # Drift, Freezed, Rive
 dart analyze                                              # not `flutter analyze`
 dart format <changed files>
 flutter test                                              # or: flutter test test/sync_engine_test.dart
-(cd tool/hiwiski_lints && dart test)                      # the project's analyzer rules
+(cd tool/hiwiski_lints && dart analyze && dart test)     # the project's analyzer rules
 ```
 
 `build_runner watch` regenerates while you work. Generated files (`*.g.dart`,

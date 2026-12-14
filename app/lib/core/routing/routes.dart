@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../domain/home_widgets/home_widget_settings.dart';
@@ -44,10 +44,8 @@ part 'routes.g.dart';
 /// back. Everything else ([onTop] `false`) appears at once, as before: an area chosen
 /// in the navigation, and the screens before sign-in.
 ///
-/// go_router picks the page by looking for its own `MaterialApp` — since 18.0 the one
-/// from `material_ui`, not the one from `flutter/material.dart` this app runs in. It
-/// found none and fell back to pages without a transition for every route, and those
-/// cannot be swiped back.
+/// Chosen here rather than left to go_router, which gives every route the page of the
+/// app's kind — a [MaterialPage], the screens outside the shell included.
 ///
 /// The screens outside the shell stay without a transition on purpose: the session
 /// switches between them and the shell within a frame or two (a remembered session

@@ -8,7 +8,7 @@ let package = Package(
   name: "WidgetClientGenerator",
   platforms: [.macOS(.v13)],
   dependencies: [
-    .package(url: "https://github.com/apple/swift-openapi-generator", exact: "1.14.3")
+    .package(url: "https://github.com/apple/swift-openapi-generator", exact: "1.14.4")
   ],
   targets: [
     // SwiftPM resolves a package's dependencies only for a package with a target.

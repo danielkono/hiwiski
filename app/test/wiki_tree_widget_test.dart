@@ -1,6 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiwiski/core/l10n/generated/app_localizations.dart';
 import 'package:hiwiski/core/theme/hiwiski_symbols.dart';
@@ -43,12 +42,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: HiwiskiTheme.light(),
-        localizationsDelegates: const [
-          L.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
+        localizationsDelegates: L.localizationsDelegates,
         supportedLocales: L.supportedLocales,
         locale: const Locale('en'),
         home: Scaffold(

@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiwiski/core/l10n/generated/app_localizations.dart';
 import 'package:hiwiski/core/ui/hiwiski_sheet.dart';
@@ -17,11 +16,7 @@ void main() {
     late BuildContext inner;
     await tester.pumpWidget(
       MaterialApp(
-        localizationsDelegates: const [
-          L.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-        ],
+        localizationsDelegates: L.localizationsDelegates,
         supportedLocales: L.supportedLocales,
         home: Scaffold(
           // The shell: the status bar's strip above, the areas' navigator below.

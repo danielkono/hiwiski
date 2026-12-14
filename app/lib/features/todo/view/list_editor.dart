@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../components/rich_text/view/rich_text_editor.dart';
 import '../../../components/rich_text/view/markdown_text_controller.dart';

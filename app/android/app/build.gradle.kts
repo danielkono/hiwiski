@@ -155,7 +155,10 @@ tasks.matching { it.name == "l8DexDesugarLibRelease" }.configureEach {
 
 android {
     namespace = "de.danielkononov.hiwiski"
-    compileSdk = flutter.compileSdkVersion
+    // Above Flutter's default (36): AndroidX Core, OkHttp and flutter_local_notifications
+    // compile against 37 and their AAR metadata refuses an app compiled against less.
+    // Only the APIs the build sees; the behaviour the app opts into is targetSdk's.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -240,14 +243,14 @@ flutter {
 }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
     // The home screen widgets: Glance draws them, WorkManager refreshes them while the
     // app is closed, and the generated client asks the server with OkHttp.
     implementation("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.glance:glance-material3:1.2.0")
-    implementation("androidx.work:work-runtime-ktx:2.11.2")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     testImplementation("junit:junit:4.13.2")
 }

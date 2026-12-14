@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/hiwiski_metrics.dart';
@@ -370,7 +370,7 @@ class _Looks {
     final scheme = _theme.colorScheme;
     final texts = _theme.textTheme;
     TextStyle look = base;
-    // The heading sizes of the read page (`MarkdownStyleSheet.fromTheme`).
+    // The heading sizes of the read page (`markdownStyleOf`).
     final heading = switch (PreviewFlags.headingOf(flags)) {
       1 => texts.headlineSmall,
       2 => texts.titleLarge,
