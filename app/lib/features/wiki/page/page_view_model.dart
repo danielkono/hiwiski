@@ -179,10 +179,6 @@ Stream<List<Tag>> _tags(Ref ref) =>
     ref.watch(tagRepositoryProvider).watchTags();
 
 @riverpod
-Stream<Uint8List> _image(Ref ref, String imageId, bool preview) =>
-    ref.watch(mediaRepositoryProvider).watchImage(imageId, preview: preview);
-
-@riverpod
 class PageViewModel extends _$PageViewModel {
   int? _servings;
 
@@ -311,12 +307,4 @@ class PageRevisionViewModel extends _$PageRevisionViewModel {
       ref.watch(wikiRepositoryProvider).revision(pageId, revisionId);
 
   void retry() => ref.invalidateSelf();
-}
-
-/// An image of the media store, in memory only while it is shown.
-@riverpod
-class PageImageViewModel extends _$PageImageViewModel {
-  @override
-  Future<Uint8List> build(String imageId, bool preview) =>
-      ref.watch(_imageProvider(imageId, preview).future);
 }
