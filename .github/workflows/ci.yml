@@ -244,6 +244,11 @@ jobs:
       # boot a fresh clone of the simulator for them, and on the runner such a clone once
       # lost its simulator service and never started the app, so not a single test ran.
       # The few widget tests gain nothing from running in parallel.
+      #
+      # The Swift packages come from the folder the build above cloned them into, and
+      # nothing is fetched again: on its own, xcodebuild looks for them in a folder of its
+      # own, fetches them from GitHub once more, and that fetch now and then hung until
+      # the job's time ran out, before a single test was built.
       - name: Widget tests
         working-directory: app/ios
         run: |
@@ -252,6 +257,8 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcodebuild test -workspace Runner.xcworkspace -scheme Runner \
             -destination "platform=iOS Simulator,id=$device" \
+            -clonedSourcePackagesDirPath ../build/ios/SourcePackages \
+            -skipPackageUpdates -disableAutomaticPackageResolution \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
 
   # The website: every page in both languages, a build that warns of
