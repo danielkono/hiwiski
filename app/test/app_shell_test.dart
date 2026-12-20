@@ -1,12 +1,13 @@
 import 'package:hiwiski/core/shell/app_shell.dart';
 import 'package:hiwiski/core/shell/breakpoints.dart';
+import 'package:hiwiski/core/ui/hiwiski_page.dart';
+import 'package:hiwiski/core/ui/page_header.dart';
 import 'package:hiwiski/core/theme/hiwiski_metrics.dart';
 import 'package:hiwiski/core/theme/hiwiski_theme.dart';
 import 'package:hiwiski/core/l10n/generated/app_localizations.dart';
 import 'package:hiwiski/app/data_providers.dart';
 import 'package:hiwiski/core/storage/local_settings.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,11 +37,7 @@ void main() {
         overrides: [localSettingsProvider.overrideWithValue(settings)],
         child: MaterialApp(
           theme: HiwiskiTheme.light(),
-          localizationsDelegates: const [
-            L.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-          ],
+          localizationsDelegates: L.localizationsDelegates,
           supportedLocales: L.supportedLocales,
           home: AppShell(location: location, child: const SizedBox.shrink()),
         ),
@@ -48,6 +45,70 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  // The shell left the status bar to nothing below it: a pinboard on the start page
+  // could not run under it as on its own page.
+  group('on the phone, the status bar', () {
+    const statusBar = 40.0;
+    const body = Key('body');
+    Future<void> pumpPage(WidgetTester tester, HiwiskiPage page) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(top: statusBar);
+      tester.view.viewPadding = const FakeViewPadding(top: statusBar);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [localSettingsProvider.overrideWithValue(settings)],
+          child: MaterialApp(
+            theme: HiwiskiTheme.light(),
+            localizationsDelegates: L.localizationsDelegates,
+            supportedLocales: L.supportedLocales,
+            home: AppShell(location: '/tasks', child: page),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is kept free above a page', (tester) async {
+      await pumpPage(
+        tester,
+        HiwiskiPage(
+          // A subpage header: no avatar, so no session needed.
+          header: PageHeader(title: 'Groceries', onBack: () {}),
+          body: const SizedBox.expand(key: body),
+        ),
+      );
+      expect(
+        tester.getTopLeft(find.text('Groceries')).dy,
+        greaterThan(statusBar),
+      );
+      expect(tester.getTopLeft(find.byKey(body)).dy, greaterThan(statusBar));
+    });
+
+    testWidgets('lies over content that runs under the header', (tester) async {
+      late double covered;
+      await pumpPage(
+        tester,
+        HiwiskiPage(
+          header: PageHeader(title: 'Groceries', onBack: () {}),
+          bodyUnderHeader: true,
+          body: Builder(
+            builder: (context) {
+              covered = MediaQuery.paddingOf(context).top;
+              return const SizedBox.expand(key: body);
+            },
+          ),
+        ),
+      );
+      // To the screen's top edge, and told what the bar and the header cover.
+      expect(tester.getTopLeft(find.byKey(body)).dy, equals(0));
+      final title = tester.getRect(find.text('Groceries'));
+      expect(title.top, greaterThan(statusBar));
+      expect(covered, greaterThan(title.bottom));
+    });
+  });
 
   group('Breakpoint', () {
     test('the boundaries are at 600 and 1024', () {

@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -18,10 +17,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 
-/// **Screens open at once; on iOS a swipe from the edge goes back.** go_router built
-/// every page without a transition — it looks for `material_ui`'s `MaterialApp`, not
-/// the one the app runs in — and such a page cannot be swiped back. A sliding page,
-/// though, was more than wanted: only the swipe moves one.
+/// **Screens open at once; on iOS a swipe from the edge goes back.** A page without a
+/// transition cannot be swiped back; a sliding page, though, was more than wanted:
+/// only the swipe moves one.
 void main() {
   Future<GoRouter> app(WidgetTester tester) async {
     // A phone: on a wider screen the navigation rail lies along the left edge.
@@ -43,12 +41,7 @@ void main() {
         child: Consumer(
           builder: (context, ref, _) => MaterialApp.router(
             theme: HiwiskiTheme.light(),
-            localizationsDelegates: const [
-              L.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
+            localizationsDelegates: L.localizationsDelegates,
             supportedLocales: L.supportedLocales,
             locale: const Locale('en'),
             routerConfig: ref.watch(routerProvider),

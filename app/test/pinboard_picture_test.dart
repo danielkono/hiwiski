@@ -2,8 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiwiski/app/data_providers.dart';
@@ -39,12 +38,7 @@ void main() {
         overrides: [mediaRepositoryProvider.overrideWithValue(media)],
         child: MaterialApp(
           theme: HiwiskiTheme.light(),
-          localizationsDelegates: const [
-            L.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: L.localizationsDelegates,
           supportedLocales: L.supportedLocales,
           locale: const Locale('en'),
           home: Builder(
@@ -240,6 +234,34 @@ void main() {
       equals((preview: true, original: false)),
     );
     expect((await shownAt(tester, zoom: 4, scene: true)).original, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('zoomed out a little, a picture keeps the original it has', (
+    tester,
+  ) async {
+    media = _Media(bytes: (await tester.runAsync(_redPng))!);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    int? original() => tester
+        .widgetList<RichImage>(find.byType(RichImage))
+        .singleWhere((image) => !image.preview)
+        .decodeWidth;
+
+    await shownAt(tester, zoom: 4);
+    final sharp = original()!;
+    expect(sharp, greaterThanOrEqualTo(200 * 4 * 2));
+    // Sharp enough as it is: not decoded from the whole file again.
+    await shownAt(tester, zoom: 3);
+    expect(original(), equals(sharp));
+    // Far smaller: decoded smaller, not kept at a size it is not seen at.
+    await shownAt(tester, zoom: 1.5);
+    expect(original(), lessThan(sharp));
+    expect(original(), greaterThanOrEqualTo(200 * 1.5 * 2));
+    // Larger again: as sharp as it is seen.
+    await shownAt(tester, zoom: 4);
+    expect(original(), equals(sharp));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 1));
   });

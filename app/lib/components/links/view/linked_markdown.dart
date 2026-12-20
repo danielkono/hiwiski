@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -8,6 +8,7 @@ import '../../../core/common/app_names.dart';
 import '../../../core/theme/hiwiski_metrics.dart';
 import '../../../core/theme/hiwiski_symbols.dart';
 import '../../../core/theme/hiwiski_tokens.dart';
+import '../../../core/theme/markdown_style.dart';
 import '../../../domain/common/match_groups.dart';
 import '../../../domain/links/link_index.dart';
 import '../../../domain/links/link_text.dart';
@@ -122,8 +123,7 @@ class LinkedMarkdown extends ConsumerWidget {
   /// The column the list markers stand in, as wide as a tap target: a task box sits
   /// there, and 28 px were too narrow to hit.
   MarkdownStyleSheet _withTaskColumn(BuildContext context) {
-    final merged = MarkdownStyleSheet.fromTheme(Theme.of(context))
-        .merge(styleSheet);
+    final merged = markdownStyleOf(Theme.of(context)).merge(styleSheet);
     final padding = merged.listBulletPadding?.horizontal ?? 0;
     return merged.copyWith(listIndent: HiwiskiMetrics.minTapTarget - padding);
   }

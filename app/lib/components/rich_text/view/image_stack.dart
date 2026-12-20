@@ -1,14 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/theme/hiwiski_metrics.dart';
-import '../../../core/theme/hiwiski_symbols.dart';
 import '../../../core/theme/hiwiski_tokens.dart';
 import 'image_counter.dart';
 import 'image_gallery.dart';
+import 'open_large_button.dart';
 import 'rich_image.dart';
 import 'rich_text_keys.dart';
 
@@ -294,11 +294,7 @@ class _ImageStackState extends State<ImageStack> with TickerProviderStateMixin {
                       width -
                       HiwiskiMetrics.iconButtonSize -
                       HiwiskiMetrics.space8,
-                  child: IconButton.filledTonal(
-                    tooltip: l.wikiImageOpen,
-                    icon: const Icon(HiwiskiSymbols.openInFull),
-                    onPressed: _showLarge,
-                  ),
+                  child: OpenLargeButton(onPressed: _showLarge),
                 ),
                 if (!single)
                   Positioned(

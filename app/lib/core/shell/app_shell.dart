@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -102,12 +102,14 @@ class AppShell extends ConsumerWidget {
         return;
       }
       if (selected case final from?) {
+        // The page on top, not the router's address: a pushed page — a list opened
+        // from a link's preview on the start page, a wiki page on the phone — leaves
+        // the address as it was below it. The area left is the pushed page's, and with
+        // the start page's address remembered for "Tasks", "Tasks" led to the start
+        // page every time after.
         ref
             .read(shellViewModelProvider.notifier)
-            .leaveArea(
-              from,
-              router.routerDelegate.currentConfiguration.uri.toString(),
-            );
+            .leaveArea(from, router.state.uri.toString());
       }
       final back = areas[index];
       if (back == null) {
@@ -143,7 +145,10 @@ class AppShell extends ConsumerWidget {
     // Only the navigation next to or below the content changes.
     return Scaffold(
       body: switch ((breakpoint, drawer)) {
-        (.compact, _) => SafeArea(bottom: false, child: content),
+        // The status bar is left to each page ([HiwiskiPage]): a pinboard on the start
+        // page runs under it as on its own page, and the pages laid over it keep
+        // their place below it.
+        (.compact, _) => SafeArea(top: false, bottom: false, child: content),
         (.medium, _) || (.wide, false) => SafeArea(
           child: Row(
             children: [

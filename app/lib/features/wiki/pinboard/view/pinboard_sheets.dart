@@ -1,5 +1,5 @@
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../components/member_avatar/view/member_avatar.dart';
 import '../../../../components/rich_text/view/markdown_text_controller.dart';

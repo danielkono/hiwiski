@@ -41,7 +41,10 @@ section() { # version label
   ' "$file"
 }
 
-blank() { [[ -z "${1//[[:space:]]/}" ]]; }
+# Whether a text has nothing but white space. A match, not `${1//[[:space:]]/}`: macOS's
+# bash 3.2 takes that in time that grows far faster than the text -- minutes for a
+# candidate's section of 15 kB, which held up `tool/release.sh rc`.
+blank() { ! [[ "$1" =~ [^[:space:]] ]]; }
 
 case "${1:-}" in
   candidate)

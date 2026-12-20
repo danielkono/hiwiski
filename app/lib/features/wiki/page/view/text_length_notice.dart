@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/common/sync_limits.dart';
 import '../../../../core/l10n/generated/app_localizations.dart';

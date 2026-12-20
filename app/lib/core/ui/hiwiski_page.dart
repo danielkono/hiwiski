@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../components/sync_banner/view/sync_banner.dart';
 import '../../domain/tags/tag.dart';
@@ -72,9 +72,10 @@ class HiwiskiPage extends StatelessWidget {
   final Widget? floatingActionButton;
 
   /// Lets the content run under the header, which then lies over it on a fading
-  /// ground — for a pinboard, which shows more of itself that way. The content learns
-  /// how much the header covers as the top of `MediaQuery.paddingOf`, and places what
-  /// has to be seen below it.
+  /// ground — for a pinboard, which shows more of itself that way. On the phone it
+  /// runs under the status bar too, as a pinboard does on its own page. The content
+  /// learns how much the header and the status bar cover as the top of
+  /// `MediaQuery.paddingOf`, and places what has to be seen below it.
   final bool bodyUnderHeader;
 
   /// False for [HiwiskiPage.loading] and [HiwiskiPage.error].
@@ -153,32 +154,39 @@ class HiwiskiPage extends StatelessWidget {
               ),
               body: content,
             )
-          : Column(
-              crossAxisAlignment: .stretch,
-              children: [
-                // Inside another screen the strip lies over the header's top edge and
-                // takes no room: the title has to stand level with the row of the panel
-                // beside it, and the strip's height put it below.
-                if (embedded)
-                  Stack(
-                    children: [
-                      header,
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: LoadingStrip(loading: loading),
-                      ),
-                    ],
-                  )
-                else ...[
-                  LoadingStrip(loading: loading),
-                  header,
-                  // Once per page: the screen around an embedded one shows it already.
-                  const SyncBanner(),
+          // Below the phone's status bar, which the shell leaves to the page; inside
+          // another screen, and beside the navigation from 600, there is none left.
+          : SafeArea(
+              bottom: false,
+              left: false,
+              right: false,
+              child: Column(
+                crossAxisAlignment: .stretch,
+                children: [
+                  // Inside another screen the strip lies over the header's top edge and
+                  // takes no room: the title has to stand level with the row of the panel
+                  // beside it, and the strip's height put it below.
+                  if (embedded)
+                    Stack(
+                      children: [
+                        header,
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: LoadingStrip(loading: loading),
+                        ),
+                      ],
+                    )
+                  else ...[
+                    LoadingStrip(loading: loading),
+                    header,
+                    // Once per page: the screen around an embedded one shows it already.
+                    const SyncBanner(),
+                  ],
+                  Expanded(child: content),
                 ],
-                Expanded(child: content),
-              ],
+              ),
             ),
       floatingActionButton: floatingActionButton,
     );
@@ -200,6 +208,7 @@ class _UnderHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ground = context.scheme.surface;
+    final statusBar = MediaQuery.paddingOf(context).top;
     return CustomMultiChildLayout(
       delegate: _UnderHeaderLayout(),
       children: [
@@ -225,26 +234,66 @@ class _UnderHeader extends StatelessWidget {
         ),
         LayoutId(
           id: _UnderHeaderSlot.top,
-          // Fading from the page's ground into the content: the title stays legible
-          // over what lies under it, and the content shows through below it.
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: .topCenter,
-                end: .bottomCenter,
-                colors: [
-                  ground.withValues(alpha: 0.9),
-                  ground.withValues(alpha: 0.6),
-                  ground.withValues(alpha: 0),
-                ],
+          child: CustomPaint(
+            painter: _FadingGround(ground: ground, statusBar: statusBar),
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: Padding(
+                padding: .only(top: statusBar),
+                child: top,
               ),
             ),
-            child: top,
           ),
         ),
       ],
     );
   }
+}
+
+/// The page's ground behind the status bar and the header, as one fade: nearly whole
+/// at the screen's top edge, thinning out to nothing at the header's lower edge. The
+/// title stays legible over what lies under it, and the content shows through below
+/// it. A fade of its own for the status bar, from nothing up there to the title's
+/// ground below, met the header's at its densest: a pale band across the content.
+class _FadingGround extends CustomPainter {
+  const _FadingGround({required this.ground, required this.statusBar});
+
+  final Color ground;
+
+  /// How much of the top the phone's status bar takes; none inside another screen.
+  final double statusBar;
+
+  /// At the screen's top edge: the content shows through a little.
+  static const _atTop = 0.9;
+
+  /// Halfway down the header, as before the status bar joined the fade.
+  static const _atMiddle = 0.6;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final header = math.min(statusBar / size.height, 1.0);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: .topCenter,
+          end: .bottomCenter,
+          colors: [
+            ground.withValues(alpha: _atTop),
+            ground.withValues(alpha: _atMiddle),
+            ground.withValues(alpha: 0),
+          ],
+          stops: [0, (1 + header) / 2, 1],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FadingGround old) =>
+      old.ground != ground || old.statusBar != statusBar;
 }
 
 enum _UnderHeaderSlot { body, top }

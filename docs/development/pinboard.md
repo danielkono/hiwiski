@@ -128,6 +128,25 @@ plain data (`PinboardCornerOption`: a key, a symbol, a name, what a tap does), b
 the screen from what the selection's kind allows. Another way to offer them — a bar,
 a panel — draws the same lists.
 
+## Moving and zooming
+
+The canvas (`PinboardCanvas`) builds the map for a camera, not for every frame of it.
+While the map is moved or zoomed, only the transform it is drawn with follows the
+camera (`PinboardCamera`); the map itself — every element, a list's rows, a week's
+events — is the one built before, drawn once behind a `RepaintBoundary` and moved as
+drawn. It is built anew once the camera has kept still for a moment, once it has zoomed
+by a factor of two from what was built, or once the view comes within half a screen of
+the edge of what was built: a screen's worth around the view
+(`PinboardCamera.around`). Built anew in every frame, the map stuttered in the browser,
+in Safari above all.
+
+A picture shows the server's preview, and past the preview's size on screen the
+original, decoded in steps of half an octave of the size it is seen at (`_Picture` in
+`pinboard_element.dart`) — so it turns sharp once the map has been built for the zoom.
+Seen smaller, it keeps the original it has as long as that is at most twice as wide as
+wanted: each decode of an original reads the whole file again, which in Safari holds up
+the screen for a moment.
+
 ## The demo's pinboard
 
 The demo has a pinboard (`app/assets/demo/demo-<lang>.json`, the page whose entry has
@@ -169,10 +188,13 @@ map beside it where the screen has another shape than the one it was chosen on �
 same part on a phone held upright and on a tablet across.
 
 On the start page the pinboard runs under the greeting, which lies over it on a fading
-ground (`HiwiskiPage.bodyUnderHeader`): more of the pinboard is seen. The page tells it
-how much the header covers as the top of `MediaQuery.paddingOf`, measured in the same
-layout; the board gives that to the camera as its `padding`, so the part chosen and
-the whole map are placed below the greeting, not under it. A new part chosen while a
+ground (`HiwiskiPage.bodyUnderHeader`), and on a phone under the status bar too: more
+of the pinboard is seen. The page tells it how much the header and the status bar
+cover as the top of `MediaQuery.paddingOf`, measured in the same layout; the board
+gives that to the camera as its `padding`, so the part chosen and the whole map are
+placed below the greeting, not under it. Its part is chosen under the same greeting
+(`over` of `PinboardAreaScreen`, given by the start page's setup): what is seen below
+it there is what the start page shows below it. A new part chosen while a
 board shows the pinboard moves it there; choosing another pinboard drops the part,
 which belonged to the one before.
 

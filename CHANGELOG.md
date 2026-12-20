@@ -33,9 +33,10 @@ docs/releasing.md).
   pinboard that grows out of its preview to full screen when opened, and back into it
   when closed. You move around and zoom with fingers, trackpad or mouse wheel — on a
   touch screen also by tapping twice and dragging — and search what is on it, the hits
-  in order as they lie, alphabetically or by when they were made. With **Edit**, three
-  buttons in a quarter circle in the bottom right corner hold what there is to add,
-  draw and do:
+  in order as they lie, alphabetically or by when they were made. Moving and zooming
+  stay smooth in the browser too, with lists, weeks and photos on the board; a photo
+  turns sharp once the board is still. With **Edit**, three buttons in a quarter
+  circle in the bottom right corner hold what there is to add, draw and do:
   - **Elements:** text written right on the board; notes in Markdown, their text
     placed top, middle or bottom, left, centre or right, their lines filling the box
     inside the shape or following the shape itself; pictures in their own shape,
@@ -52,8 +53,9 @@ docs/releasing.md).
     in a colour and thickness chosen beforehand, from one element to the next and on
     from there.
   - **Pen and eraser:** strokes freehand or as a rectangle, ellipse, triangle,
-    diamond, line or arrow, which can be resized; the eraser takes away every stroke
-    it is swiped over, and one tap hides the drawings.
+    diamond, line or arrow, as thick on the board as the pen is set at every zoom,
+    which can be resized; the eraser takes away every stroke it is swiped over, and
+    one tap hides the drawings.
   - **Groups:** a lasso or a rectangle selects several elements to move, colour or
     delete together, to align them, put them side by side or one below the other a
     gap apart, distribute them evenly or give them one width, height or size.
@@ -80,12 +82,15 @@ docs/releasing.md).
   pinboard can be chosen to show instead of the widgets; the widgets stay as they are
   for when the choice goes back to them. The pinboard opens on the part of it chosen
   there — **Choose part**: moved and zoomed until that part fills the screen, then
-  **Use** — or, without one, with all of it in view. It is moved around and zoomed
+  **Use**; for the start page under its greeting, as the start page shows it — or,
+  without one, with all of it in view. It is moved around and zoomed
   freely from there, and the button in its corner brings that part back into view;
   nothing on it is edited. A screen of another shape than the one the part was chosen
   on shows all of the part and more of the pinboard beside it. On the start page the
-  pinboard runs under the greeting, which lies over it on a fading ground, so that
-  more of it is seen. On the start page it is read as on the pinboard
+  pinboard runs under the greeting, so that more of it is seen — on a phone under the
+  status bar too, as on the pinboard's own page. One ground lies over both, fading
+  from the screen's top edge down to below the greeting, which stays easy to read. On
+  the start page the pinboard is read as on the pinboard
   itself — links, pictures and events open, checklists tick. On the wall tablet
   nothing opens and no text changes: the tasks of the lists and shopping lists on it
   are ticked off and the cards of a Kanban board moved, through the dashboard's
@@ -132,6 +137,9 @@ docs/releasing.md).
   `docker-compose.yml`, keep your line `image: postgres:18-alpine` in it: Postgres 19
   does not start on the data of 18. Moving the database to 19 is optional, with a dump
   and a restore; the website's update guide shows how, under *Postgres 19*.
+- **Flutter 3.50.** The apps and the web version are built with Flutter 3.50 and
+  the current versions of the libraries they use. A dialog or a sheet now darkens the
+  screen behind it a little less.
 
 ### Fixed
 
@@ -196,6 +204,26 @@ docs/releasing.md).
   *Upgrade notes:* both the server and the apps of this version are needed. An older
   app keeps the earlier behaviour and, on such a change, fetches all of its data once
   more.
+- **The navigation leads to the tasks again after a list was opened from a link.** A
+  list opened with *Open* in a link's preview — from a pinboard on the start page,
+  say — and then left through the navigation made *Tasks* lead to the start page
+  from then on, until the app was restarted; a task, an event or a page opened the
+  same way did it to its own area. Every area now comes back to the page it was left
+  on — on the phone a wiki page too, where the wiki opened its tree instead.
+- **A new card or entry no longer scrolls the page too far.** On the phone, a card
+  added to a Kanban column moved the whole board up and showed the list's details below
+  it, and a task or shopping entry added at the end of a list pulled them into view as
+  well. Now only the column or the list moves, and only as far as it takes to see the
+  new entry — not at all when it is already in view.
+- **A new shopping entry is scrolled to its category.** Added while the list was
+  scrolled down, an entry for a category near the top sent the page to its end, down
+  to the list's details, and the entry stayed out of sight. The list now scrolls to
+  where the entry is shown.
+- **A recipe's picture shows quickly and opens large.** The recipe waited for the
+  whole photo, which took long for a large one, and showed nothing until then. Like
+  the pictures in a page's text, it now shows the server's smaller preview at once and
+  the photo over it once it has come, and the button in its corner — or a tap — opens
+  it in the same large view, to zoom into.
 
 ## 2026.1.15 — 2026-11-20 {#2026.1.15}
 

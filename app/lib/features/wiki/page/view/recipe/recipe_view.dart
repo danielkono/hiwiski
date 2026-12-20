@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../../core/theme/hiwiski_metrics.dart';
 import '../../../../../core/theme/hiwiski_symbols.dart';
 import '../../../../../core/theme/hiwiski_tokens.dart';
+import '../../../../../core/theme/markdown_style.dart';
 import '../../../../../domain/wiki/wiki_models.dart';
 import '../../../../../domain/wiki/wiki_page.dart';
 import '../../page_view_model.dart';
@@ -114,11 +114,10 @@ class RecipeView extends ConsumerWidget {
               TextBlocks(
                 page: page,
                 writable: writable,
-                styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
-                    .copyWith(
-                      p: context.tokens.text.prose,
-                      code: context.tokens.text.monoSmall,
-                    ),
+                styleSheet: markdownStyleOf(Theme.of(context)).copyWith(
+                  p: context.tokens.text.prose,
+                  code: context.tokens.text.monoSmall,
+                ),
               ),
             ],
           );

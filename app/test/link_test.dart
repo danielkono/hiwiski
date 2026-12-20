@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -212,12 +211,7 @@ void main() {
           child: MaterialApp(
             theme: HiwiskiTheme.light(),
             locale: const Locale('de'),
-            localizationsDelegates: const [
-              L.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
+            localizationsDelegates: L.localizationsDelegates,
             supportedLocales: L.supportedLocales,
             home: Scaffold(
               // This is how the screens use it: on desktop as a column next to the
@@ -307,11 +301,7 @@ void main() {
             overrides: [linkIndexProvider.overrideWithValue(index)],
             child: MaterialApp(
               theme: HiwiskiTheme.light(),
-              localizationsDelegates: const [
-                L.delegate,
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-              ],
+              localizationsDelegates: L.localizationsDelegates,
               supportedLocales: L.supportedLocales,
               home: Scaffold(body: LinkedProse(text: text)),
             ),
@@ -353,11 +343,7 @@ void main() {
         overrides: [linkIndexProvider.overrideWithValue(index)],
         child: MaterialApp(
           theme: HiwiskiTheme.light(),
-          localizationsDelegates: const [
-            L.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-          ],
+          localizationsDelegates: L.localizationsDelegates,
           supportedLocales: L.supportedLocales,
           home: Scaffold(body: LinkedMarkdown(data: data)),
         ),
@@ -402,11 +388,7 @@ void main() {
           ],
           child: MaterialApp(
             theme: HiwiskiTheme.light(),
-            localizationsDelegates: const [
-              L.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-            ],
+            localizationsDelegates: L.localizationsDelegates,
             supportedLocales: L.supportedLocales,
             home: const Scaffold(
               body: LinkedMarkdown(data: 'Zugangsdaten stehen in #WIKI-3.'),

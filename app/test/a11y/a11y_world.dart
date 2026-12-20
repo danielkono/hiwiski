@@ -2,10 +2,9 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart' show RenderFlex;
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -755,12 +754,7 @@ Widget a11yApp({
           .copyWith(textScaler: TextScaler.linear(textScale)),
       child: child!,
     ),
-    localizationsDelegates: const [
-      L.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
+    localizationsDelegates: L.localizationsDelegates,
     supportedLocales: L.supportedLocales,
     locale: const Locale('en'),
     routerConfig: GoRouter(

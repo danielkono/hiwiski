@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hiwiski/features/account/about/view/about_screen.dart';
 import 'package:hiwiski/features/account/account/view/account_screen.dart';
 import 'package:hiwiski/features/account/customize/view/customize_screen.dart';

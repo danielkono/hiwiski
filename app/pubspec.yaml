@@ -10,13 +10,17 @@ publish_to: none
 version: 0.0.0+1
 
 environment:
-  sdk: ^3.13.1
+  sdk: ^3.14.3
 
 dependencies:
   flutter:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  # Material and Cupertino are packages of their own since Flutter 3.50; the framework's
+  # copies are deprecated. go_router recognizes only the MaterialApp from here.
+  material_ui: ^1.13.0
+  cupertino_ui: ^1.1.8
   # For `usePathUrlStrategy`: the dashboard address is `/board/<token>` and not
   # `/#/board/<token>` -- it is typed in by hand on a wall tablet.
   flutter_web_plugins:
@@ -25,20 +29,20 @@ dependencies:
   # --- State and navigation ---
   # State that survives a screen change belongs in a notifier, not in a stream from the
   # database.
-  # Pinned to 3.4.x: the views run commands through Riverpod's Mutation, which is
+  # Pinned to 3.5.x: the views run commands through Riverpod's Mutation, which is
   # still `experimental` and may change in a minor release.
-  flutter_riverpod: ">=3.4.3 <3.5.0"
-  riverpod: ">=3.4.3 <3.5.0"
-  riverpod_annotation: ^4.0.7
+  flutter_riverpod: ">=3.5.0 <3.6.0"
+  riverpod: ">=3.5.0 <3.6.0"
+  riverpod_annotation: ^4.0.8
   # Typed routes: a typo in the path is a compile error, not an empty screen.
-  go_router: ^18.0.1
+  go_router: ^18.2.0
 
   # --- Local database ---
   # The client always reads and writes against the local database, never directly
   # against the API.
-  drift: ^2.35.0
+  drift: ^2.36.0
   drift_flutter: ^0.3.1
-  sqlite3: ^3.6.0
+  sqlite3: ^3.9.3
   sqlite3_flutter_libs: ^0.6.0
 
   # --- HTTP ---
@@ -48,13 +52,13 @@ dependencies:
 
   # --- Domain ---
   # UUIDv7 is assigned on the device so that items can be created offline.
-  uuid: ^4.6.0
+  uuid: ^4.7.0
   # RRULE on both sides against the same golden file.
   rrule: ^0.2.18
-  timezone: ^0.11.1
-  flutter_timezone: ^5.1.0
+  timezone: ^0.11.2
+  flutter_timezone: ^5.1.1
   # Markdown with an insert toolbar -- no WYSIWYG.
-  flutter_markdown_plus: ^1.0.12
+  flutter_markdown_plus: ^1.1.0
   # The HCT colour space Flutter's own theming is built on (Apache-2.0, shipped with
   # Flutter already): a pinboard's own colours keep their hue and change only their
   # tone until they read on the light and on the dark canvas.
@@ -62,28 +66,28 @@ dependencies:
   # The parser behind it, directly: a reference is recognized as its own inline rule --
   # BEFORE Markdown's link rule, so that `[Title](hiwiski://...)` never becomes an
   # ordinary link that points nowhere.
-  markdown: ^7.3.1
+  markdown: ^7.4.0
   # Reminders are local notifications, without a service and without a network.
-  flutter_local_notifications: ^22.3.1
+  flutter_local_notifications: ^23.1.0
   # The start board needs a masonry layout: its tiles have different heights, and
   # GridView forces equal heights (pitfall 4). A deliberate dependency,
   # not a trifle.
   flutter_staggered_grid_view: ^0.7.0
   # The wall tablet keeps the screen awake.
-  wakelock_plus: ^1.4.0
+  wakelock_plus: ^1.8.2
   qr_flutter: ^4.1.0
 
   # --- Device and storage ---
   path: ^1.9.1
   path_provider: ^2.1.6
-  shared_preferences: ^2.5.5
+  shared_preferences: ^2.5.6
   flutter_secure_storage: ^11.2.0
-  device_info_plus: ^13.2.0
-  package_info_plus: ^10.2.1
-  file_picker: ^13.1.0
+  device_info_plus: ^13.3.0
+  package_info_plus: ^10.2.2
+  file_picker: ^13.6.3
   # Directly, only for its web options: Safari reports the dialog's focus before the
   # selection (lib/core/ui/pick_files_web.dart).
-  file_picker_web: ^4.0.0
+  file_picker_web: ^4.4.0
 
   # --- Odds and ends ---
   # The time as `clock.now()`, never `DateTime.now()` (rule `clock_now`): a test can
@@ -95,15 +99,15 @@ dependencies:
   json_annotation: ^4.12.0
   logging: ^1.3.0
   meta: ^1.19.0
-  web: ^1.1.1
+  web: ^1.1.2
   # The jump to the map at an event's location — the device's map app,
   # not an embedded map service.
-  url_launcher: ^6.3.2
+  url_launcher: ^6.3.3
   # The invitation QR code is read by the phone's own camera app, which opens its
   # `hiwiski://invite` link; this brings the link into the app. There is no scanner
   # in the app: the usual package builds the Android app on Google's closed-source
   # ML Kit, and the code can always be typed in.
-  app_links: ^7.2.1
+  app_links: ^7.2.2
   # The sync runs without the app: WorkManager on Android,
   # BGTaskScheduler on iOS.
   workmanager: ^0.10.10
@@ -111,7 +115,7 @@ dependencies:
   # --- Markdown export and import ---
   # An export with subpages or images is a zip archive, and an import reads one —
   # in the browser too, so in pure Dart.
-  archive: ^4.6.0
+  archive: ^4.7.1
   # The front matter of an exported file, also when a person wrote it by hand.
   yaml: ^3.1.4
 
@@ -125,14 +129,14 @@ dev_dependencies:
   vm_service: any
   flutter_lints: ^6.0.0
 
-  build_runner: ^2.16.1
-  drift_dev: ^2.35.0
-  freezed: ^4.0.2
-  go_router_builder: ^4.5.0
-  json_serializable: ^6.14.1
-  retrofit_generator: ^10.2.11
-  riverpod_generator: ^4.0.9
-  swagger_parser: ^1.44.3
+  build_runner: ^2.17.1
+  drift_dev: ^2.36.0
+  freezed: ^4.0.3
+  go_router_builder: ^4.5.4
+  json_serializable: ^6.15.2
+  retrofit_generator: ^10.3.3
+  riverpod_generator: ^4.0.10
+  swagger_parser: ^1.46.0
 
 flutter:
   uses-material-design: true

@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -12,7 +13,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// **Switching areas keeps where one was**: a list open under
 /// "Tasks" is open again after a look at the wiki; "Tasks" tapped while there goes to
-/// its start. Account → Customize turns it off.
+/// its start. Account → Customize turns it off. A page pushed on top counts, not the
+/// address below it.
 void main() {
   late LocalSettings settings;
 
@@ -21,13 +23,17 @@ void main() {
     settings = await LocalSettings.open();
   });
 
-  Future<GoRouter> pump(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1280, 900);
+  Future<GoRouter> pump(
+    WidgetTester tester, {
+    String initial = '/tasks/list/a',
+    Size size = const Size(1280, 900),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     Widget page(GoRouterState state) => Text('at ${state.uri}');
     final router = GoRouter(
-      initialLocation: '/tasks/list/a',
+      initialLocation: initial,
       routes: [
         ShellRoute(
           builder: (context, state, child) =>
@@ -53,11 +59,7 @@ void main() {
         overrides: [localSettingsProvider.overrideWithValue(settings)],
         child: MaterialApp.router(
           theme: HiwiskiTheme.light(),
-          localizationsDelegates: const [
-            L.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-          ],
+          localizationsDelegates: L.localizationsDelegates,
           supportedLocales: L.supportedLocales,
           locale: const Locale('en'),
           routerConfig: router,
@@ -70,6 +72,12 @@ void main() {
 
   String at(GoRouter router) =>
       router.routerDelegate.currentConfiguration.uri.toString();
+
+  /// The page on top — after a push not what [at] says, which stays below it.
+  String shown(GoRouter router) => router.state.uri.toString();
+
+  /// On the phone, as the start page's pinboard opens a list from a link's preview.
+  const phone = Size(400, 800);
 
   testWidgets('an area returns to the page it was left on', (tester) async {
     final router = await pump(tester);
@@ -98,5 +106,40 @@ void main() {
     await tester.tap(find.text('Tasks'));
     await tester.pumpAndSettle();
     expect(at(router), equals('/tasks'));
+  });
+  testWidgets('a list pushed over the start page is remembered for "Tasks"', (
+    tester,
+  ) async {
+    final router = await pump(tester, initial: '/', size: phone);
+    unawaited(router.push<void>('/tasks/list/a'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(shown(router), equals('/'));
+
+    // It remembered the start page's address for "Tasks" and led there every time.
+    await tester.tap(find.text('Tasks'));
+    await tester.pumpAndSettle();
+    expect(shown(router), equals('/tasks/list/a'));
+
+    await tester.tap(find.text('Tasks'));
+    await tester.pumpAndSettle();
+    expect(shown(router), equals('/tasks'));
+  });
+
+  testWidgets('a wiki page on the phone is open again over the tree', (
+    tester,
+  ) async {
+    final router = await pump(tester, initial: '/wiki', size: phone);
+    unawaited(router.push<void>('/wiki?page-id=p'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wiki'));
+    await tester.pumpAndSettle();
+    expect(shown(router), equals('/wiki?page-id=p'));
+    expect(at(router), equals('/wiki'));
   });
 }

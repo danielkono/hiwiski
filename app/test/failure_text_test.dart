@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiwiski/core/api/hiwiski_failure.dart';
 import 'package:hiwiski/core/l10n/generated/app_localizations.dart';
@@ -16,12 +15,7 @@ void main() {
     late List<String> texts;
     await tester.pumpWidget(
       MaterialApp(
-        localizationsDelegates: const [
-          L.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
+        localizationsDelegates: L.localizationsDelegates,
         supportedLocales: L.supportedLocales,
         locale: locale,
         home: Builder(

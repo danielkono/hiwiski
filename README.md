@@ -80,7 +80,7 @@ In short:
 cd server && ./gradlew build          # JDK 25 and Docker
 cd app && flutter pub get && dart run swagger_parser \
   && dart run build_runner build --delete-conflicting-outputs \
-  && dart analyze && flutter test     # Flutter 3.47.1
+  && dart analyze && flutter test     # Flutter 3.50.3
 ```
 
 ## Contributing

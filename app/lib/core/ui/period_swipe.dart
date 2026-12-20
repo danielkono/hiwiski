@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A sideways swipe that turns a period — the calendar's week or month — like a
 /// page: to the left for the next, to the right for the previous.

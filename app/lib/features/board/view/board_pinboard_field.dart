@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/routing/board_pinboard.dart';
@@ -22,6 +22,7 @@ class BoardPinboardField extends StatelessWidget {
     required this.onSelected,
     this.area,
     this.onArea,
+    this.over,
   });
 
   /// What can be chosen: the pinboards this member sees.
@@ -37,6 +38,10 @@ class BoardPinboardField extends StatelessWidget {
 
   /// Chooses another part — `null`: the whole pinboard again.
   final ValueChanged<Rect?>? onArea;
+
+  /// The header the board lays over its pinboard — the start page's greeting —, the
+  /// part is chosen under it as it will be seen; `null`: nothing lies over it.
+  final ({String title, String kicker})? over;
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +110,7 @@ class BoardPinboardField extends StatelessWidget {
                     context,
                     pageId: selected,
                     area: area,
+                    over: over,
                   );
                   if (chosen != null) onArea(chosen);
                 },

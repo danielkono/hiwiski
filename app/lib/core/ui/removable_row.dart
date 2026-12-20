@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A row that can be deleted from right where it is — a task, a card, a comment: its
 /// `DeleteHoldButton` slides it aside, fades it and closes the gap — then

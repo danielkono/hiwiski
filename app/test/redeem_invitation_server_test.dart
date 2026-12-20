@@ -1,6 +1,5 @@
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiwiski/app/data_providers.dart';
@@ -26,13 +25,6 @@ const _session = SessionState(
   stage: .signedOut,
   serverAddress: 'https://familie.example',
 );
-
-const _localizations = [
-  L.delegate,
-  GlobalMaterialLocalizations.delegate,
-  GlobalWidgetsLocalizations.delegate,
-  GlobalCupertinoLocalizations.delegate,
-];
 
 /// An invitation's QR code names its server like a link does — the phone's camera
 /// reads it and opens the link: the app asks before it switches, and "Redeem
@@ -61,7 +53,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: HiwiskiTheme.light(),
-          localizationsDelegates: _localizations,
+          localizationsDelegates: L.localizationsDelegates,
           supportedLocales: L.supportedLocales,
           locale: const Locale('en'),
           home: const RedeemInvitationScreen(),
@@ -91,7 +83,7 @@ void main() {
             app = ref;
             return MaterialApp.router(
               theme: HiwiskiTheme.light(),
-              localizationsDelegates: _localizations,
+              localizationsDelegates: L.localizationsDelegates,
               supportedLocales: L.supportedLocales,
               locale: const Locale('en'),
               routerConfig: ref.watch(routerProvider),

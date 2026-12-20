@@ -978,7 +978,7 @@
 			repositoryURL = "https://github.com/apple/swift-openapi-runtime";
 			requirement = {
 				kind = exactVersion;
-				version = 1.13.3;
+				version = 1.13.4;
 			};
 		};
 		C06B486E212CBCB0B8D1B999 /* XCRemoteSwiftPackageReference "swift-http-types" */ = {

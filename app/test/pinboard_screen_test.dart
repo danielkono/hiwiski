@@ -5,9 +5,8 @@ import 'package:clock/clock.dart';
 import 'package:drift/native.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiwiski/app/data_providers.dart';
@@ -98,12 +97,7 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: HiwiskiTheme.light(),
-          localizationsDelegates: const [
-            L.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: L.localizationsDelegates,
           supportedLocales: L.supportedLocales,
           locale: const Locale('en'),
           home: PinboardScreen(pageId: pageId),
@@ -189,12 +183,7 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: HiwiskiTheme.light(),
-          localizationsDelegates: const [
-            L.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: L.localizationsDelegates,
           supportedLocales: L.supportedLocales,
           locale: const Locale('en'),
           home: Scaffold(
@@ -2145,6 +2134,45 @@ void main() {
     expect(drawn.width, closeTo(160 + HiwiskiMetrics.pinboardPenWidths[1], 2));
   });
 
+  // The pen's width was taken as on screen: a stroke drawn zoomed in came out thin on
+  // the map, one drawn zoomed out thick.
+  testWidgets('the pen draws as thick on the map at every zoom', (
+    tester,
+  ) async {
+    await seed(tester);
+    await open(tester);
+    double zoom() =>
+        tester.widget<PinboardScene>(find.byType(PinboardScene)).zoom;
+    final before = zoom();
+    const at = Offset(500, 650);
+    await tester.tapAt(at);
+    await tester.pump(const Duration(milliseconds: 100));
+    final gesture = await tester.startGesture(at);
+    for (int step = 1; step <= 10; step++) {
+      await gesture.moveTo(at + Offset(0, step * 10));
+      await tester.pump();
+    }
+    await gesture.up();
+    await settle(tester);
+    expect(zoom(), greaterThan(before * 1.5));
+
+    await tester.tap(find.byKey(PinboardKeys.edit));
+    await settle(tester);
+    await pick(tester, PinboardKeys.drawMenu, PinboardKeys.pen);
+    await settle(tester);
+    await tester.dragFrom(const Offset(200, 600), const Offset(200, 0));
+    await settle(tester);
+
+    final rows = await tester.runAsync(() => db.select(db.pinboardNodes).get());
+    final drawn = rows!
+        .where((row) => row.kind == PinboardKinds.drawing)
+        .single;
+    expect(
+      drawn.strokeWidth,
+      equals(HiwiskiMetrics.pinboardPenWidths[1].round()),
+    );
+  });
+
   testWidgets('a finger tapped twice and dragged down zooms in', (
     tester,
   ) async {
@@ -2166,6 +2194,45 @@ void main() {
     await settle(tester);
 
     expect(zoom(), greaterThan(before * 1.5));
+  });
+
+  testWidgets('a moved map is drawn as it was built, and built anew at rest', (
+    tester,
+  ) async {
+    await seed(tester);
+    await open(tester);
+    PinboardScene scene() =>
+        tester.widget<PinboardScene>(find.byType(PinboardScene));
+    Rect meer() => tester.getRect(showing('Meer'));
+    final built = scene();
+    final before = meer();
+
+    // The wheel moves the map, a pinch on the trackpad zooms it: drawn where the
+    // camera is in that very frame, but not built anew.
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(const Offset(500, 400)));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 40)));
+    await tester.pump();
+    expect(scene(), same(built));
+    expect(meer().top, closeTo(before.top - 40, 0.5));
+    await tester.sendEventToBinding(mouse.scale(1.5));
+    await tester.pump();
+    expect(scene(), same(built));
+    expect(meer().width, closeTo(before.width * 1.5, 0.5));
+
+    // Kept still for a moment: built for the zoom it is seen at, where it was.
+    final zoomed = meer();
+    for (int i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(scene().zoom, closeTo(built.zoom * 1.5, 1e-9));
+    expect(meer().left, closeTo(zoomed.left, 0.5));
+    expect(meer().width, closeTo(zoomed.width, 0.5));
+
+    // Zoomed twice as large or more: built anew in that very frame.
+    await tester.sendEventToBinding(mouse.scale(2));
+    await tester.pump();
+    expect(scene().zoom, closeTo(built.zoom * 3, 1e-9));
   });
 
   testWidgets('a short snippet is taken a finger\'s width around it', (
