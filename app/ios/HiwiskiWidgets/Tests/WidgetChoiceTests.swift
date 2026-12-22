@@ -1,11 +1,12 @@
-import Flutter
-import UIKit
 import XCTest
 
+@testable import WidgetLogic
+
 /// Which picture a home screen widget shows — the app's or the one it fetched — and how it
-/// reads the app's settings (`WidgetChoice.swift`, compiled into this target).
-class RunnerTests: XCTestCase {
-  private struct Fake: Picture, Equatable {
+/// reads the app's settings (`WidgetChoice.swift`). `swift test` in `app/ios/HiwiskiWidgets`.
+class WidgetChoiceTests: XCTestCase {
+  // Named with its module: on the Mac the SDK has an old QuickDraw `Picture` of its own.
+  private struct Fake: WidgetLogic.Picture, Equatable {
     var config: KindConfig
     var position: Int64
     var saved: Date

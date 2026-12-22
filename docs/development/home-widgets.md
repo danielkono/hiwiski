@@ -142,4 +142,4 @@ The widgets' texts are native resources, since they run without the app:
 | App | `domain/home_widgets/`, `data/home_widgets/`, `app/home_widgets.dart`, `features/account/home_widgets/` |
 | iOS | `ios/HiwiskiWidgets/` (the extension; `WidgetStore.swift` also in the app), `ios/Runner/HomeWidgetBridge.swift` |
 | Android | `android/app/src/main/kotlin/…/widgets/`, `res/xml/home_widget_*.xml` |
-| Tests | `golden/occurrences.json`; `AgendaIT`, `ListSummaryIT`; `app/test/home_widgets_test.dart`; `WidgetSnapshotsTest.kt`; `ios/RunnerTests` |
+| Tests | `golden/occurrences.json`; `AgendaIT`, `ListSummaryIT`; `app/test/home_widgets_test.dart`; `WidgetSnapshotsTest.kt`; `ios/HiwiskiWidgets/Tests` (`swift test` there: the logic in `Logic/`, on the Mac) |
