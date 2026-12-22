@@ -81,7 +81,7 @@ tool/store_shots.sh                                    # the store pictures (gol
 cd site && hugo --panicOnWarning
 cd app && flutter build apk --debug && (cd android && ./gradlew :app:testDebugUnitTest)  # the Android widgets
 cd app && tool/generate_widget_client.sh && flutter build ios --simulator --debug        # the iOS widgets
-cd app/ios && xcodebuild test -workspace Runner.xcworkspace -scheme Runner -destination 'platform=iOS Simulator,name=<iPhone>' CODE_SIGNING_ALLOWED=NO
+cd app/ios/HiwiskiWidgets && swift test                                                 # their logic, on the Mac
 ```
 
 - `dart analyze` runs from `app/` with no path: given a folder, it reported none of
