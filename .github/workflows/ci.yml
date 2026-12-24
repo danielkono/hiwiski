@@ -157,7 +157,7 @@ jobs:
     name: Android widgets
     runs-on: ubuntu-latest
     # A build stalled in swap ends here instead of after six hours.
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -206,6 +206,15 @@ jobs:
       - name: Widget tests
         working-directory: app/android
         run: ./gradlew :app:testDebugUnitTest --no-daemon
+
+      # Only on a release branch, before a candidate's tag: the release build, with R8 and
+      # the check after it that the release takes no GPL code along (docs/development/app.md,
+      # "Licenses"). The debug build above runs neither, and the release workflow is too
+      # late to find out. Signed with the debug key; nothing is uploaded.
+      - name: Release build
+        if: startsWith(github.ref, 'refs/heads/release/')
+        working-directory: app
+        run: flutter build appbundle --release
 
   # On macOS, whose minutes count ten times while the repository is private: the widgets'
   # logic tested on the Mac itself, and a build of the app with its widget extension for the
