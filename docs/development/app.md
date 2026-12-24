@@ -452,6 +452,9 @@ What holds it:
 - Desugaring stays switched on — `flutter_local_notifications` demands it in its AAR
   metadata — but at `minSdk 26` a release takes nothing of `desugar_jdk_libs` along.
   A check after `l8DexDesugarLibRelease` stops the release build should that change.
+  Only a release build runs it: CI builds one on the release branches, before a
+  candidate's tag. R8 stays at the version in `android/settings.gradle.kts`, because a
+  newer one took the library's `Collection` interface along although nothing used it.
 - `test/native_licenses_test.dart` does what `checkNativeLicenses` does for the Swift
   packages in the iOS and macOS `Package.resolved`, refuses CocoaPods (whose pods it
   does not read), and checks that every text named is there.
