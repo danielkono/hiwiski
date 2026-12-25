@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,7 +75,30 @@ class _Banner extends ConsumerWidget {
       // The demo keeps nothing, and says so on every page. A scene on
       // the website does not: the page around it says so once.
       if (state.demo && !SceneFrame.isScene(context))
-        NoticeBar(icon: HiwiskiSymbols.science, text: l.demoBanner),
+        NoticeBar(
+          icon: HiwiskiSymbols.science,
+          text: l.demoBanner,
+          onDismiss: () =>
+              ref.read(syncBannerViewModelProvider.notifier).dismissDemo(),
+        ),
+      // Not to be closed: until the app is updated, the server may refuse what it
+      // sends.
+      if (state.requiredApp case final version?)
+        NoticeBar(
+          icon: HiwiskiSymbols.errorOutline,
+          text: l.noticeAppTooOld(version),
+          background: Theme.of(context).colorScheme.errorContainer,
+          foreground: Theme.of(context).colorScheme.onErrorContainer,
+        ),
+      // Said once per server version: why what this app brings may not arrive.
+      if (state.olderServer case final server?)
+        NoticeBar(
+          icon: HiwiskiSymbols.info,
+          text: l.noticeOlderServer(server, state.appVersion),
+          onDismiss: () => unawaited(
+            ref.read(syncBannerViewModelProvider.notifier).dismissOlderServer(),
+          ),
+        ),
       // A tab left open across an update: the old app against the new server.
       if (state.webUpdate)
         NoticeBar(
@@ -86,8 +111,15 @@ class _Banner extends ConsumerWidget {
         ),
       // Everything stays usable, one line says so. The app locks nothing. In the
       // browser with a catch: there the queue does not survive the tab.
-      if (!status.online)
-        NoticeBar.offline(context, text: kIsWeb ? l.stateOfflineWeb : null),
+      // Closed, it stays away until the device has been online again.
+      if (state.offline)
+        NoticeBar.offline(
+          context,
+          text: kIsWeb ? l.stateOfflineWeb : null,
+          onDismiss: () => unawaited(
+            ref.read(syncBannerViewModelProvider.notifier).dismissOffline(),
+          ),
+        ),
       // "Plan vacation and 3 more changes could not be applied."
       if (status.stuck > 0)
         NoticeBar(

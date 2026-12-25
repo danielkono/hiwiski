@@ -20,12 +20,18 @@ class NoticeBar extends StatelessWidget {
     this.foreground,
     this.actionLabel,
     this.onAction,
+    this.onDismiss,
   });
 
   /// **offline** — everything usable, one line in the content.
-  factory NoticeBar.offline(BuildContext context, {String? text}) => .new(
+  factory NoticeBar.offline(
+    BuildContext context, {
+    String? text,
+    VoidCallback? onDismiss,
+  }) => .new(
     icon: HiwiskiSymbols.cloudOff,
     text: text ?? L.of(context).stateOffline,
+    onDismiss: onDismiss,
   );
 
   /// **error** — line above the content.
@@ -65,6 +71,9 @@ class NoticeBar extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
+  /// Closes the notice — with a cross at its end, for one the member may put away.
+  final VoidCallback? onDismiss;
+
   @override
   Widget build(BuildContext context) {
     final scheme = context.scheme;
@@ -93,6 +102,17 @@ class NoticeBar extends StatelessWidget {
           ),
           if ((actionLabel, onAction) case (final label?, final action?))
             TextButton(onPressed: action, child: Text(label)),
+          if (onDismiss case final dismiss?)
+            IconButton(
+              onPressed: dismiss,
+              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+              visualDensity: .compact,
+              icon: Icon(
+                HiwiskiSymbols.close,
+                size: HiwiskiMetrics.icon18,
+                color: fg,
+              ),
+            ),
         ],
       ),
     );

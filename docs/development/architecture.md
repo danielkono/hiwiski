@@ -576,8 +576,11 @@ its tone until it reads on what it stands on.
   only extended, and the client survives an unknown value. The build checks this against
   the last published contract ([`api.md`](api.md)).
 - **The handshake** (`GET /api/v1/handshake`, no sign-in) names the API version, the
-  server version and `minClientVersion`. An app below it says so and offers the update
-  instead of failing somewhere.
+  server version and `minClientVersion`. An app below it says so above every page,
+  where it cannot be closed, instead of failing somewhere. A server older than the app
+  says so too, closed once for that server version: what the app brings since may be
+  refused there. A release candidate counts as its release, and a development build
+  compares with nothing (`domain/common/release_version.dart`).
 - **Migrations are forward compatible**: the previous server version must still start
   on the new schema, or a rollback is not one. And **a migration that a release or a
   release candidate shipped is never edited**, not even a comment: Flyway's checksum

@@ -114,6 +114,12 @@ docs/releasing.md).
   stays on the released versions unless its `HIWISKI_VERSION` names a candidate, and
   goes back from one like after any update; the apps go back from a candidate only by
   being deleted and installed again.
+- **Server and app say when one is behind the other.** On a phone or tablet whose app
+  is newer than the server, a line says which versions they run and that some things
+  only work once the server is updated; closed, it does not come back for that server
+  version. An app older than the server needs says so on every page and asks to be
+  updated — the server's `HIWISKI_MIN_CLIENT_VERSION`, which the app did not check
+  until now.
 
 ### Changed
 
@@ -140,6 +146,9 @@ docs/releasing.md).
 - **Flutter 3.50.** The apps and the web version are built with Flutter 3.50 and
   the current versions of the libraries they use. A dialog or a sheet now darkens the
   screen behind it a little less.
+- **The notices above every page can be closed.** *Offline* stays closed until the
+  device has been online again, and comes back the next time it is offline — after a
+  restart too. In the demo, its notice stays closed until the page is loaded again.
 
 ### Fixed
 
