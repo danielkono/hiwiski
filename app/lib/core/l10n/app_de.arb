@@ -264,6 +264,7 @@
   "errorSetupCodeInvalid": "Der Einrichtungscode stimmt nicht. Nimm den vom letzten Start des Servers.",
   "errorServerGeneric": "Der Server hatte ein Problem. Kennung {correlationId}.",
   "errorNetwork": "Der Server war nicht erreichbar.",
+  "errorDevice": "Auf diesem Gerät ist etwas schiefgegangen. Versuch es noch einmal oder starte die App neu.",
   "todoEmpty": "Noch keine Listen. Leg zuerst eine an.",
   "todoNewList": "Neue Liste",
   "todoCounts": "{open} offen · {done} erledigt",

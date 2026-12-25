@@ -8,6 +8,7 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'app/background_sync.dart';
 import 'app/carryover.dart';
 import 'app/data_providers.dart';
+import 'app/failed_providers.dart';
 import 'app/font_licenses.dart';
 import 'app/native_licenses.dart';
 import 'app/home_widgets.dart';
@@ -18,6 +19,7 @@ import 'app/repositories.dart';
 import 'app/router.dart';
 import 'app/stores.dart';
 import 'core/ui/keyboard_bar_room.dart';
+import 'core/ui/retry_scope.dart';
 import 'core/ui/tap_away_keyboard.dart';
 import 'core/common/app_names.dart';
 import 'core/common/build_flavor.dart';
@@ -67,20 +69,25 @@ Future<void> main() async {
     SystemBars.enableEdgeToEdge(),
   ).wait;
 
+  final failed = FailedProviders();
   runApp(
     ProviderScope(
       retry: noRetry,
+      observers: [failed],
       overrides: [
         localSettingsProvider.overrideWithValue(settings),
         deviceTimeZoneProvider.overrideWithValue(timeZone),
       ],
-      child: const HiwiskiApp(),
+      child: HiwiskiApp(failed: failed),
     ),
   );
 }
 
 class HiwiskiApp extends ConsumerStatefulWidget {
-  const HiwiskiApp({super.key});
+  const HiwiskiApp({super.key, required this.failed});
+
+  /// What failed and is asked again when its cause may be gone.
+  final FailedProviders failed;
 
   @override
   ConsumerState<HiwiskiApp> createState() => _HiwiskiAppState();
@@ -126,7 +133,8 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
   }
 
   /// A background run may have written meanwhile: settings and database are read
-  /// afresh before syncing.
+  /// afresh before syncing, and whatever failed is asked again — a cause that passed
+  /// while the app was away must not leave its error standing.
   ///
   /// In the browser no background run exists — the database is in memory — and
   /// "resumed" comes with every tab switch: re-reading everything there re-ran every
@@ -142,6 +150,7 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
       final db = ref.read(databaseProvider);
       db.markTablesUpdated(db.allTables);
     }
+    widget.failed.retry();
     await ref.read(syncRepositoryProvider).syncNow();
   }
 
@@ -184,6 +193,13 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
     _reminderTaps = listenForReminderTaps(ref);
     // The sync without the app runs for as long as a member is signed in.
     ref.read(backgroundSyncScheduleProvider);
+    // A sync that reached the server: what failed for want of it is asked again.
+    ref.listenManual(
+      syncStatusProvider.select((status) => status.lastSyncedAt),
+      (previous, next) {
+        if (next != null && next != previous) widget.failed.retry();
+      },
+    );
     // A background run that finds the app alive lets it sync instead of running a
     // second sync next to it.
     _foreground = serveForegroundSync(
@@ -252,7 +268,12 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
           child: KeyboardBarRoom(
             overlap: keyboardBarOverlap(),
             child: TapAwayKeyboard(
-              child: RestoreGuard(child: child ?? const SizedBox.shrink()),
+              child: RestoreGuard(
+                child: RetryScope(
+                  onRetry: widget.failed.retry,
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
             ),
           ),
         ),

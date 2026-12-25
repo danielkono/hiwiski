@@ -246,6 +246,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Shopping'), findsNothing);
+
+    // Unmounted within the test: the database's streams finish closing with a timer
+    // of their own.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
   });
 
   // A pinboard full screen lies over the shell: a target opened in the shell landed
@@ -305,5 +310,10 @@ void main() {
     expect(find.text('map link'), findsNothing);
     expect(find.text('Shopping'), findsNothing);
     expect(find.text('page'), findsOneWidget);
+
+    // Unmounted within the test: the database's streams finish closing with a timer
+    // of their own.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
   });
 }

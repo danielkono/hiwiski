@@ -593,7 +593,9 @@ An error is a **code with parameters**, never a finished sentence:
 { "code": "todo.list_not_found", "params": { "listId": "…" }, "correlationId": "8f3c…" }
 ```
 
-The client translates the code through its ARB files. HTTP status by meaning: `400`
+The client translates the code through its ARB files. What failed on the device —
+the local database, the app itself — is the app's own `device.error`, never shown as
+the server's. HTTP status by meaning: `400`
 invalid, `401` not signed in, `403` not allowed, `404` not there **or not visible** (the
 same answer — `403` would confirm existence), `409` conflict, `413` too large, `429` too
 often. Every request has a correlation id, also in the error, so "error 8f3c" can be

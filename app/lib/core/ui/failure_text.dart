@@ -126,6 +126,7 @@ String failureTextForCode(
     FailureCodes.calendarSubscriptionReadOnly =>
       l.errorCalendarSubscriptionReadOnly,
     FailureCodes.serverError => l.errorServerGeneric(correlationId ?? '—'),
+    FailureCodes.deviceError => l.errorDevice,
     _ => code,
   };
 }

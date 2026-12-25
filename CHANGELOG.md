@@ -143,6 +143,15 @@ docs/releasing.md).
 
 ### Fixed
 
+- **The app no longer gets stuck on errors after it is opened.** Now and then, mostly
+  offline, the app opened on a white page with three times "The server had a problem.
+  Reference —" and nothing to do but force-quit it. The cause was on the device: when
+  its database could not be opened for a moment — the sync in the background holding
+  the file, say — every screen failed with it until the app was closed. The app now
+  opens the database anew instead, and whatever failed is asked again by itself when
+  the app comes back to the foreground or a sync reaches the server; every page's
+  error has *Try again*, the start page's too. An error that did not come from the server no longer
+  says it did: "Something went wrong on this device".
 - The pictures on the wall tablet's widgets — a recipe's, a page's — show there. The
   tablet has no sign-in, and fetched them as if it had one: they stayed empty.
 - **A picture in a format the server does not take is no longer lost.** A HEIC

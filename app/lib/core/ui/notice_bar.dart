@@ -43,7 +43,7 @@ class NoticeBar extends StatelessWidget {
   );
 
   /// **error** of whatever failed — a ViewModel's state, a call: its sentence
-  /// (`failure_text.dart`), an unknown error as a server error.
+  /// (`failure_text.dart`), an error that is not the server's as one of the device.
   factory NoticeBar.failure(
     BuildContext context, {
     required Object error,

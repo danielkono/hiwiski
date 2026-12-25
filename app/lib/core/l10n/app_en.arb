@@ -393,6 +393,7 @@
     }
   },
   "errorNetwork": "The server could not be reached.",
+  "errorDevice": "Something went wrong on this device. Try again, or restart the app.",
   "todoEmpty": "No lists yet. Create one first.",
   "todoNewList": "New list",
   "todoCounts": "{open} open · {done} done",
