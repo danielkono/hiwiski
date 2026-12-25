@@ -62,4 +62,17 @@ void main() {
       equals(FailureCodes.serverError),
     );
   });
+
+  // Shown as a server error, a failure of the local database sent everyone looking
+  // at the server.
+  test('what did not come from the server failed on the device', () {
+    expect(
+      HiwiskiFailure.from(StateError('database is locked')).code,
+      equals(FailureCodes.deviceError),
+    );
+    expect(
+      HiwiskiFailure.from(const FormatException('bad')).code,
+      equals(FailureCodes.deviceError),
+    );
+  });
 }

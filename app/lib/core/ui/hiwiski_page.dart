@@ -13,6 +13,7 @@ import 'loading_strip.dart';
 import 'notice_bar.dart';
 import 'page_header.dart';
 import 'pull_filter.dart';
+import 'retry_scope.dart';
 import 'tag_filter_bar.dart';
 
 /// The frame of every screen inside the app shell: loading strip, header, sync
@@ -45,8 +46,8 @@ class HiwiskiPage extends StatelessWidget {
       bodyUnderHeader = false,
       _withContent = false;
 
-  /// The screen whose state failed: header and the error line, with "Retry" when
-  /// [onRetry] is given.
+  /// The screen whose state failed: header and the error line, with "Try again" —
+  /// [onRetry], or the app's for whatever failed (`RetryScope`).
   HiwiskiPage.error({
     super.key,
     required this.header,
@@ -345,7 +346,11 @@ class _Failed extends StatelessWidget {
     alignment: Alignment.topCenter,
     child: Padding(
       padding: Breakpoint.of(context).pagePadding,
-      child: NoticeBar.failure(context, error: error, onRetry: onRetry),
+      child: NoticeBar.failure(
+        context,
+        error: error,
+        onRetry: onRetry ?? RetryScope.maybeOf(context),
+      ),
     ),
   );
 }

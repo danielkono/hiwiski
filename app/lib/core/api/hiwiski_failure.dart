@@ -104,6 +104,11 @@ abstract final class FailureCodes {
 
   static const serverError = 'server.error';
 
+  /// Set by the app, not the server: something failed on this device — the local
+  /// database, the app itself. Shown as a server error, it sent everyone looking at
+  /// the server while the cause was on the phone.
+  static const deviceError = 'device.error';
+
   /// The request as a whole: unreadable or too many mutations (`400`), too large a
   /// body (`413`).
   static const requestInvalid = 'request.invalid';
@@ -176,11 +181,12 @@ class HiwiskiFailure implements Exception {
     return code != null && (code >= 500 || code == 429 || code == 408);
   }
 
-  /// Turns a Dio exception into the error the UI shows.
+  /// Turns a Dio exception into the error the UI shows; anything else failed on the
+  /// device.
   factory HiwiskiFailure.from(Object error) {
     if (error is HiwiskiFailure) return error;
     if (error is! DioException) {
-      return const HiwiskiFailure(code: FailureCodes.serverError);
+      return const HiwiskiFailure(code: FailureCodes.deviceError);
     }
     switch (error.type) {
       case .connectionError:

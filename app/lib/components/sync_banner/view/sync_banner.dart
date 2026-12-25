@@ -9,6 +9,7 @@ import '../../../core/theme/hiwiski_metrics.dart';
 import '../../../core/theme/hiwiski_symbols.dart';
 import '../../../core/ui/history_field_label.dart';
 import '../../../core/ui/notice_bar.dart';
+import '../../../core/ui/retry_scope.dart';
 import '../../../core/ui/scene_frame.dart';
 import '../../../core/ui/hiwiski_sheet.dart';
 import '../../../core/ui/ui_keys.dart';
@@ -40,7 +41,11 @@ class SyncBanner extends ConsumerWidget {
         loading: () => const SizedBox.shrink(),
         error: (error, _) => Padding(
           padding: padding ?? .zero,
-          child: NoticeBar.failure(context, error: error),
+          child: NoticeBar.failure(
+            context,
+            error: error,
+            onRetry: RetryScope.maybeOf(context),
+          ),
         ),
         data: (state) =>
             _Banner(padding: padding, state: state, onPinboard: onPinboard),

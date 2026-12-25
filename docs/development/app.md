@@ -185,6 +185,13 @@ return ChecklistState(list: row, items: await items, level: level);
   `ProviderScope` and `ProviderContainer`, tests included). Riverpod 3 keeps a failed
   provider *loading* for about forty seconds while it retries, and `when` showed the
   loading strip instead of the error.
+- **What failed is asked again on the app's terms** (`FailedProviders` in
+  `app/failed_providers.dart`, the app's observer): when the app comes back to the
+  foreground, after a sync that reached the server, and with *Try again* on every
+  screen's error — `HiwiskiPage.error` takes the app's retry (`RetryScope`) when the
+  screen gives none. Only failed providers are rebuilt. A provider over the local
+  database otherwise runs again only when a table it reads changes, and a failure that
+  had passed stayed on the screen until the app was restarted.
 - `ref.onDispose` inside `build()` fires on every rebuild; hold what must outlive a
   rebuild in a provider of its own (`tagFilterHoldProvider`).
 - An `autoDispose` ViewModel that is only `ref.read` is disposed after the call: take its
@@ -275,7 +282,10 @@ has it. A step that adds a column to a table a release has checks first whether 
 column is there (`PRAGMA table_info`): a step can be half done — the background sync
 opens the file through a connection of its own and may be stopped mid-upgrade, or
 upgrade at the same moment as the app — and every start after it failed on "duplicate
-column name". Every table that goes through sync has the
+column name". A connection that fails to open is replaced by the next query
+(`core/db/reopening_executor.dart`): Drift keeps the failure of an open — a migration
+step that threw, the file locked by the other connection — and answers every later
+query on that connection with it. Every table that goes through sync has the
 standard columns (`id`, `ownerId`, `version`, deleted flag) and a codec entry.
 
 ## Navigation
