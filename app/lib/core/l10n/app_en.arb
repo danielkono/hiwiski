@@ -302,6 +302,25 @@
   "todoNoListYet": "No list yet — create one under Tasks first.",
   "stateLoading": "Loading",
   "stateOffline": "Offline. Syncing is pending.",
+  "noticeOlderServer": "The server runs version {server}, this app {app}. Some things only work once the server is updated.",
+  "@noticeOlderServer": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      },
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeAppTooOld": "This app is too old for the server, which needs version {version} or later. Update the app.",
+  "@noticeAppTooOld": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "stateOfflineWeb": "No connection to the server. If you close the tab, your changes are lost.",
   "stateReadOnlyShared": "Shared with you to read. Only the owner and those who may write change it.",
   "conflictTitle": "Conflict: {field}",

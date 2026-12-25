@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -8,6 +9,7 @@ import '../../core/api/generated/export.dart' show Member;
 import '../../core/common/build_flavor.dart';
 import '../../core/common/wire.dart';
 import '../../core/sync/sync_status.dart';
+import '../../domain/common/release_version.dart';
 import '../../domain/links/link_index.dart';
 import '../../domain/sync/sync_items.dart';
 import '../../domain/todo/kanban.dart';
@@ -17,7 +19,7 @@ import '../../domain/wiki/pinboard.dart';
 part 'sync_banner_view_model.g.dart';
 
 /// What the banner above every page says: offline, stuck changes, conflicts, a newer
-/// web app.
+/// web app, an app or a server behind the other.
 @immutable
 class const SyncBannerState({
   required final SyncStatus status,
@@ -47,8 +49,21 @@ class const SyncBannerState({
   /// element shows: its address names a member, whom the link index does not know.
   final Map<String, String> members = const {},
 
-  /// The public demo: every page says that nothing is kept.
+  /// The public demo: every page says that nothing is kept — until the member closes
+  /// it for this page load.
   final bool demo = false,
+
+  /// Offline, and the notice not closed for this time offline.
+  final bool offline = false,
+
+  /// The server's version where it is older than this app and its notice was not
+  /// closed for that version; [appVersion] says what the app is.
+  final String? olderServer,
+  final String appVersion = '',
+
+  /// The version the server needs at least, where this app is older — not to be
+  /// closed: the app has to be updated.
+  final String? requiredApp,
 
   /// What a backup restore left behind on this device, waiting to be brought back.
   final int leftBehind = 0,
@@ -75,6 +90,10 @@ Stream<List<LeftBehindItem>> _leftBehind(Ref ref) =>
     ref.watch(syncRepositoryProvider).watchLeftBehind();
 
 @riverpod
+Future<({String version, String build})> _appVersion(Ref ref) =>
+    ref.watch(appInfoRepositoryProvider).version();
+
+@riverpod
 class SyncBannerViewModel extends _$SyncBannerViewModel {
   @override
   Future<SyncBannerState> build() async {
@@ -84,6 +103,13 @@ class SyncBannerViewModel extends _$SyncBannerViewModel {
     final todos = ref.read(todoRepositoryProvider);
     // Decorates the banner: not waited for.
     final leftBehind = ref.watch(_leftBehindProvider).value?.length ?? 0;
+    final dismissed = ref.watch(noticesProvider);
+    final handshake = ref.watch(sessionProvider.select((s) => s.handshake));
+    final appVersion = ref.watch(_appVersionProvider).value?.version ?? '';
+    final olderServer = olderServerVersion(
+      app: appVersion,
+      server: handshake?.serverVersion,
+    );
     final groups = groupConflicts(await ref.watch(_conflictsProvider.future));
     final conflicts = [for (final group in groups) group.first];
     final boards = <String, List<KanbanColumn>>{};
@@ -123,7 +149,14 @@ class SyncBannerViewModel extends _$SyncBannerViewModel {
           }
         : const <String, String>{};
     return SyncBannerState(
-      demo: BuildFlavor.demo,
+      demo: BuildFlavor.demo && !dismissed.demo,
+      offline: !status.online && !dismissed.offline,
+      olderServer: olderServer == dismissed.olderServer ? null : olderServer,
+      appVersion: appVersion,
+      requiredApp: requiredAppVersion(
+        app: appVersion,
+        minimum: handshake?.minClientVersion,
+      ),
       status: status,
       conflicts: conflicts,
       webUpdate: webUpdate,
@@ -140,6 +173,21 @@ class SyncBannerViewModel extends _$SyncBannerViewModel {
   }
 
   void reload() => ref.read(webUpdateStoreProvider).reload();
+
+  /// Closes the offline notice until the device has been online again.
+  Future<void> dismissOffline() =>
+      ref.read(noticeStoreProvider).dismissOffline();
+
+  /// Closes the notice of an older server for its version.
+  Future<void> dismissOlderServer() async {
+    final server = state.value?.olderServer;
+    if (server != null) {
+      await ref.read(noticeStoreProvider).dismissOlderServer(server);
+    }
+  }
+
+  /// Closes the demo's notice for this page load.
+  void dismissDemo() => ref.read(noticeStoreProvider).dismissDemo();
 
   /// "Apply anyway": the device's own discarded version goes out once more — with
   /// what is decided together with it.

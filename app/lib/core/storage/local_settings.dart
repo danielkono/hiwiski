@@ -51,6 +51,8 @@ class LocalSettings {
   static const _pinboardSizesKey = 'hiwiski.pinboard.sizes';
   static const _imagePreviewsKey = 'hiwiski.images.previews';
   static const _imageListKey = 'hiwiski.images.listed';
+  static const _offlineNoticeKey = 'hiwiski.notices.offline_closed';
+  static const _olderServerNoticeKey = 'hiwiski.notices.older_server_closed';
 
   static Future<LocalSettings> open() async =>
       LocalSettings(await SharedPreferences.getInstance());
@@ -269,6 +271,21 @@ class LocalSettings {
       await _preferences.setString(_imageListKey, value);
     }
   }
+
+  /// Whether the offline notice was closed while the device is still offline —
+  /// after a restart offline it stays closed (`NoticeStore`).
+  bool get offlineNoticeDismissed =>
+      _preferences.getBool(_offlineNoticeKey) ?? false;
+
+  Future<void> setOfflineNoticeDismissed(bool value) =>
+      _preferences.setBool(_offlineNoticeKey, value);
+
+  /// The server version whose "the server is older" notice was closed.
+  String? get olderServerNoticeDismissed =>
+      _preferences.getString(_olderServerNoticeKey);
+
+  Future<void> setOlderServerNoticeDismissed(String value) =>
+      _preferences.setString(_olderServerNoticeKey, value);
 
   Future<void> setPinboardSnap(bool value) =>
       _preferences.setBool(_pinboardSnapKey, value);

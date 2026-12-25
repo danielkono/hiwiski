@@ -181,6 +181,8 @@
   "todoNoListYet": "Noch keine Liste — leg zuerst unter Aufgaben eine an.",
   "stateLoading": "Lädt",
   "stateOffline": "Offline. Synchronisation steht noch aus.",
+  "noticeOlderServer": "Der Server läuft mit Version {server}, diese App mit {app}. Manches geht erst nach einem Update des Servers.",
+  "noticeAppTooOld": "Diese App ist zu alt für den Server. Er braucht mindestens Version {version}. Aktualisiere die App.",
   "stateOfflineWeb": "Keine Verbindung zum Server. Wenn du den Tab schließt, gehen deine Änderungen verloren.",
   "stateReadOnlyShared": "Mit dir zum Lesen geteilt. Ändern können nur der Besitzer und wer schreiben darf.",
   "conflictTitle": "Konflikt: {field}",
