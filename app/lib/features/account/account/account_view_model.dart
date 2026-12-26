@@ -17,6 +17,7 @@ import '../../../domain/tags/tag.dart';
 import '../../../domain/todo/todo_models.dart';
 import '../../../domain/wiki/wiki_models.dart';
 import '../../../domain/wiki/wiki_page.dart';
+import '../../../core/common/app_log.dart';
 
 part 'account_view_model.g.dart';
 
@@ -73,6 +74,10 @@ class const AccountState({
 
   /// Whether this device has home screen widgets to set up — phones and tablets.
   final bool homeWidgets = false,
+
+  /// This device's app log: whether it records, and for how long — `null` in the
+  /// demo, which keeps none.
+  final AppLogSettings? appLog,
 
   /// The operator's legal pages, for an instance open to the public.
   final LegalLinks legal = const LegalLinks(),
@@ -143,6 +148,7 @@ class AccountViewModel extends _$AccountViewModel {
       // The demo runs in the browser and has none; a phone has them with or without a
       // server.
       homeWidgets: ref.watch(homeWidgetRepositoryProvider).supported,
+      appLog: BuildFlavor.demo ? null : ref.watch(appLogSettingsProvider),
       legal: .forInstance(
         notice: session.handshake?.legalNoticeUrl,
         privacy: session.handshake?.privacyUrl,
@@ -211,7 +217,7 @@ class AccountViewModel extends _$AccountViewModel {
       await ref.read(mediaRepositoryProvider).carryOver();
     } on Object catch (error) {
       // Offline or refused: the confirmation names what still waits.
-      debugPrint('hiwiski: images before sign-out not uploaded: $error');
+      AppLog.warning('images before sign-out not uploaded', error);
     }
     return sync.watchPendingCount().first;
   }
@@ -221,8 +227,12 @@ class AccountViewModel extends _$AccountViewModel {
   Future<void> signOut({bool synced = false}) =>
       ref.read(sessionStoreProvider).signOut(synced: synced);
 
-  /// Without a server: the member made on this device and all their data go.
-  Future<void> discardLocal() => ref.read(sessionStoreProvider).discardLocal();
+  /// Without a server: the member made on this device and all their data go — and
+  /// the app log with them: everything of this device is deleted.
+  Future<void> discardLocal() async {
+    await ref.read(sessionStoreProvider).discardLocal();
+    await ref.read(appLogStoreProvider).clear();
+  }
 
   /// The demo begins anew.
   Future<void> resetDemo() => ref.read(demoProvider).reset();

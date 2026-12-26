@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 import 'dart:convert';
 
 import '../../core/api/generated/export.dart';
@@ -11,6 +9,7 @@ import '../../core/sync/sync_engine.dart';
 import '../../domain/common/item_ref.dart';
 import '../query.dart';
 import '../../domain/access/offline_shares.dart';
+import '../../core/common/app_log.dart';
 
 /// Shares — over REST, and offline from what was seen last.
 ///
@@ -149,7 +148,7 @@ class AccessRepository {
       await _sync.syncNow();
     } on HiwiskiFailure catch (failure) {
       // The run reports itself in the sync banner; the shares keep waiting.
-      debugPrint('hiwiski: shares wait for the next sync: $failure');
+      AppLog.warning('shares wait for the next sync', failure);
     }
   }
 }

@@ -120,6 +120,14 @@ docs/releasing.md).
   version. An app older than the server needs says so on every page and asks to be
   updated — the server's `HIWISKI_MIN_CLIENT_VERSION`, which the app did not check
   until now.
+- **An app log, for when something goes wrong.** *Account → Diagnostics → App log*
+  records on the device what the app does — errors, warnings, pages opened, changes
+  saved, syncs, requests to the server, the app's start and background runs — for as
+  long as chosen, from 15 minutes to 7 days, and only the kinds chosen. It is off until
+  switched on, never holds what lists, pages or events say, names, passwords or the
+  server's address, and leaves the device only when exported from its page. An error
+  of the device names a reference that is also in the log, and *Details* opens its
+  entry. A sign-out keeps the log; *Delete the log* removes it.
 
 ### Changed
 

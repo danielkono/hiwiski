@@ -9,8 +9,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../core/common/app_log.dart';
 import '../core/platform/device_time_zone.dart';
 import '../core/storage/local_settings.dart';
+import 'app_log.dart';
 import 'background_sync.dart';
 import 'data_providers.dart';
 import 'repositories.dart';
@@ -111,7 +113,7 @@ Future<void> _answer(
         await sync();
       } catch (error) {
         // The app reports its own failures; the background run only needs the end.
-        debugPrint('hiwiski: background sync failed: $error');
+        AppLog.warning('background sync failed', error);
       }
       reply.send(true);
     case _caughtUp:
@@ -166,11 +168,20 @@ Future<bool> runBackgroundSync() async {
     LocalSettings.open(),
     loadDeviceTimeZone(),
   ).wait;
+  // Its own segments of the same log, marked as the background's.
+  final log = await openAppLog(
+    settings,
+    engine: .background,
+    timeZone: timeZone,
+  );
+  AppLog.app(_runStarted);
   final container = ProviderContainer(
     retry: noRetry,
+    observers: [_BackgroundFailures()],
     overrides: [
       localSettingsProvider.overrideWithValue(settings),
       deviceTimeZoneProvider.overrideWithValue(timeZone),
+      appLogRecorderProvider.overrideWithValue(log),
       // The last confirmed session, without the handshake on start: the sync itself
       // signs out on a 401.
       sessionHandshakeOnStartProvider.overrideWithValue(false),
@@ -184,6 +195,7 @@ Future<bool> runBackgroundSync() async {
     if (container.read(sessionProvider).member == null ||
         await container.read(tokenStoreProvider).read() == null) {
       await Workmanager().cancelByUniqueName(_task);
+      AppLog.app(_runSkipped);
       return true;
     }
     await container.read(syncRepositoryProvider).syncNow();
@@ -197,17 +209,46 @@ Future<bool> runBackgroundSync() async {
             Platform.isIOS ? _thumbnailsIos : _thumbnailsAndroid,
           ),
         );
+    AppLog.app(_runDone, {_took: clock.now().difference(started)});
     return true;
-  } catch (_) {
+  } catch (error, stack) {
+    AppLog.error(_runFailed, error, stack, {
+      _took: clock.now().difference(started),
+    });
     return false;
   } finally {
     container.dispose();
+    // iOS may end the process as soon as the run returns.
+    await log.flush();
+    AppLog.attach(null);
     IsolateNameServer.removePortNameMapping(_backgroundPort);
     await pings.cancel();
     port.close();
     // If the app came up meanwhile, it waited for this run.
     IsolateNameServer.lookupPortByName(_foregroundPort)?.send(_caughtUp);
   }
+}
+
+const _runStarted = 'background.started';
+const _runSkipped = 'background.nobody_signed_in';
+const _runDone = 'background.done';
+const _runFailed = 'background run failed';
+const _took = 'ms';
+
+/// The background run's failed providers, into its log: it has no screen that would
+/// show them.
+final class _BackgroundFailures extends ProviderObserver {
+  @override
+  void providerDidFail(
+    ProviderObserverContext context,
+    Object error,
+    StackTrace stackTrace,
+  ) => AppLog.error(_providerFailed, error, stackTrace, {
+    _provider: context.provider.name ?? context.provider.runtimeType,
+  });
+
+  static const _providerFailed = 'provider failed';
+  static const _provider = 'provider';
 }
 
 /// Schedules the reminders from what the run just pulled. The running app does that
@@ -223,7 +264,7 @@ Future<void> _rescheduleReminders(ProviderContainer container) async {
     await initializeDateFormatting();
     await container.read(reminderRepositoryProvider).rescheduleOnce();
   } on Object catch (error) {
-    debugPrint('hiwiski: reminders not rescheduled in the background: $error');
+    AppLog.warning('reminders not rescheduled in the background', error);
   }
 }
 

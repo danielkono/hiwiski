@@ -8,6 +8,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../common/app_names.dart';
 import 'reminder_scheduler.dart';
+import '../common/app_log.dart';
 
 ReminderScheduler createPlatformScheduler() => LocalNotificationScheduler();
 
@@ -89,7 +90,9 @@ class LocalNotificationScheduler implements ReminderScheduler {
         // One refused reminder must not cost the rest. It used to end the loop, after
         // the old ones had already been cancelled: no reminders until the next run.
         if (kDebugMode) {
-          debugPrint('hiwiski: reminder ${reminder.id} not scheduled: $error');
+          AppLog.warning('reminder not scheduled', error, null, {
+            'reminder': reminder.id,
+          });
         }
       }
     }

@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 
+import '../common/app_log.dart';
 import '../storage/token_store.dart';
 import 'hiwiski_failure.dart';
 import 'generated/export.dart';
@@ -36,9 +38,78 @@ class HiwiskiApi {
       InterceptorsWrapper(
         onRequest: (options, handler) =>
             unawaited(_authorize(options, handler)),
+        onResponse: (response, handler) {
+          _record(
+            response.requestOptions,
+            status: response.statusCode,
+            correlationId: response.headers.value(_correlationHeader),
+          );
+          handler.next(response);
+        },
+        onError: (error, handler) {
+          _record(
+            error.requestOptions,
+            status: error.response?.statusCode,
+            correlationId: error.response?.headers.value(_correlationHeader),
+            failure: error.type,
+          );
+          handler.next(error);
+        },
       ),
     );
   }
+
+  static const _correlationHeader = 'X-Correlation-Id';
+  static const _startedKey = 'hiwiski.started';
+
+  /// Every request into the app log: its method and the pattern of its path, how it
+  /// ended and how long it took — never the address, a query or a body.
+  static void _record(
+    RequestOptions options, {
+    required int? status,
+    required String? correlationId,
+    DioExceptionType? failure,
+  }) {
+    if (!AppLog.records(.network)) return;
+    final started = options.extra[_startedKey];
+    AppLog.network(_request, {
+      _method: options.method,
+      _path: pathPattern(options.uri.path),
+      _status: ?status,
+      _failure: ?failure,
+      if (started is DateTime) _took: clock.now().difference(started),
+      _correlation: ?correlationId,
+    });
+  }
+
+  static const _request = 'http.request';
+  static const _method = 'method';
+  static const _path = 'path';
+  static const _status = 'status';
+  static const _failure = 'failure';
+  static const _took = 'ms';
+  static const _correlation = 'correlation';
+
+  /// A request's path without what it carries: an id, an invitation code, the wall
+  /// tablet's token each become `{}`. Only lowercase words stay — the API's own —
+  /// and nothing after `invitations` or `boards`, where a code typed in lowercase
+  /// would pass for one.
+  static String pathPattern(String path) {
+    final segments = path.split('/');
+    return [
+      for (final (index, segment) in segments.indexed)
+        if (index > 0 && _secretAfter.contains(segments[index - 1]))
+          _placeholder
+        else if (_word.hasMatch(segment))
+          segment
+        else
+          _placeholder,
+    ].join('/');
+  }
+
+  static const _secretAfter = {'invitations', 'boards'};
+  static final _word = RegExp(r'^(?:[a-z]+(?:-[a-z]+)*|v\d+)?$');
+  static const _placeholder = '{}';
 
   final Dio _dio;
   final TokenStore tokens;
@@ -67,6 +138,7 @@ class HiwiskiApi {
     // A backup writes, a restore migrates and swaps, an archive goes up or down: on a
     // small server with years of photos that takes minutes, not the twenty seconds
     // a call is given.
+    options.extra[_startedKey] = clock.now();
     if (_backupPaths.any(options.path.startsWith)) {
       options
         ..receiveTimeout = Duration.zero
@@ -164,6 +236,8 @@ class HiwiskiApi {
   /// Images on pages and recipes — by hand, see [ImageClient].
   ImageClient get images => .new(_dio);
 
+  static const _callFailed = 'call failed on the device';
+
   /// Runs a call and translates every error into a [HiwiskiFailure].
   ///
   /// That way no call site has a `catch (DioException)` — and none forgets it.
@@ -171,6 +245,11 @@ class HiwiskiApi {
     try {
       return await call();
     } catch (error, stack) {
+      // What failed on this side — an answer that could not be read — is recorded
+      // here, where its stack still says where.
+      if (error is! DioException && error is! HiwiskiFailure) {
+        AppLog.error(_callFailed, error, stack);
+      }
       Error.throwWithStackTrace(HiwiskiFailure.from(error), stack);
     }
   }

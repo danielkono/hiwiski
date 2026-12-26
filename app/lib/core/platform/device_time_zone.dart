@@ -4,6 +4,7 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../common/wire.dart';
+import '../common/app_log.dart';
 
 /// Loads the zone database and reads the device's zone.
 ///
@@ -20,7 +21,7 @@ Future<String> loadDeviceTimeZone() async {
     return name.identifier;
   } on Object catch (_) {
     if (kDebugMode) {
-      debugPrint('hiwiski: local time zone unavailable, falling back to UTC');
+      AppLog.warning('local time zone unavailable, falling back to UTC');
     }
     return utcTimeZone;
   }

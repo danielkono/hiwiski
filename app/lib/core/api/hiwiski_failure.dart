@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+import '../common/app_log.dart';
 import '../common/sync_limits.dart';
 
 /// The error codes the client reacts to; the full list is in the
@@ -167,6 +168,9 @@ class HiwiskiFailure implements Exception {
 
   final String code;
   final Map<String, String> params;
+
+  /// The server's id of the request — or, for a [FailureCodes.deviceError], the
+  /// app log's reference to its entry. Either way what the error's text names.
   final String? correlationId;
   final int? status;
 
@@ -182,11 +186,15 @@ class HiwiskiFailure implements Exception {
   }
 
   /// Turns a Dio exception into the error the UI shows; anything else failed on the
-  /// device.
+  /// device. That one carries the app log's reference to it, as [correlationId]:
+  /// recorded where it happened, or here — and none while the log is off.
   factory HiwiskiFailure.from(Object error) {
     if (error is HiwiskiFailure) return error;
     if (error is! DioException) {
-      return const HiwiskiFailure(code: FailureCodes.deviceError);
+      return HiwiskiFailure(
+        code: FailureCodes.deviceError,
+        correlationId: AppLog.referenceOf(error),
+      );
     }
     switch (error.type) {
       case .connectionError:

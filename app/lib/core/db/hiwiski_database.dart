@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../common/wire.dart';
 import 'connection.dart';
 import 'tables.dart';
+import '../common/app_log.dart';
 
 part 'hiwiski_database.drift.dart';
 
@@ -57,12 +58,22 @@ class HiwiskiDatabase extends _$HiwiskiDatabase {
   ///
   /// 20: a pinboard's elements and connections.
   /// 21: the pinboard a board shows instead of its tiles.
+  /// The schema this app writes — named in the app log's header.
+  static const currentSchema = 23;
+
+  static const _migrating = 'database.migrating';
+  static const _opened = 'database.opened';
+  static const _from = 'from';
+  static const _to = 'to';
+  static const _created = 'created';
+
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => currentSchema;
 
   @override
   MigrationStrategy get migration => .new(
     onUpgrade: (m, from, to) async {
+      AppLog.app(_migrating, {_from: from, _to: to});
       // Locally, too, we migrate instead of recreating. Whoever has had the app on
       // their device for a while may have unsaved work sitting there; a `deleteAndRecreate`
       // would be the cheapest path and the most expensive bug. The steps go here, one
@@ -94,6 +105,11 @@ class HiwiskiDatabase extends _$HiwiskiDatabase {
       await requestSnapshot();
     },
     beforeOpen: (details) async {
+      AppLog.app(_opened, {
+        _from: details.versionBefore,
+        _to: details.versionNow,
+        _created: details.wasCreated,
+      });
       // Without this the foreign keys do not apply, and a deleted list would leave
       // its tasks orphaned.
       await customStatement(_foreignKeysOn);

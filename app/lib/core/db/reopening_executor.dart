@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:drift/backends.dart';
 import 'package:flutter/foundation.dart';
 
+import '../common/app_log.dart';
+
 /// Opens a connection to the database file.
 typedef OpenExecutor = QueryExecutor Function();
 
@@ -40,14 +42,13 @@ class ReopeningExecutor extends QueryExecutor {
     final inner = _inner;
     try {
       return await inner.ensureOpen(user);
-    } catch (error) {
+    } catch (error, stack) {
       // Several queries wait for the same open and fail together: only the first
       // replaces the connection, the others would throw away the new one.
       if (!_closed && identical(inner, _inner)) {
-        debugPrint(
-          'hiwiski: database did not open (${error.runtimeType}), '
-          'the next query opens a new connection',
-        );
+        // The same error object reaches the screens; recorded here, with where it
+        // happened, they find its reference.
+        AppLog.error(_notOpened, error, stack, {_reopened: reopened + 1});
         reopened++;
         _inner = _open();
         unawaited(_closeQuietly(inner));
@@ -56,13 +57,16 @@ class ReopeningExecutor extends QueryExecutor {
     }
   }
 
+  static const _notOpened = 'database did not open';
+  static const _reopened = 'reopened';
+
   /// A connection that never opened may fail its close as well; it is gone either
   /// way.
   static Future<void> _closeQuietly(QueryExecutor executor) async {
     try {
       await executor.close();
     } on Object catch (error) {
-      debugPrint('hiwiski: dropped database connection did not close: $error');
+      AppLog.warning('dropped database connection did not close', error);
     }
   }
 

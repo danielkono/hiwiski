@@ -37,4 +37,16 @@ abstract final class AccountKeys {
   static const demoResetConfirm = ValueKey('demo-reset-confirm');
   static const legalNotice = ValueKey('legal-notice');
   static const legalPrivacy = ValueKey('legal-privacy');
+
+  static const appLog = ValueKey('account-app-log');
+  static const appLogRecord = ValueKey('app-log-record');
+  static const appLogShow = ValueKey('app-log-show');
+  static const appLogDelete = ValueKey('app-log-delete');
+  static const appLogDeleteConfirm = ValueKey('app-log-delete-confirm');
+  static const appLogExport = ValueKey('app-log-export');
+  static const appLogMarked = ValueKey('app-log-marked');
+
+  /// The switch for one kind of entry.
+  static ValueKey<String> appLogKind(String kind) => .new('$_appLogKind$kind');
+  static const _appLogKind = 'app-log-kind-';
 }

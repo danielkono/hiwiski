@@ -598,12 +598,15 @@ An error is a **code with parameters**, never a finished sentence:
 
 The client translates the code through its ARB files. What failed on the device —
 the local database, the app itself — is the app's own `device.error`, never shown as
-the server's. HTTP status by meaning: `400`
+the server's; while the app log records, it names the reference of its entry there and
+leads to it. HTTP status by meaning: `400`
 invalid, `401` not signed in, `403` not allowed, `404` not there **or not visible** (the
 same answer — `403` would confirm existence), `409` conflict, `413` too large, `429` too
 often. Every request has a correlation id, also in the error, so "error 8f3c" can be
 found in the log.
 
 Logs and console output are English, structured, on stdout, and contain ids but never
-content or personal data. There is no telemetry; the app keeps its own log locally,
-and the member can export it.
+content or personal data. There is no telemetry. The app keeps a log of its own on the
+device — off until the member switches it on, for as long as they chose, and only
+what they chose to record; they look at it, export it and delete it themselves
+(`docs/development/app.md`, "The app log").

@@ -12,6 +12,7 @@ import '../../domain/session/session_state.dart';
 import '../preferences/preferences_store.dart';
 import '../store.dart';
 import 'session_repository.dart';
+import '../../core/common/app_log.dart';
 
 /// The sync as the session needs it: one last run before signing out, and a stop
 /// before the device is cleared.
@@ -96,7 +97,7 @@ class SessionStore extends Store<SessionState> {
     } on Object catch (error) {
       // Unreachable for a moment: the next check asks again. Never the restore's
       // failure — the restore itself said how it went.
-      debugPrint('hiwiski: restore check failed: $error');
+      AppLog.warning('restore check failed', error);
     }
   }
 
@@ -351,7 +352,7 @@ class SessionStore extends Store<SessionState> {
     try {
       await _repository.compactLocal();
     } on Object catch (error) {
-      debugPrint('hiwiski: outbox not compacted: $error');
+      AppLog.warning('outbox not compacted', error);
     }
   }
 
@@ -432,7 +433,7 @@ class SessionStore extends Store<SessionState> {
       await _reminders.leave(keep: keep);
     } on Object catch (failure) {
       // Reminders that cannot be removed do not hold up clearing the device.
-      debugPrint('hiwiski: reminders not removed: $failure');
+      AppLog.warning('reminders not removed', failure);
     }
   }
 
@@ -449,7 +450,7 @@ class SessionStore extends Store<SessionState> {
         await _repository.logout();
       } on HiwiskiFailure catch (failure) {
         // Unreachable: forgetting the server must not depend on it.
-        debugPrint('hiwiski: logout not reported to the server: $failure');
+        AppLog.warning('logout not reported to the server', failure);
       }
     }
     await _sync.stop();
@@ -587,7 +588,7 @@ class SessionStore extends Store<SessionState> {
     } on HiwiskiFailure catch (failure) {
       // Unreachable: the device is signed out all the same. It stays in the
       // family's device list until someone removes it there.
-      debugPrint('hiwiski: logout not reported to the server: $failure');
+      AppLog.warning('logout not reported to the server', failure);
     }
   }
 
@@ -606,14 +607,14 @@ class SessionStore extends Store<SessionState> {
       // Offline, rejected, or broken on this side — the confirmation said what gets
       // lost then. Any failure: one that was not the server's used to stop the
       // sign-out itself, and the member could not sign out at all.
-      debugPrint('hiwiski: last sync before sign-out failed: $failure');
+      AppLog.warning('last sync before sign-out failed', failure);
     }
     String? token;
     try {
       token = await _repository.token();
     } on Object catch (failure) {
       // An unreadable token only means the server is not told.
-      debugPrint('hiwiski: token not readable for the logout: $failure');
+      AppLog.warning('token not readable for the logout', failure);
     }
     // End the session first, then clear: without a member no sync starts any more,
     // and one still running is stopped and waited for — otherwise its answers would
@@ -682,7 +683,7 @@ class SessionStore extends Store<SessionState> {
     try {
       await _sync.syncLast();
     } on Object catch (failure) {
-      debugPrint('hiwiski: sync before sign-out failed: $failure');
+      AppLog.warning('sync before sign-out failed', failure);
     }
   }
 

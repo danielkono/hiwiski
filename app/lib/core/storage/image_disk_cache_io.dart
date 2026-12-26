@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../common/app_names.dart';
+import '../common/app_log.dart';
 
 const _directory = 'hiwiski-images';
 
@@ -44,7 +45,7 @@ Future<void> write(String key, Uint8List bytes) async {
       if (await partial.exists()) await partial.delete();
     } on FileSystemException catch (error) {
       // Gone with a cleared cache.
-      debugPrint('hiwiski: partial image not removed: $error');
+      AppLog.warning('partial image not removed', error);
     }
   }
 }
@@ -58,7 +59,7 @@ Future<void> removeWhere(bool Function(String key) test) async {
         await entity.delete();
       } on FileSystemException catch (error) {
         // Gone meanwhile — with a cleared cache, say.
-        debugPrint('hiwiski: cached image not removed: $error');
+        AppLog.warning('cached image not removed', error);
       }
     }
   }

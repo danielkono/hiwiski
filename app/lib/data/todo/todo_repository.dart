@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../core/common/wire.dart';
 import '../../core/db/hiwiski_database.dart';
@@ -13,6 +12,7 @@ import '../../domain/common/change.dart';
 import '../../domain/todo/kanban.dart';
 import '../../domain/todo/todo_items.dart';
 import '../../domain/todo/todo_models.dart';
+import '../../core/common/app_log.dart';
 
 /// Lists and tasks — **always against the local database**.
 ///
@@ -689,7 +689,7 @@ class TodoRepository {
         await deleteTodo(current.toDomain());
       }
     } catch (error) {
-      debugPrint('hiwiski: deleting a task failed: $error');
+      AppLog.warning('deleting a task failed', error);
     } finally {
       _pendingChanged();
     }

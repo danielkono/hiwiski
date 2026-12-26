@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../common/app_log.dart';
 import '../common/app_names.dart';
 import '../common/build_flavor.dart';
 import '../common/ids.dart';
@@ -53,6 +54,9 @@ class LocalSettings {
   static const _imageListKey = 'hiwiski.images.listed';
   static const _offlineNoticeKey = 'hiwiski.notices.offline_closed';
   static const _olderServerNoticeKey = 'hiwiski.notices.older_server_closed';
+  static const _appLogEnabledKey = 'hiwiski.app_log.enabled';
+  static const _appLogRetentionKey = 'hiwiski.app_log.retention_minutes';
+  static const _appLogKindsKey = 'hiwiski.app_log.kinds';
 
   static Future<LocalSettings> open() async =>
       LocalSettings(await SharedPreferences.getInstance());
@@ -286,6 +290,34 @@ class LocalSettings {
 
   Future<void> setOlderServerNoticeDismissed(String value) =>
       _preferences.setString(_olderServerNoticeKey, value);
+
+  /// What this device's app log records — off until the member switches it on. A
+  /// kind this app does not know, written by a newer one, is left out.
+  AppLogSettings get appLog {
+    const defaults = AppLogSettings();
+    final minutes = _preferences.getInt(_appLogRetentionKey);
+    final kinds = _preferences.getStringList(_appLogKindsKey);
+    return AppLogSettings(
+      enabled: _preferences.getBool(_appLogEnabledKey) ?? false,
+      retention: minutes == null
+          ? defaults.retention
+          : Duration(minutes: minutes),
+      kinds: kinds == null
+          ? defaults.kinds
+          : {
+              for (final kind in LogKind.values)
+                if (kinds.contains(kind.name)) kind,
+            },
+    );
+  }
+
+  Future<void> setAppLog(AppLogSettings value) async {
+    await _preferences.setBool(_appLogEnabledKey, value.enabled);
+    await _preferences.setInt(_appLogRetentionKey, value.retention.inMinutes);
+    await _preferences.setStringList(_appLogKindsKey, [
+      for (final kind in value.kinds) kind.name,
+    ]);
+  }
 
   Future<void> setPinboardSnap(bool value) =>
       _preferences.setBool(_pinboardSnapKey, value);

@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/common/app_log.dart';
+
 /// [bytes] drawn again as a PNG, its longer side at most [edge] — with its file
 /// ending; `null` when the device cannot read them.
 Future<({Uint8List bytes, String ending})?> redrawPicture(
@@ -13,7 +15,7 @@ Future<({Uint8List bytes, String ending})?> redrawPicture(
   try {
     codec = await ui.instantiateImageCodec(bytes);
   } on Object catch (error) {
-    debugPrint('hiwiski: picture not redrawn: $error');
+    AppLog.warning('picture not redrawn', error);
     return null;
   }
   ui.Image? image;

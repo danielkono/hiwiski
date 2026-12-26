@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../data/media/media_repository.dart';
 import 'repositories.dart';
 import 'stores.dart';
+import '../core/common/app_log.dart';
 
 part 'carryover.g.dart';
 
@@ -43,7 +43,7 @@ void carryover(Ref ref) {
       }
     } on Object catch (error) {
       // Offline or refused: the next sync tries again.
-      debugPrint('hiwiski: carry-over not finished: $error');
+      AppLog.warning('carry-over not finished', error);
     } finally {
       running = false;
     }

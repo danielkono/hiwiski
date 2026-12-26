@@ -288,6 +288,48 @@ step that threw, the file locked by the other connection — and answers every l
 query on that connection with it. Every table that goes through sync has the
 standard columns (`id`, `ownerId`, `version`, deleted flag) and a codec entry.
 
+## The app log
+
+A log of what the app does, kept on the device to find out what went wrong — **off
+until the member switches it on** (Account › Diagnostics › App log). They choose how far
+back it reaches (15 minutes to 7 days) and which kinds it records: errors, warnings,
+what they do, the sync, requests to the server, the app itself. They look at the
+entries, export them through the system's save dialog — exactly the lines the page
+shows — and delete them. It is not synced; a sign-out keeps it, deleting everything
+on a device used without a server deletes it too. The demo keeps none; in the browser
+it lives in memory and goes with the tab.
+
+- **Reported from every layer through `AppLog`** (`core/common/app_log.dart`): `error`,
+  `warning`, `action`, `sync`, `network`, `app`. Without a sink attached every call is a
+  null check. `AppLog.warning` also prints to the console, as `debugPrint('hiwiski: …')`
+  did; the lint `no_string_literals` takes its arguments as log lines.
+- **No content, ever.** An event names what happened in fixed English words; its fields
+  are ids, counts, codes, enums, durations — any other object is written as its type's
+  name (`safeValue` in `core/storage/log_privacy.dart`). A page is logged by its route
+  pattern (`/tasks/list/:listId`), a dialog by its route's type, a change by entity
+  type, id, operation and field names, a request by method, path pattern (every id,
+  code and token becomes `{}`), status and duration, the server by its versions and the
+  kind of its address (`https-lan`). An exception keeps its type, its first line with
+  every quoted part, address, path and e-mail address replaced, and its stack; a
+  `HiwiskiFailure` its code and the names of its parameters, never their values.
+- **Written by `AppLogRecorder`** (`core/storage/app_log_recorder.dart`), opened in
+  `main()` and in each background run before anything else (`app/app_log.dart`). JSON
+  Lines (`core/common/log_record.dart`): `v`, `time` (UTC), `kind`, `event`, `engine`
+  (`app` or `background`), `start` (which start of the app), `seq`, and where they apply
+  `fields`, `ref` and `error`. Each start, and each time the log is switched on, begins
+  with an `app.start` entry: version, build, debug or release, platform, system, device
+  model (never its name), locale, time zone, local schema. Entries are buffered and
+  written every two seconds; an error at once; everything when the app goes to the
+  background. Each engine writes its own segment files in the app's support directory;
+  a segment older than the reach is deleted whole, and beyond 10 MB the oldest go first.
+- **An error on screen leads to its entry.** `FailedProviders`, the database, the sync,
+  a call that failed on the device and the uncaught-error hooks record an error with
+  its stack and get a short reference (a provider that failed for want of the server
+  is a warning: offline, every screen fails at once); the same error object shown again finds it
+  (`AppLog.referenceOf`, from `HiwiskiFailure.from`). The device error's text names the
+  reference, and its notice offers "Details" (`AppLogScope`), which opens the entries
+  with that one marked — or, while the log is off, its page.
+
 ## Navigation
 
 go_router with typed routes (`core/routing/routes.dart`, `app/router.dart`): a typo in a
