@@ -413,6 +413,84 @@
   },
   "errorNetwork": "The server could not be reached.",
   "errorDevice": "Something went wrong on this device. Try again, or restart the app.",
+  "errorDeviceReference": "Something went wrong on this device. Reference {reference}. Try again, or restart the app.",
+  "@errorDeviceReference": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "actionDetails": "Details",
+  "accountDiagnostics": "Diagnostics",
+  "appLogTitle": "App log",
+  "appLogOff": "Off",
+  "appLogRecord": "Record the app log",
+  "appLogRecordHint": "Records what the app does on this device, to find out what went wrong: errors, pages opened, syncs, requests to the server. Never what your lists, pages or events say, no names, no passwords, not the server's address. It stays on this device until you export it.",
+  "appLogReach": "Keep entries for",
+  "appLogMinutes": "{count} min",
+  "@appLogMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appLogHours": "{count} h",
+  "@appLogHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appLogDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@appLogDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appLogKinds": "What is recorded",
+  "appLogKindError": "Errors",
+  "appLogKindErrorHint": "What failed, and where in the app.",
+  "appLogKindWarning": "Warnings",
+  "appLogKindWarningHint": "What went wrong and was handled, such as an image not stored.",
+  "appLogKindAction": "What you do",
+  "appLogKindActionHint": "Pages and dialogs opened, changes saved: which kind and which id, never what they say.",
+  "appLogKindSync": "Sync",
+  "appLogKindSyncHint": "When it runs, how it ends and how long it takes.",
+  "appLogKindNetwork": "Requests to the server",
+  "appLogKindNetworkHint": "Which call, its answer and how long it took.",
+  "appLogKindApp": "The app",
+  "appLogKindAppHint": "Its start and version, foreground and background, syncs in the background, the database on this device.",
+  "appLogShow": "Show entries",
+  "appLogDelete": "Delete the log",
+  "appLogDeleteTitle": "Delete the app log?",
+  "appLogDeleteBody": "Every entry on this device is deleted, those of syncs in the background too.",
+  "appLogDeleted": "App log deleted.",
+  "appLogEntriesTitle": "Log entries",
+  "appLogEmpty": "No entries yet.",
+  "appLogIsOff": "The app log is off. Switch it on, and what happens from then on is recorded.",
+  "appLogCount": "{count, plural, =1{1 entry, newest first.} other{{count} entries, newest first.}} An export contains exactly these.",
+  "@appLogCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appLogExport": "Export",
+  "appLogReference": "Reference {reference}",
+  "@appLogReference": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "appLogBackground": "Background",
   "todoEmpty": "No lists yet. Create one first.",
   "todoNewList": "New list",
   "todoCounts": "{open} open · {done} done",

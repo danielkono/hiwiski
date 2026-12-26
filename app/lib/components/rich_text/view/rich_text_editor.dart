@@ -12,6 +12,7 @@ import 'image_files.dart';
 import 'markdown_field.dart';
 import 'markdown_text_controller.dart';
 import 'markdown_toolbar.dart';
+import '../../../core/common/app_log.dart';
 
 /// Writing a text the way a wiki page is written: the bar above it — formatted or
 /// Markdown, headings, bold, lists, boxes, a link from the picker, images — and the
@@ -91,7 +92,7 @@ class _RichTextEditorState extends ConsumerState<RichTextEditor> {
     } on Object catch (error) {
       // Not the server's answer: a picture that could not be read. It used to end
       // the attempt without a word.
-      debugPrint('hiwiski: images not added: $error');
+      AppLog.warning('images not added', error);
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(l.wikiImagesFailed)));
     }

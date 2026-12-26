@@ -23,7 +23,8 @@ import 'package:analyzer/error/error.dart';
 /// - URIs in directives (`import`, `export`, `part`);
 /// - messages for developers: the positional arguments of an `Error` or
 ///   `Exception`, the message of an `assert`, log lines (`Logger`, `debugPrint`,
-///   `dart:developer`'s `log`), `toString()` -- prose, not a value anyone looks up;
+///   `dart:developer`'s `log`, the app's `AppLog`), `toString()` -- prose, not a
+///   value anyone looks up;
 /// - strings without a single letter: `''`, `', '`, `'\n'`, `'$a/$b'` are
 ///   separators and formatting, not values;
 /// - everything under `test/`: test data is data.
@@ -155,7 +156,11 @@ class _Visitor extends SimpleAstVisitor<void> {
         final library = element.library?.uri.toString() ?? '';
         return switch (element.enclosingElement) {
           InterfaceElement(:final name) =>
-            name == 'Logger' && library.startsWith('package:logging/'),
+            (name == 'Logger' && library.startsWith('package:logging/')) ||
+                // The app's own log: its event names and messages are prose
+                // for whoever reads the log, like a `debugPrint` line.
+                (name == 'AppLog' &&
+                    library.endsWith('/core/common/app_log.dart')),
           // `debugPrint` is a variable of function type, `log` a function.
           _ =>
             (element.name == 'debugPrint' &&

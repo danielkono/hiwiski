@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:drift/drift.dart';
 
 import '../../core/api/generated/models/aisle.dart';
@@ -14,6 +13,7 @@ import '../../core/db/hiwiski_database.dart';
 import '../../core/storage/local_settings.dart';
 import '../../domain/catalog/catalog_product.dart';
 import '../../domain/catalog/catalog_seed.dart';
+import '../../core/common/app_log.dart';
 
 /// The product catalogue and the shopping list's categories on the device.
 ///
@@ -80,7 +80,7 @@ class CatalogRepository {
       });
     } on Object catch (error) {
       // Offline or an old server: the last fetched catalogue is good enough.
-      debugPrint('hiwiski: catalogue not refreshed: $error');
+      AppLog.warning('catalogue not refreshed', error);
     }
   }
 

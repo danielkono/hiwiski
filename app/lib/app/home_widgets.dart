@@ -14,6 +14,7 @@ import '../domain/session/session_state.dart';
 import 'data_providers.dart';
 import 'repositories.dart';
 import 'stores.dart';
+import '../core/common/app_log.dart';
 
 part 'home_widgets.g.dart';
 
@@ -103,7 +104,7 @@ class _Publisher {
     _running = next.onError<Object>((error, _) {
       // A widget that is not redrawn keeps its last picture; the next change tries
       // again.
-      debugPrint('hiwiski: home screen widgets not updated: $error');
+      AppLog.warning('home screen widgets not updated', error);
     });
   }
 

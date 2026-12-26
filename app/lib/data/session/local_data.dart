@@ -1,5 +1,4 @@
 import 'package:clock/clock.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../core/api/generated/export.dart';
 import '../../core/common/wire.dart';
@@ -7,6 +6,7 @@ import '../../core/db/hiwiski_database.dart';
 import '../../core/storage/image_disk_cache.dart';
 import '../../core/storage/local_settings.dart';
 import '../../core/sync/local_takeover.dart';
+import '../../core/common/app_log.dart';
 
 /// **The data on a device belongs to exactly one member.**
 ///
@@ -164,7 +164,7 @@ class LocalData {
       await ImageDiskCache.clear();
     } catch (error) {
       // A cache that cannot be cleared does not hold up a session.
-      debugPrint('hiwiski: image cache not cleared: $error');
+      AppLog.warning('image cache not cleared', error);
     }
   }
 }

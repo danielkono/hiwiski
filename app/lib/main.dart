@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
+import 'app/app_log.dart';
 import 'app/background_sync.dart';
 import 'app/carryover.dart';
 import 'app/data_providers.dart';
@@ -18,12 +19,15 @@ import 'data/calendar/reminder_repository.dart';
 import 'app/repositories.dart';
 import 'app/router.dart';
 import 'app/stores.dart';
+import 'core/common/app_log.dart';
+import 'core/ui/app_log_scope.dart';
 import 'core/ui/keyboard_bar_room.dart';
 import 'core/ui/retry_scope.dart';
 import 'core/ui/tap_away_keyboard.dart';
 import 'core/common/app_names.dart';
 import 'core/common/build_flavor.dart';
 import 'core/l10n/generated/app_localizations.dart';
+import 'core/routing/routes.dart';
 import 'core/shell/restore_guard.dart';
 import 'core/platform/device_time_zone.dart';
 import 'core/platform/viewport.dart';
@@ -53,7 +57,8 @@ Future<void> main() async {
   // first frame: they run alongside, and a failure is only logged.
   unawaited(
     initializeBackgroundSync().onError<Object>(
-      (error, _) => debugPrint('hiwiski: background sync not set up: $error'),
+      (error, stack) =>
+          AppLog.warning('background sync not set up', error, stack),
     ),
   );
 
@@ -69,6 +74,10 @@ Future<void> main() async {
     SystemBars.enableEdgeToEdge(),
   ).wait;
 
+  // The app log before the app: what fails while it starts is what it is for.
+  final log = await openAppLog(settings, engine: .app, timeZone: timeZone);
+  recordUncaughtErrors();
+
   final failed = FailedProviders();
   runApp(
     ProviderScope(
@@ -77,6 +86,7 @@ Future<void> main() async {
       overrides: [
         localSettingsProvider.overrideWithValue(settings),
         deviceTimeZoneProvider.overrideWithValue(timeZone),
+        appLogRecorderProvider.overrideWithValue(log),
       ],
       child: HiwiskiApp(failed: failed),
     ),
@@ -115,11 +125,20 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
   /// the background.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    AppLog.app(_lifecycle, {_state: state});
+    // Written before the system may end the app without another word.
+    if (state == .hidden || state == .paused || state == .detached) {
+      // The recorder catches its own write failures; there is nothing to wait for.
+      unawaited(ref.read(appLogStoreProvider).flush());
+    }
     if (state == .resumed) {
       // Catching up reports through the sync banner.
       _catchUp().ignore();
     }
   }
+
+  static const _lifecycle = 'app.lifecycle';
+  static const _state = 'state';
 
   /// The sync a background run asks for in its place, and the reminders right after it.
   ///
@@ -159,7 +178,7 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
     try {
       await ref.read(demoProvider).start();
     } on Object catch (error) {
-      debugPrint('hiwiski: demo not started: $error');
+      AppLog.warning('demo not started', error);
     }
   }
 
@@ -271,7 +290,18 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
               child: RestoreGuard(
                 child: RetryScope(
                   onRetry: widget.failed.retry,
-                  child: child ?? const SizedBox.shrink(),
+                  // The demo keeps no log, and an error there leads nowhere.
+                  child: AppLogScope(
+                    onOpen: BuildFlavor.demo
+                        ? null
+                        : (reference) => router.go(
+                            reference == null
+                                ? const AppLogRoute().location
+                                : AppLogEntriesRoute(reference: reference)
+                                      .location,
+                          ),
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),

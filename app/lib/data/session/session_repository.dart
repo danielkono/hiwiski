@@ -12,6 +12,7 @@ import '../../core/storage/local_image_store.dart';
 import '../../core/storage/local_settings.dart';
 import '../../core/storage/token_store.dart';
 import 'local_data.dart';
+import '../../core/common/app_log.dart';
 
 /// A session this device confirmed before, with the handshake it came with.
 typedef RememberedSession = ({Session session, Handshake? handshake});
@@ -49,8 +50,25 @@ class SessionRepository {
   /// The address the client currently sends its calls to.
   String get baseUrl => _api.baseUrl;
 
-  Future<Handshake> handshake() =>
-      HiwiskiApi.run(() => _api.platform.getHandshake());
+  Future<Handshake> handshake() async {
+    final handshake = await HiwiskiApi.run(() => _api.platform.getHandshake());
+    // What the server is, and what kind of address it has — not the address.
+    AppLog.app(_handshake, {
+      _server: handshake.serverVersion,
+      _apiVersion: handshake.apiVersion,
+      _minClient: handshake.minClientVersion,
+      _setUp: handshake.setupCompleted,
+      _address: serverKind(_api.baseUrl),
+    });
+    return handshake;
+  }
+
+  static const _handshake = 'server.handshake';
+  static const _server = 'server';
+  static const _apiVersion = 'api';
+  static const _minClient = 'minClient';
+  static const _setUp = 'setUp';
+  static const _address = 'address';
 
   /// Connects to a server and remembers the address — only once the server has
   /// answered; a server that does not answer leaves the previous address in place.

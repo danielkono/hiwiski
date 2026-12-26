@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../core/common/app_log.dart';
 import '../data/calendar/calendar_day_store.dart';
+import '../data/diagnostics/app_log_store.dart';
 import '../data/home_widgets/home_widget_store.dart';
 import '../data/navigation/area_memory_store.dart';
 import '../data/notices/notice_store.dart';
@@ -245,6 +247,24 @@ class NoticesValue extends _$NoticesValue {
   @override
   DismissedNotices build() =>
       _follow(ref, ref.watch(noticeStoreProvider), (v) => state = v);
+}
+
+// --- App log ------------------------------------------------------------------
+
+@Riverpod(keepAlive: true)
+AppLogStore appLogStore(Ref ref) => _owned(
+  ref,
+  AppLogStore(
+    settings: ref.watch(localSettingsProvider),
+    recorder: ref.watch(appLogRecorderProvider),
+  ),
+);
+
+@Riverpod(keepAlive: true, name: 'appLogSettingsProvider')
+class AppLogSettingsValue extends _$AppLogSettingsValue {
+  @override
+  AppLogSettings build() =>
+      _follow(ref, ref.watch(appLogStoreProvider), (v) => state = v);
 }
 
 // --- Demo -----------------------------------------------------------------------

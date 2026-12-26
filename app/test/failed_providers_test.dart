@@ -2,6 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiwiski/app/data_providers.dart';
 import 'package:hiwiski/app/failed_providers.dart';
+import 'package:hiwiski/core/api/hiwiski_failure.dart';
+import 'package:hiwiski/core/common/app_log.dart';
+import 'package:hiwiski/core/storage/app_log_recorder.dart';
+import 'package:hiwiski/core/storage/log_files.dart';
 
 /// **A failure that passed does not stay on the screen.** What failed is asked again
 /// when the cause may be gone; what answered is left alone.
@@ -74,5 +78,46 @@ void main() {
     subscription.close();
     await container.pump();
     expect(failed.count, equals(0));
+  });
+
+  group('into the app log', () {
+    late AppLogRecorder log;
+
+    setUp(() {
+      log = AppLogRecorder(
+        files: MemoryLogFiles(),
+        engine: .app,
+        settings: const AppLogSettings(enabled: true),
+      );
+      AppLog.attach(log);
+    });
+    tearDown(() => AppLog.attach(null));
+
+    test('a failure goes in as an error, under the provider\'s name', () async {
+      final broken = FutureProvider<int>(
+        (ref) async => throw StateError('database is locked'),
+        name: 'todoListProvider',
+      );
+      container.listen(broken, (_, _) {});
+      await expectLater(container.read(broken.future), throwsStateError);
+
+      final entry = (await log.read()).single;
+      expect(entry.kind, equals('error'));
+      expect(entry.fields, equals({'provider': 'todoListProvider'}));
+      expect(entry.reference, isNotNull);
+    });
+
+    test('offline is a warning: everyday life, not a failure', () async {
+      final away = FutureProvider<int>(
+        (ref) async => throw const HiwiskiFailure.network(),
+      );
+      container.listen(away, (_, _) {});
+      await expectLater(
+        container.read(away.future),
+        throwsA(isA<HiwiskiFailure>()),
+      );
+
+      expect((await log.read()).single.kind, equals('warning'));
+    });
   });
 }

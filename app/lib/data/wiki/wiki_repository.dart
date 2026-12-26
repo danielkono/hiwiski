@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../core/api/generated/export.dart';
 import '../../core/api/hiwiski_api.dart';
@@ -13,6 +12,7 @@ import '../../core/sync/local_writes.dart';
 import '../../domain/wiki/comment.dart';
 import '../../domain/wiki/markdown_editing.dart';
 import '../../domain/wiki/wiki_page.dart';
+import '../../core/common/app_log.dart';
 
 /// Wiki pages and recipes — **always against the local database**.
 ///
@@ -510,7 +510,7 @@ class WikiRepository {
         await deleteComment(current.toDomain());
       }
     } catch (error) {
-      debugPrint('hiwiski: deleting a comment failed: $error');
+      AppLog.warning('deleting a comment failed', error);
     } finally {
       _pendingCommentsChanged();
     }

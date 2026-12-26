@@ -34,6 +34,7 @@ import 'page_body.dart';
 import 'page_kind.dart';
 import 'revision_view.dart';
 import 'text_length_notice.dart';
+import '../../../../core/common/app_log.dart';
 
 /// A wiki page: rendered Markdown, the comments below it, the info bar next to
 /// it.
@@ -229,7 +230,7 @@ class _PageScreenState extends ConsumerState<PageScreen> {
     } on Object catch (error) {
       // Not the server's answer: a picture that could not be read. It used to end
       // the attempt without a word.
-      debugPrint('hiwiski: images not added: $error');
+      AppLog.warning('images not added', error);
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(l.wikiImagesFailed)));
     }

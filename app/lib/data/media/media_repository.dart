@@ -15,6 +15,7 @@ import '../../core/sync/outbox.dart';
 import '../../domain/media/image_previews.dart';
 import '../../domain/media/image_unreachable.dart';
 import '../query.dart';
+import '../../core/common/app_log.dart';
 
 export '../../core/api/image_client.dart' show ImageOwnerTypes;
 export '../../domain/media/image_unreachable.dart';
@@ -191,7 +192,7 @@ class MediaRepository {
           ? null
           : await ImageDiskCache.read(_thumbnailKey(id, edge));
     } catch (error) {
-      debugPrint('hiwiski: image stand-in not read: $error');
+      AppLog.warning('image stand-in not read', error);
       return null;
     }
   }
@@ -238,7 +239,7 @@ class MediaRepository {
         }
       }
     } catch (error) {
-      debugPrint('hiwiski: image cache not read: $error');
+      AppLog.warning('image cache not read', error);
     }
     // Offline it could not come: said at once, instead of after a connection
     // timeout per image with a spinner meanwhile.
@@ -261,7 +262,7 @@ class MediaRepository {
     try {
       await ImageDiskCache.write(key, bytes);
     } catch (error) {
-      debugPrint('hiwiski: image cache not written: $error');
+      AppLog.warning('image cache not written', error);
     }
     return bytes;
   }
@@ -341,7 +342,7 @@ class MediaRepository {
       await ImageDiskCache.removeWhere(_isThumbnail);
       await _settings?.setImageList(null);
     } catch (error) {
-      debugPrint('hiwiski: thumbnails not removed: $error');
+      AppLog.warning('thumbnails not removed', error);
     }
   }
 
@@ -422,7 +423,7 @@ class MediaRepository {
         ).encode(),
       );
     } catch (error) {
-      debugPrint('hiwiski: thumbnails not kept: $error');
+      AppLog.warning('thumbnails not kept', error);
     }
   }
 
@@ -488,18 +489,22 @@ class MediaRepository {
         // is tried again on the next start, not with every sync.
         if (failure.code == FailureCodes.mediaQuotaExceeded ||
             failure.code == FailureCodes.mediaIdTaken) {
-          debugPrint('hiwiski: image ${image.id} waits for room: $failure');
+          AppLog.warning('image waits for room', failure, null, {
+            'image': image.id,
+          });
           _heldBack.add(image.id);
           continue;
         }
-        debugPrint('hiwiski: image ${image.id} not carried over: $failure');
+        AppLog.warning('image not carried over', failure, null, {
+          'image': image.id,
+        });
         await _localImages.remove(image.id);
         continue;
       }
       try {
         await ImageDiskCache.write(image.id, image.bytes);
       } catch (error) {
-        debugPrint('hiwiski: image cache not written: $error');
+        AppLog.warning('image cache not written', error);
       }
       await _localImages.remove(image.id);
       uploaded.add((id: image.id, ownerType: image.ownerType));

@@ -49,4 +49,39 @@ class DeviceDescription {
     }
     return const DeviceDescription(AppNames.product, DevicePlatform.unknown);
   }
+
+  /// What kind of device this is and the system it runs, for the app log's header —
+  /// the model, never the name the member gave it ("Anna's iPhone").
+  static Future<({String model, String system})> model() async {
+    final info = DeviceInfoPlugin();
+    if (kIsWeb) {
+      final web = await info.webBrowserInfo;
+      return (model: web.browserName.name, system: web.platform ?? '');
+    }
+    if (Platform.isAndroid) {
+      final android = await info.androidInfo;
+      return (
+        model: '${android.manufacturer} ${android.model}',
+        system: '$_android ${android.version.release}',
+      );
+    }
+    if (Platform.isIOS) {
+      final ios = await info.iosInfo;
+      return (
+        model: ios.utsname.machine,
+        system: '${ios.systemName} ${ios.systemVersion}',
+      );
+    }
+    if (Platform.isMacOS) {
+      final mac = await info.macOsInfo;
+      return (model: mac.model, system: '$_macOs ${mac.osRelease}');
+    }
+    return (
+      model: Platform.operatingSystem,
+      system: Platform.operatingSystemVersion,
+    );
+  }
+
+  static const _android = 'Android';
+  static const _macOs = 'macOS';
 }
