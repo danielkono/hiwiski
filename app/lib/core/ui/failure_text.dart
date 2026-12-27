@@ -126,6 +126,10 @@ String failureTextForCode(
     FailureCodes.calendarSubscriptionReadOnly =>
       l.errorCalendarSubscriptionReadOnly,
     FailureCodes.serverError => l.errorServerGeneric(correlationId ?? '—'),
+    // The reference is the app log's: there only while it records.
+    FailureCodes.deviceError when correlationId != null =>
+      l.errorDeviceReference(correlationId),
+    FailureCodes.deviceError => l.errorDevice,
     _ => code,
   };
 }

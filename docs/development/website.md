@@ -185,6 +185,13 @@ them: `priority` (`now`, `next`, `later` — the group), optionally `status` (`p
 Without entries the page says the roadmap is coming. A change goes public with the next
 candidate or release.
 
+- **`preview` is what the release candidate brings.** An entry gets it when its feature
+  is merged into the candidate's branch, so that testers find it on the preview.
+- **The release takes it off the roadmap**: `tool/release.sh final` removes every entry
+  marked `preview` in the release's commit, and from then on the changelog lists it
+  ([`../releasing.md`](../releasing.md)). An entry still being built stays
+  `in-progress` and is kept.
+
 ## Search engines and previews
 
 `layouts/_partials/meta.html` writes the title and description (the page's

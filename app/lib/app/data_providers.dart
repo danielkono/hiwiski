@@ -7,6 +7,7 @@ import '../core/db/hiwiski_database.dart';
 import '../core/platform/home_widget_bridge.dart';
 import '../core/platform/reminder_scheduler.dart';
 import '../core/storage/local_image_store.dart';
+import '../core/storage/app_log_recorder.dart';
 import '../core/storage/local_settings.dart';
 import '../core/storage/token_store.dart';
 import '../core/sync/local_writes.dart';
@@ -39,6 +40,12 @@ Duration? noRetry(int retryCount, Object error) => null;
 @Riverpod(keepAlive: true)
 LocalSettings localSettings(Ref ref) =>
     throw StateError('LocalSettings is overridden in main()');
+
+/// This engine's app log, opened in `main()` and in a background run before
+/// anything else; wherever none was opened — the demo, tests — one that records
+/// nothing.
+@Riverpod(keepAlive: true)
+AppLogRecorder appLogRecorder(Ref ref) => .off();
 
 /// The device's time zone, as an IANA name ("Europe/Berlin").
 ///

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+import '../common/app_log.dart';
 import '../common/sync_limits.dart';
 
 /// The error codes the client reacts to; the full list is in the
@@ -104,6 +105,11 @@ abstract final class FailureCodes {
 
   static const serverError = 'server.error';
 
+  /// Set by the app, not the server: something failed on this device — the local
+  /// database, the app itself. Shown as a server error, it sent everyone looking at
+  /// the server while the cause was on the phone.
+  static const deviceError = 'device.error';
+
   /// The request as a whole: unreadable or too many mutations (`400`), too large a
   /// body (`413`).
   static const requestInvalid = 'request.invalid';
@@ -162,6 +168,9 @@ class HiwiskiFailure implements Exception {
 
   final String code;
   final Map<String, String> params;
+
+  /// The server's id of the request — or, for a [FailureCodes.deviceError], the
+  /// app log's reference to its entry. Either way what the error's text names.
   final String? correlationId;
   final int? status;
 
@@ -176,11 +185,16 @@ class HiwiskiFailure implements Exception {
     return code != null && (code >= 500 || code == 429 || code == 408);
   }
 
-  /// Turns a Dio exception into the error the UI shows.
+  /// Turns a Dio exception into the error the UI shows; anything else failed on the
+  /// device. That one carries the app log's reference to it, as [correlationId]:
+  /// recorded where it happened, or here — and none while the log is off.
   factory HiwiskiFailure.from(Object error) {
     if (error is HiwiskiFailure) return error;
     if (error is! DioException) {
-      return const HiwiskiFailure(code: FailureCodes.serverError);
+      return HiwiskiFailure(
+        code: FailureCodes.deviceError,
+        correlationId: AppLog.referenceOf(error),
+      );
     }
     switch (error.type) {
       case .connectionError:
@@ -222,6 +236,12 @@ class HiwiskiFailure implements Exception {
       status: response?.statusCode,
     );
   }
+
+  /// What [HiwiskiFailure.from] makes of an error from the server or the way to it;
+  /// `null` for one of the device. For a decision nobody is shown: for that one,
+  /// `from` notes a reference in the app log, as if it had been shown.
+  static HiwiskiFailure? ofServer(Object error) =>
+      error is HiwiskiFailure || error is DioException ? .from(error) : null;
 
   /// An error's body as JSON — read from bytes too: an endpoint that answers with
   /// bytes (an image, a backup) gets its error as bytes as well. Unread, its code was

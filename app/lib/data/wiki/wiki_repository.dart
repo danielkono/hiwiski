@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../core/api/generated/export.dart';
 import '../../core/api/hiwiski_api.dart';
@@ -13,6 +12,7 @@ import '../../core/sync/local_writes.dart';
 import '../../domain/wiki/comment.dart';
 import '../../domain/wiki/markdown_editing.dart';
 import '../../domain/wiki/wiki_page.dart';
+import '../../core/common/app_log.dart';
 
 /// Wiki pages and recipes — **always against the local database**.
 ///
@@ -496,6 +496,12 @@ class WikiRepository {
       () => unawaited(_deleteCommentNow(comment.id)),
     );
     _pendingCommentsChanged();
+    // The deletion is written only once the moment has passed; until then, what
+    // the member did is seen only here.
+    AppLog.action(LogEvents.deleting, {
+      LogEvents.entity: EntityTypes.comment,
+      LogEvents.id: comment.id,
+    });
   }
 
   /// The moment has passed: deletes the comment as it is now. Runs on a timer: a
@@ -510,7 +516,7 @@ class WikiRepository {
         await deleteComment(current.toDomain());
       }
     } catch (error) {
-      debugPrint('hiwiski: deleting a comment failed: $error');
+      AppLog.warning('deleting a comment failed', error);
     } finally {
       _pendingCommentsChanged();
     }
@@ -518,8 +524,15 @@ class WikiRepository {
 
   /// Takes a comment's deletion back while it can be.
   void undoDeleteComment(String commentId) {
-    _pendingCommentDeletes.remove(commentId)?.cancel();
+    final pending = _pendingCommentDeletes.remove(commentId);
+    pending?.cancel();
     _pendingCommentsChanged();
+    if (pending != null) {
+      AppLog.action(LogEvents.deletionUndone, {
+        LogEvents.entity: EntityTypes.comment,
+        LogEvents.id: commentId,
+      });
+    }
   }
 
   Future<void> deleteComment(Comment comment) async {

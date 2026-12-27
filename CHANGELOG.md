@@ -114,6 +114,21 @@ docs/releasing.md).
   stays on the released versions unless its `HIWISKI_VERSION` names a candidate, and
   goes back from one like after any update; the apps go back from a candidate only by
   being deleted and installed again.
+- **Server and app say when one is behind the other.** On a phone or tablet whose app
+  is newer than the server, a line says which versions they run and that some things
+  only work once the server is updated; closed, it does not come back for that server
+  version. An app older than the server needs says so on every page and asks to be
+  updated — the server's `HIWISKI_MIN_CLIENT_VERSION`, which the app did not check
+  until now.
+- **An app log, for when something goes wrong.** *Account → Diagnostics → App log*
+  records on the device what the app does — errors, warnings, every tap by the kind of
+  button, switch or row it hit, pages opened, changes saved and taken back, settings
+  changed, syncs, requests to the server, the app's start and background runs — for as
+  long as chosen, from 15 minutes to 7 days, and only the kinds chosen. It is off until
+  switched on, never holds what lists, pages or events say, names, passwords or the
+  server's address, and leaves the device only when exported from its page. An error
+  of the device names a reference that is also in the log, and *Details* opens its
+  entry. A sign-out keeps the log; *Delete the log* removes it.
 
 ### Changed
 
@@ -140,9 +155,38 @@ docs/releasing.md).
 - **Flutter 3.50.** The apps and the web version are built with Flutter 3.50 and
   the current versions of the libraries they use. A dialog or a sheet now darkens the
   screen behind it a little less.
+- **The notices above every page can be closed.** *Offline* stays closed until the
+  device has been online again, and comes back the next time it is offline — after a
+  restart too. In the demo, its notice stays closed until the page is loaded again.
 
 ### Fixed
 
+- **Deleting a task no longer takes the one below it out of sight.** Deleted from its
+  row in a task list, a task took the row that moved up into its place with it: that
+  task was still there, only no longer shown, until *Undo* brought both back or the
+  list was opened again. Nothing was deleted but the one task.
+- **A picture the server does not have is no longer asked for again and again.** When
+  the server has lost the file of a picture — its media folder lost or not restored
+  with the database, say — the app asked for it anew with every sync and every return
+  to the app, and wrote each answer into the app log as an error: hundreds of requests
+  within minutes. It now asks once, then again only after the server was restored
+  from a backup, an hour later, or when the app is started anew; a picture that was
+  not there yet, or not visible to the member, is asked for again once the server
+  lists it or the member's shares change. The app log notes each such picture once,
+  as a warning, with why the server did not have it; a picture whose connection broke
+  off is no longer written there as an error of the device.
+- **A shopping item just added moves like any other.** Picked up right after it was
+  added, or brought back with *Undo*, its row could show wrongly while it was held.
+- **The app no longer gets stuck on errors after it is opened.** Now and then, mostly
+  offline, the app opened on a white page with three times "The server had a problem.
+  Reference —" and nothing to do but force-quit it. The cause was on the device: when
+  its database could not be opened for a moment — the sync in the background holding
+  the file, say — every screen failed with it until the app was closed. The app now
+  opens the database anew instead, and whatever failed is asked again by itself when
+  the app comes back to the foreground or a sync reaches the server — except what the
+  server refused, an item hidden or deleted, which would only be refused again. Every
+  page's error has *Try again*, the start page's too. An error that did not come from
+  the server no longer says it did: "Something went wrong on this device".
 - The pictures on the wall tablet's widgets — a recipe's, a page's — show there. The
   tablet has no sign-in, and fetched them as if it had one: they stayed empty.
 - **A picture in a format the server does not take is no longer lost.** A HEIC

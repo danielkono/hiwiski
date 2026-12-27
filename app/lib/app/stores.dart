@@ -4,9 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../core/common/app_log.dart';
 import '../data/calendar/calendar_day_store.dart';
+import '../data/diagnostics/app_log_store.dart';
 import '../data/home_widgets/home_widget_store.dart';
 import '../data/navigation/area_memory_store.dart';
+import '../data/notices/notice_store.dart';
 import '../data/preferences/preferences_store.dart';
 import '../data/session/session_store.dart';
 import '../data/tags/tag_filter_store.dart';
@@ -14,6 +17,7 @@ import '../data/todo/todo_sidebar_store.dart';
 import '../data/update/web_update_store.dart';
 import '../data/wiki/wiki_tree_store.dart';
 import '../domain/home_widgets/home_widget_settings.dart';
+import '../domain/notices/dismissed_notices.dart';
 import '../domain/preferences/preferences.dart';
 import '../domain/session/session_state.dart';
 import '../core/sync/sync_status.dart';
@@ -204,6 +208,18 @@ class SyncStatusValue extends _$SyncStatusValue {
           ref.read(accessRepositoryProvider.exists)) {
         ref.read(accessRepositoryProvider).refreshSheets();
       }
+      // The same change may have made a picture visible that the server did not
+      // have for this member a moment ago.
+      if (status.accessChanges != state.accessChanges &&
+          ref.read(mediaRepositoryProvider.exists)) {
+        ref.read(mediaRepositoryProvider).refreshMissing();
+      }
+      // A server restored from a backup: the files it had lost may be back with
+      // it. Before the sync's own asking below, which then leaves these alone.
+      if (status.restores != state.restores &&
+          ref.read(mediaRepositoryProvider.exists)) {
+        ref.read(mediaRepositoryProvider).forgetGone();
+      }
       // A picture another device uploads after its own sync tells this one nothing:
       // a run here is the next moment to ask again for those that gave up.
       if (status.lastSyncedAt != state.lastSyncedAt &&
@@ -220,6 +236,50 @@ class SyncStatusValue extends _$SyncStatusValue {
     ref.onDispose(subscription.cancel);
     return repository.status;
   }
+}
+
+// --- Notices --------------------------------------------------------------------
+
+/// The notices above every page that the member closed. A closed offline notice
+/// comes back once the device has reached the server and goes offline again.
+@Riverpod(keepAlive: true)
+NoticeStore noticeStore(Ref ref) {
+  final store = _owned(ref, NoticeStore(ref.watch(localSettingsProvider)));
+  // From the status as it is now: the store is first read when a notice is built,
+  // and the syncs that reached the server before that count too. The status starts
+  // with no sync at every start, so a notice closed offline stays closed.
+  ref.listen(syncStatusProvider, fireImmediately: true, (previous, next) {
+    final reached =
+        next.lastSyncedAt != previous?.lastSyncedAt ||
+        previous?.online == false;
+    if (next.online && reached) unawaited(store.backOnline());
+  });
+  return store;
+}
+
+@Riverpod(keepAlive: true, name: 'noticesProvider')
+class NoticesValue extends _$NoticesValue {
+  @override
+  DismissedNotices build() =>
+      _follow(ref, ref.watch(noticeStoreProvider), (v) => state = v);
+}
+
+// --- App log ------------------------------------------------------------------
+
+@Riverpod(keepAlive: true)
+AppLogStore appLogStore(Ref ref) => _owned(
+  ref,
+  AppLogStore(
+    settings: ref.watch(localSettingsProvider),
+    recorder: ref.watch(appLogRecorderProvider),
+  ),
+);
+
+@Riverpod(keepAlive: true, name: 'appLogSettingsProvider')
+class AppLogSettingsValue extends _$AppLogSettingsValue {
+  @override
+  AppLogSettings build() =>
+      _follow(ref, ref.watch(appLogStoreProvider), (v) => state = v);
 }
 
 // --- Demo -----------------------------------------------------------------------

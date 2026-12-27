@@ -41,6 +41,7 @@ class ShoppingAisles extends StatefulWidget {
     required this.onReposition,
     this.sliver = false,
     this.onRename,
+    this.rowKey,
   });
 
   final List<Todo> items;
@@ -51,6 +52,11 @@ class ShoppingAisles extends StatefulWidget {
   final bool movable;
 
   final Widget Function(Todo todo) rowBuilder;
+
+  /// The key of a row's place — the new row's, to scroll to it. Not on the row
+  /// [rowBuilder] makes: picked up, a row is built three times over (in place,
+  /// faded, and under the finger), and a key that must be unique was there thrice.
+  final Key? Function(String todoId)? rowKey;
 
   /// Writes the product's category into the catalog — throws offline.
   final Future<void> Function(String productName, String? aisleId)
@@ -196,15 +202,25 @@ class _ShoppingAislesState extends State<ShoppingAisles> {
                   onRow: todo,
                   before: before,
                 ),
-                child: RenamableRow(
-                  onRenamed: renamer(todo),
-                  child: _DraggableRow(owner: this, todo: todo),
+                child: KeyedSubtree(
+                  key: widget.rowKey?.call(todo.id),
+                  child: RenamableRow(
+                    onRenamed: renamer(todo),
+                    child: _DraggableRow(owner: this, todo: todo),
+                  ),
                 ),
               )
             else
-              RenamableRow(
-                onRenamed: renamer(todo),
-                child: widget.rowBuilder(todo),
+              // By its item, like the slot above: matched by its place, a row took
+              // over what the one before it held.
+              KeyedSubtree(
+                key:
+                    widget.rowKey?.call(todo.id) ??
+                    TodoKeys.shoppingRow(todo.id),
+                child: RenamableRow(
+                  onRenamed: renamer(todo),
+                  child: widget.rowBuilder(todo),
+                ),
               ),
         ],
       );

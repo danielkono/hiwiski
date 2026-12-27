@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../domain/home_widgets/home_widget_settings.dart';
 import '../../features/account/about/view/about_screen.dart';
+import '../../features/account/app_log/view/app_log_screen.dart';
+import '../../features/account/app_log_entries/view/app_log_entries_screen.dart';
 import '../../features/account/account/view/account_screen.dart';
 import '../../features/account/customize/view/customize_screen.dart';
 import '../../features/account/home_widgets/view/home_widgets_screen.dart';
@@ -132,6 +134,10 @@ abstract class HiwiskiRootRouteData extends HiwiskiRouteData {
         TypedGoRoute<SettingsRoute>(path: 'settings'),
         TypedGoRoute<DashboardRoute>(path: 'dashboard'),
         TypedGoRoute<AboutRoute>(path: 'about'),
+        TypedGoRoute<AppLogRoute>(
+          path: 'app-log',
+          routes: [TypedGoRoute<AppLogEntriesRoute>(path: 'entries')],
+        ),
       ],
     ),
   ],
@@ -377,6 +383,27 @@ class AboutRoute extends HiwiskiRouteData with $AboutRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const AboutScreen();
+}
+
+/// This device's app log: whether and what it records, for how long.
+class AppLogRoute extends HiwiskiRouteData with $AppLogRoute {
+  const AppLogRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const AppLogScreen();
+}
+
+/// The app log's entries — exactly what an export contains.
+class AppLogEntriesRoute extends HiwiskiRouteData with $AppLogEntriesRoute {
+  const AppLogEntriesRoute({this.reference});
+
+  /// The entry of the error the way here began at, marked in the list.
+  final String? reference;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      AppLogEntriesScreen(reference: reference);
 }
 
 class SettingsRoute extends HiwiskiRouteData with $SettingsRoute {

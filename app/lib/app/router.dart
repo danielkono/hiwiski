@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../core/common/app_log.dart';
 import '../core/common/build_flavor.dart';
+import 'app_log.dart';
 import 'stores.dart';
 import '../domain/session/session_state.dart';
 import '../core/routing/not_found_screen.dart';
@@ -36,6 +38,9 @@ GoRouter router(Ref ref) {
   final router = GoRouter(
     initialLocation: const HomeRoute().location,
     routes: $appRoutes,
+    // The areas' shell passes these on to its own navigator (`notifyRootObserver`):
+    // a menu or a sheet opened on an area page is seen as well.
+    observers: [AppLogPopups()],
     // An address without a screen: said in the app's words, not Flutter's error page.
     errorBuilder: (context, state) => const NotFoundScreen(),
     refreshListenable: refresh,
@@ -129,8 +134,24 @@ GoRouter router(Ref ref) {
 
   router.routerDelegate.addListener(dropFocus);
   ref.onDispose(() => router.routerDelegate.removeListener(dropFocus));
+
+  // Into the app log by the route's pattern — `/tasks/list/:listId` —, never its
+  // address: the wall tablet's carries its token, a search its words.
+  String? logged;
+  void logPage() {
+    final route = router.routerDelegate.currentConfiguration.fullPath;
+    if (route == logged) return;
+    logged = route;
+    AppLog.action(_pageOpened, {_route: route});
+  }
+
+  router.routerDelegate.addListener(logPage);
+  ref.onDispose(() => router.routerDelegate.removeListener(logPage));
   return router;
 }
+
+const _pageOpened = 'page.opened';
+const _route = 'route';
 
 /// The board on the wall tablet: its own address, no session, no way into the app.
 bool _isKiosk(String path) =>

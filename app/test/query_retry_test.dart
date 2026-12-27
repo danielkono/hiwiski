@@ -13,6 +13,7 @@ import 'package:hiwiski/app/repositories.dart';
 import 'package:hiwiski/components/rich_text/view/rich_image.dart';
 import 'package:hiwiski/core/api/hiwiski_api.dart';
 import 'package:hiwiski/core/api/hiwiski_failure.dart';
+import 'package:hiwiski/core/common/app_log.dart';
 import 'package:hiwiski/core/db/hiwiski_database.dart';
 import 'package:hiwiski/core/storage/local_image_store.dart';
 import 'package:hiwiski/core/sync/outbox.dart';
@@ -20,6 +21,7 @@ import 'package:hiwiski/core/theme/hiwiski_symbols.dart';
 import 'package:hiwiski/data/media/media_repository.dart';
 import 'package:hiwiski/data/query.dart';
 
+import 'support/collected_log.dart';
 import 'support/fakes.dart';
 
 /// A watched answer that failed is asked for again — a picture another device
@@ -158,6 +160,37 @@ void main() {
       expect(imageRetryAfter(broken, 1), isNotNull);
       expect(imageRetryAfter(broken, 13), isNull);
     }
+  });
+
+  // A server that lost its files answers the same every time: only a restore, or an
+  // administrator putting them back, changes that.
+  test('a picture whose file the server lost is not asked for again', () {
+    const lost = HiwiskiFailure(
+      code: FailureCodes.mediaImageNotFound,
+      params: {'file': 'f0/1a2b'},
+      status: 404,
+    );
+    const notThere = HiwiskiFailure(
+      code: FailureCodes.mediaImageNotFound,
+      params: {'id': '0198'},
+      status: 404,
+    );
+
+    expect(imageRetryAfter(lost, 1), isNull);
+    expect(imageRetryAfter(notThere, 1), isNotNull);
+  });
+
+  // The device still took itself for online when the connection went: the picture
+  // is asked for again, and nothing is written as an error of the device.
+  test('an image that could not come is no error in the app log', () {
+    final log = CollectedLog();
+    AppLog.attach(log);
+    addTearDown(() => AppLog.attach(null));
+
+    expect(imageRetryAfter(const ImageUnreachable(), 1), isNotNull);
+    expect(imageRetryAfter(StateError('decoder'), 1), isNotNull);
+
+    expect(log.events, isEmpty);
   });
 
   test('the waits are spread a little, never shorter', () {

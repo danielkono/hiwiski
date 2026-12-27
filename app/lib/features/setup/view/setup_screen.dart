@@ -19,6 +19,7 @@ import '../../../core/ui/password_field.dart';
 import '../../../core/ui/hiwiski_mark.dart';
 import '../setup_view_model.dart';
 import 'setup_keys.dart';
+import '../../../core/common/app_log.dart';
 
 /// The setup wizard: **exactly once, for the first person.**
 ///
@@ -120,7 +121,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       if (mounted && _timezone.text.isEmpty) _timezone.text = zone.identifier;
     } on Object catch (error) {
       // Left to the person setting up.
-      debugPrint('hiwiski: device time zone unavailable: $error');
+      AppLog.warning('device time zone unavailable', error);
     }
   }
 

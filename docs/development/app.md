@@ -185,6 +185,19 @@ return ChecklistState(list: row, items: await items, level: level);
   `ProviderScope` and `ProviderContainer`, tests included). Riverpod 3 keeps a failed
   provider *loading* for about forty seconds while it retries, and `when` showed the
   loading strip instead of the error.
+- **What failed is asked again on the app's terms** (`FailedProviders` in
+  `app/failed_providers.dart`, the app's observer): when the app comes back to the
+  foreground, after a sync that reached the server, and with *Try again* on every
+  screen's error — `HiwiskiPage.error` takes the app's retry (`RetryScope`) when the
+  screen gives none. Only failed providers are rebuilt. A provider over the local
+  database otherwise runs again only when a table it reads changes, and a failure that
+  had passed stayed on the screen until the app was restarted. What the server
+  refused and would refuse again — hidden, deleted, not allowed (a 4xx other than
+  `401`, `408` and `429`) — is asked again only with *Try again*
+  (`FailedProviders.tryAgain`): asked after every sync, a page left open on it wrote a
+  new error each time. Not a picture: the media repository knows when it may have
+  come ([architecture](architecture.md#items), *Images*), and asked again here each
+  failed one was fetched anew with every sync and every return to the app.
 - `ref.onDispose` inside `build()` fires on every rebuild; hold what must outlive a
   rebuild in a provider of its own (`tagFilterHoldProvider`).
 - An `autoDispose` ViewModel that is only `ref.read` is disposed after the call: take its
@@ -275,8 +288,93 @@ has it. A step that adds a column to a table a release has checks first whether 
 column is there (`PRAGMA table_info`): a step can be half done — the background sync
 opens the file through a connection of its own and may be stopped mid-upgrade, or
 upgrade at the same moment as the app — and every start after it failed on "duplicate
-column name". Every table that goes through sync has the
+column name". A connection that fails to open is replaced by the next query
+(`core/db/reopening_executor.dart`): Drift keeps the failure of an open — a migration
+step that threw, the file locked by the other connection — and answers every later
+query on that connection with it. Every table that goes through sync has the
 standard columns (`id`, `ownerId`, `version`, deleted flag) and a codec entry.
+
+## The app log
+
+A log of what the app does, kept on the device to find out what went wrong — **off
+until the member switches it on** (Account › Diagnostics › App log). They choose how far
+back it reaches (15 minutes to 7 days) and which kinds it records: errors, warnings,
+what they do, the sync, requests to the server, the app itself. They look at the
+entries, export them through the system's save dialog — exactly the lines the page
+shows — and delete them. It is not synced; a sign-out keeps it, deleting everything
+on a device used without a server deletes it too. The demo keeps none; in the browser
+it lives in memory and goes with the tab.
+
+- **Reported from every layer through `AppLog`** (`core/common/app_log.dart`): `error`,
+  `warning`, `action`, `sync`, `network`, `app`. Without a sink attached every call is a
+  null check. `AppLog.warning` also prints to the console, as `debugPrint('hiwiski: …')`
+  did; the lint `no_string_literals` takes its arguments as log lines.
+- **What the member did, from three places that every screen passes through** — so a
+  new screen is in the log without a line of its own. `AppLogTaps` (`app/app_log_taps.dart`)
+  listens to every pointer: a press that did not move is a `ui.tap`, from 300 ms a
+  `ui.hold`, named by the control it landed on — its type (`IconButton`,
+  `SwitchListTile`, `SnackBarAction`; a private one by the public control above it)
+  and the nearest key that is a plain name with an id at most (one with a space, a
+  slash or a letter beyond ASCII may be a title and is left out, a number may be a
+  hash of what is shown and is left out too). The navigation rail stands in for the
+  ink of its destinations, which are no widgets of their own. The control is found
+  from the press's own hit test: the elements along the render objects it hit, and
+  only for what a portal shows above the page, a menu, every element. A scroll, a
+  drag or a pinch is no entry; what it changed is. `AppLogCommands` records every
+  command run through its mutation by its label (`command.started`, `command.done`
+  with its duration, `command failed` with the error — a warning when the server
+  refused what was asked, a 4xx, or could not be reached). `LocalSettings` records
+  each setting the member changed (`setting.saved`) by its name, its value only for
+  a switch or a number; what the app keeps there for itself, such as the list of
+  images after each sync, is no entry. Writes, pages and dialogs come from
+  `LocalWrites`, the router and `AppLogPopups` — the router's observer, which the
+  areas' shell passes on to its own navigator, where their menus and sheets open. On
+  the web type names are minified; the keys stay readable.
+- **No content, ever.** An event names what happened in fixed English words; its fields
+  are ids, counts, codes, enums, durations — any other object is written as its type's
+  name (`safeValue` in `core/storage/log_privacy.dart`). A page is logged by its route
+  pattern (`/tasks/list/:listId`), a dialog by its route's type, a change by entity
+  type, id, operation and field names — a row deleted with a moment for "Undo" also
+  when it is deleted and when that is taken back (`LogEvents`), since the deletion is
+  written only after the moment —, a request by method, path pattern within the API
+  (every id, code and token becomes `{}`; never the path a server address may have
+  behind a reverse proxy), status and duration — a request refused before it left the
+  device as well —, the server by its versions and the
+  kind of its address (`https-lan`). An exception keeps its type, its first line with
+  every quoted part, address, path and e-mail address replaced, and its stack; a
+  `HiwiskiFailure` its code and the names of its parameters, never their values.
+- **Written by `AppLogRecorder`** (`core/storage/app_log_recorder.dart`), opened in
+  `main()` and in each background run before anything else (`app/app_log.dart`). JSON
+  Lines (`core/common/log_record.dart`): `v`, `time` (UTC), `kind`, `event`, `engine`
+  (`app` or `background`), `start` (which start of the app), `seq`, and where they apply
+  `fields`, `ref` and `error`. Each start, and each time the log is switched on, begins
+  with an `app.start` entry: version, build, debug or release, platform, system, device
+  model (never its name), locale, time zone (and `timeZoneUnknown` when the device's
+  could not be read and the app fell back to UTC), local schema. *Delete the log*
+  begins it anew with that entry while it records. Entries are buffered and
+  written every two seconds; an error at once; everything when the app goes to the
+  background. Each engine writes its own segment files in the app's support directory;
+  a segment older than the reach is deleted whole, and beyond 10 MB the oldest go first.
+  The writes go one after another; one that failed fails only for its caller, and the
+  next goes on.
+- **An error on screen leads to its entry.** `FailedProviders`, the database, the sync,
+  an answer the app could not read and the uncaught-error hooks record an error with
+  its stack and get a short reference (a provider that failed for want of the server
+  is a warning: offline, every screen fails at once; an image the server does not have
+  is one warning per image, from the media repository, and one that could not come
+  none). Only an error that is shown goes through `HiwiskiFailure.from`: for an error
+  of the device it notes the reference, so a decision nobody sees asks
+  `HiwiskiFailure.ofServer` instead. The same error object reported again within five
+  seconds is the same occurrence and gets the same reference; later it is a new entry
+  — an error thrown as a constant is the same object every time. Shown on screen it
+  finds its last reference for as long as the log keeps entries
+  (`AppLog.referenceOf`, from `HiwiskiFailure.from`, which runs on every build);
+  older, or after *Delete the log* (`AppLog.forgetReferences`), the entry may be gone,
+  and it is recorded anew. An answer the app could not read — a router's page or a
+  server of another kind at the address — is the server's `server.error`, not the
+  device's: that one would tell the member to restart the app. The device error's text
+  names the reference, and its notice offers "Details" (`AppLogScope`), which opens
+  the entries with that one marked — or, while the log is off, its page.
 
 ## Navigation
 

@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../core/common/wire.dart';
 import '../../core/db/hiwiski_database.dart';
@@ -13,6 +12,7 @@ import '../../domain/common/change.dart';
 import '../../domain/todo/kanban.dart';
 import '../../domain/todo/todo_items.dart';
 import '../../domain/todo/todo_models.dart';
+import '../../core/common/app_log.dart';
 
 /// Lists and tasks — **always against the local database**.
 ///
@@ -675,6 +675,12 @@ class TodoRepository {
       () => unawaited(_deleteNow(todo.id)),
     );
     _pendingChanged();
+    // The deletion is written only once the moment has passed; until then, what
+    // the member did is seen only here.
+    AppLog.action(LogEvents.deleting, {
+      LogEvents.entity: EntityTypes.todo,
+      LogEvents.id: todo.id,
+    });
   }
 
   /// The moment has passed: deletes the task as it is now — another device may have
@@ -689,7 +695,7 @@ class TodoRepository {
         await deleteTodo(current.toDomain());
       }
     } catch (error) {
-      debugPrint('hiwiski: deleting a task failed: $error');
+      AppLog.warning('deleting a task failed', error);
     } finally {
       _pendingChanged();
     }
@@ -697,8 +703,15 @@ class TodoRepository {
 
   /// Takes a deletion back while it can be.
   void undoDelete(String todoId) {
-    _pendingDeletes.remove(todoId)?.cancel();
+    final pending = _pendingDeletes.remove(todoId);
+    pending?.cancel();
     _pendingChanged();
+    if (pending != null) {
+      AppLog.action(LogEvents.deletionUndone, {
+        LogEvents.entity: EntityTypes.todo,
+        LogEvents.id: todoId,
+      });
+    }
   }
 
   /// Soft delete, locally and as a mutation.

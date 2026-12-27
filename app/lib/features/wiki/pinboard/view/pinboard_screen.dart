@@ -42,6 +42,7 @@ import 'pinboard_keys.dart';
 import 'pinboard_open.dart';
 import 'pinboard_results.dart';
 import 'pinboard_sheets.dart';
+import '../../../../core/common/app_log.dart';
 
 /// A page's pinboard, full screen: moved around and zoomed by hand, searched, and —
 /// with "Edit" — changed: elements placed from the bar, dragged, resized, connected,
@@ -733,7 +734,7 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
       files = await pickImageFiles(single: single);
     } on Object catch (error) {
       // Not the server's answer: the dialog or a file it handed over failed.
-      debugPrint('hiwiski: pinboard pictures not picked: $error');
+      AppLog.warning('pinboard pictures not picked', error);
       messenger.showSnackBar(SnackBar(content: Text(l.wikiImagesFailed)));
       return const [];
     }
@@ -745,7 +746,7 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
         readable.add(file);
       } on Object catch (error) {
         // Not a picture this device can decode: the others still go on the map.
-        debugPrint('hiwiski: pinboard picture not added: $error');
+        AppLog.warning('pinboard picture not added', error);
       }
     }
     if (readable.length < files.length) {

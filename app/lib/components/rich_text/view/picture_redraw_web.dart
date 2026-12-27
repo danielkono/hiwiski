@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:web/web.dart' as web;
 
+import '../../../core/common/app_log.dart';
+
 /// [bytes] drawn again as a JPEG by the browser, its longer side at most [edge] —
 /// with its file ending; `null` when the browser cannot read them.
 ///
@@ -46,7 +48,7 @@ Future<({Uint8List bytes, String ending})?> redrawPicture(
       ending: _jpg,
     );
   } on Object catch (error) {
-    debugPrint('hiwiski: picture not redrawn: $error');
+    AppLog.warning('picture not redrawn', error);
     return null;
   } finally {
     web.URL.revokeObjectURL(url);

@@ -16,11 +16,14 @@ import '../../../../core/ui/failure_text.dart';
 import '../../../../core/ui/page_header.dart';
 import '../../../../core/ui/hiwiski_page.dart';
 import '../../../../domain/common/server_address.dart';
+import '../../app_log/view/retention_label.dart';
+import '../../view/account_danger_dialog.dart';
 import '../../view/account_keys.dart';
 import '../../view/account_row.dart';
 import '../../view/account_section_label.dart';
 import '../account_view_model.dart';
 import 'storage_section.dart';
+import '../../../../core/common/app_log.dart';
 
 /// The account.
 ///
@@ -79,7 +82,7 @@ class AccountScreen extends ConsumerWidget {
     final l = L.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => _DangerDialog(
+      builder: (context) => AccountDangerDialog(
         title: l.localDeleteTitle,
         body: l.localDeleteBody,
         action: l.localDelete,
@@ -97,7 +100,7 @@ class AccountScreen extends ConsumerWidget {
     final l = L.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => _DangerDialog(
+      builder: (context) => AccountDangerDialog(
         title: l.demoResetTitle,
         body: l.demoResetBody,
         action: l.demoReset,
@@ -190,7 +193,7 @@ class _SignOutDialogState extends ConsumerState<_SignOutDialog> {
       await _run();
     } on Object catch (error) {
       // Lost all the same: the member has confirmed it.
-      debugPrint('hiwiski: last try before sign-out failed: $error');
+      AppLog.warning('last try before sign-out failed', error);
     }
     if (mounted) Navigator.of(context).pop(_SignOutChoice.synced);
   }
@@ -514,6 +517,21 @@ class _AccountPage extends ConsumerWidget {
                       label: l.aboutTitle,
                       onTap: () => const AboutRoute().go(context),
                     ),
+                    // What this device recorded of the app, to find what went
+                    // wrong — the demo keeps nothing, and has none.
+                    if (state.appLog case final appLog?) ...[
+                      const SizedBox(height: HiwiskiMetrics.space16),
+                      AccountSectionLabel(l.accountDiagnostics),
+                      AccountRow(
+                        key: AccountKeys.appLog,
+                        icon: HiwiskiSymbols.receiptLong,
+                        label: l.appLogTitle,
+                        value: appLog.enabled
+                            ? retentionLabel(l, appLog.retention)
+                            : l.appLogOff,
+                        onTap: () => const AppLogRoute().go(context),
+                      ),
+                    ],
                     if (!legal.isEmpty) ...[
                       const SizedBox(height: HiwiskiMetrics.space16),
                       AccountSectionLabel(l.legalTitle),
@@ -629,45 +647,6 @@ class _DangerRow extends StatelessWidget {
 }
 
 /// A question before something that cannot be undone, its button in `error`.
-class _DangerDialog extends StatelessWidget {
-  const _DangerDialog({
-    required this.title,
-    required this.body,
-    required this.action,
-    required this.confirmKey,
-  });
-
-  final String title;
-  final String body;
-  final String action;
-  final Key confirmKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final scheme = context.scheme;
-    return AlertDialog(
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l.actionCancel),
-        ),
-        FilledButton(
-          key: confirmKey,
-          style: FilledButton.styleFrom(
-            backgroundColor: scheme.error,
-            foregroundColor: scheme.onError,
-          ),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(action),
-        ),
-      ],
-    );
-  }
-}
-
 /// Light / dark / system as a segmented button.
 ///
 /// **System** is not in the design and is added anyway: an app without this

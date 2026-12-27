@@ -17,6 +17,7 @@ import '../../../../core/ui/loading_strip.dart';
 import '../../../../core/ui/notice_bar.dart';
 import '../../../../core/ui/password_field.dart';
 import '../settings_view_model.dart';
+import '../../../../core/common/app_log.dart';
 
 /// "A backup that has never been restored is not a backup."
 ///
@@ -392,7 +393,7 @@ class BackupSection extends ConsumerWidget {
         );
       }
     } on Object catch (error) {
-      debugPrint('hiwiski: backup not saved: $error');
+      AppLog.warning('backup not saved', error);
       messenger.showSnackBar(SnackBar(content: Text(unreadable)));
     }
   }
@@ -684,7 +685,7 @@ class _UnlockDialogState extends ConsumerState<_UnlockDialog> {
       if (mounted) Navigator.of(context).pop(password);
     } on Object catch (error) {
       // Shown from the mutation's state below, under the field.
-      debugPrint('hiwiski: backup not opened: $error');
+      AppLog.warning('backup not opened', error);
     }
   }
 

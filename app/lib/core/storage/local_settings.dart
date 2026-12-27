@@ -1,8 +1,9 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../common/app_log.dart';
 import '../common/app_names.dart';
 import '../common/build_flavor.dart';
 import '../common/ids.dart';
@@ -51,6 +52,11 @@ class LocalSettings {
   static const _pinboardSizesKey = 'hiwiski.pinboard.sizes';
   static const _imagePreviewsKey = 'hiwiski.images.previews';
   static const _imageListKey = 'hiwiski.images.listed';
+  static const _offlineNoticeKey = 'hiwiski.notices.offline_closed';
+  static const _olderServerNoticeKey = 'hiwiski.notices.older_server_closed';
+  static const _appLogEnabledKey = 'hiwiski.app_log.enabled';
+  static const _appLogRetentionKey = 'hiwiski.app_log.retention_minutes';
+  static const _appLogKindsKey = 'hiwiski.app_log.kinds';
 
   static Future<LocalSettings> open() async =>
       LocalSettings(await SharedPreferences.getInstance());
@@ -72,9 +78,9 @@ class LocalSettings {
 
   Future<void> setServerAddress(String? value) async {
     if (value == null) {
-      await _preferences.remove(_serverKey);
+      await _remove(_serverKey);
     } else {
-      await _preferences.setString(_serverKey, value);
+      await _setString(_serverKey, value);
     }
   }
 
@@ -85,7 +91,7 @@ class LocalSettings {
   };
 
   Future<void> setThemeMode(ThemePreference mode) =>
-      _preferences.setString(_themeKey, switch (mode) {
+      _setString(_themeKey, switch (mode) {
         .light => _light,
         .dark => _dark,
         .system => _system,
@@ -99,7 +105,7 @@ class LocalSettings {
       _preferences.getBool(_appearancePendingKey) ?? false;
 
   Future<void> setAppearancePending(bool value) =>
-      _preferences.setBool(_appearancePendingKey, value);
+      _setBool(_appearancePendingKey, value);
 
   bool get keepFilters => _preferences.getBool(_keepFiltersKey) ?? false;
 
@@ -110,7 +116,7 @@ class LocalSettings {
     final known = _preferences.getString(_installationKey);
     if (known != null) return known;
     final id = newId();
-    await _preferences.setString(_installationKey, id);
+    await _setString(_installationKey, id);
     return id;
   }
 
@@ -123,7 +129,7 @@ class LocalSettings {
       _preferences.getBool(_wipeOnAccessLostKey) ?? false;
 
   Future<void> setWipeOnAccessLost(bool value) =>
-      _preferences.setBool(_wipeOnAccessLostKey, value);
+      _setBool(_wipeOnAccessLostKey, value);
 
   /// Whether the reminders already set stay on the device after signing out and ring
   /// until the next session schedules its own. Off (the default), they go with the
@@ -133,7 +139,7 @@ class LocalSettings {
       _preferences.getBool(_keepRemindersKey) ?? false;
 
   Future<void> setKeepRemindersAfterSignOut(bool value) =>
-      _preferences.setBool(_keepRemindersKey, value);
+      _setBool(_keepRemindersKey, value);
 
   /// The session this device lost its access to, as JSON — the lock screen names
   /// whom it belongs to, after a restart too. `null` while the device has access.
@@ -141,24 +147,22 @@ class LocalSettings {
 
   Future<void> setLostSession(String? value) async {
     if (value == null) {
-      await _preferences.remove(_lostSessionKey);
+      await _remove(_lostSessionKey);
     } else {
-      await _preferences.setString(_lostSessionKey, value);
+      await _setString(_lostSessionKey, value);
     }
   }
 
   /// How the task overview shows its lists: `TOGETHER`, `BY_KIND` or `SIDEBAR`.
   String? get todoView => _preferences.getString(_todoViewKey);
 
-  Future<void> setTodoView(String value) =>
-      _preferences.setString(_todoViewKey, value);
+  Future<void> setTodoView(String value) => _setString(_todoViewKey, value);
 
   /// Whether ticked-off rows of a task or shopping list move to its bottom. On by
   /// default; off, a row stays where it was.
   bool get doneLast => _preferences.getBool(_doneLastKey) ?? true;
 
-  Future<void> setDoneLast(bool value) =>
-      _preferences.setBool(_doneLastKey, value);
+  Future<void> setDoneLast(bool value) => _setBool(_doneLastKey, value);
 
   /// Whether texts — a page, a description, a note — open formatted for writing, or as
   /// their Markdown. On by default: most of a family writes without knowing Markdown.
@@ -166,57 +170,51 @@ class LocalSettings {
   bool get formattedEditor => _preferences.getBool(_formattedEditorKey) ?? true;
 
   Future<void> setFormattedEditor(bool value) =>
-      _preferences.setBool(_formattedEditorKey, value);
+      _setBool(_formattedEditorKey, value);
 
   /// Whether each area keeps the page it was left on — switching back returns there.
   /// On by default; off, an area always opens at its start.
   bool get keepAreas => _preferences.getBool(_keepAreasKey) ?? true;
 
-  Future<void> setKeepAreas(bool value) =>
-      _preferences.setBool(_keepAreasKey, value);
+  Future<void> setKeepAreas(bool value) => _setBool(_keepAreasKey, value);
 
   /// How many seconds "Undo" is offered after a deletion — and how long the
   /// deletion waits for it. 8 by default.
   int get undoSeconds => _preferences.getInt(_undoSecondsKey) ?? 8;
 
-  Future<void> setUndoSeconds(int value) =>
-      _preferences.setInt(_undoSecondsKey, value);
+  Future<void> setUndoSeconds(int value) => _setInt(_undoSecondsKey, value);
 
-  Future<void> setKeepFilters(bool value) =>
-      _preferences.setBool(_keepFiltersKey, value);
+  Future<void> setKeepFilters(bool value) => _setBool(_keepFiltersKey, value);
 
   /// Whether the hint above a filter bar on the phone ("Pull for filters") shows:
   /// `null` until the member decides (it goes away once learned), `true` always,
   /// `false` never.
   bool? get pullHint => _preferences.getBool(_pullHintKey);
 
-  Future<void> setPullHint(bool show) =>
-      _preferences.setBool(_pullHintKey, show);
+  Future<void> setPullHint(bool show) => _setBool(_pullHintKey, show);
 
   /// How often a filter bar was pulled down while its hint was showing.
   int get pullHintPulls => _preferences.getInt(_pullHintPullsKey) ?? 0;
 
-  Future<void> setPullHintPulls(int value) =>
-      _preferences.setInt(_pullHintPullsKey, value);
+  Future<void> setPullHintPulls(int value) => _setInt(_pullHintPullsKey, value);
 
   /// The drawer remembers its state.
   bool get drawerExpanded => _preferences.getBool(_drawerKey) ?? true;
 
-  Future<void> setDrawerExpanded(bool value) =>
-      _preferences.setBool(_drawerKey, value);
+  Future<void> setDrawerExpanded(bool value) => _setBool(_drawerKey, value);
 
   /// "List / month as a radio group. **The choice survives a restart.**"
   String? get calendarView => _preferences.getString(_calendarViewKey);
 
   Future<void> setCalendarView(String value) =>
-      _preferences.setString(_calendarViewKey, value);
+      _setString(_calendarViewKey, value);
 
   /// Whether all-day events stand in a strip above the list and below the month —
   /// a matter of the device, like the view.
   bool get calendarPinnedStrip => _preferences.getBool(_pinnedStripKey) ?? true;
 
   Future<void> setCalendarPinnedStrip(bool value) =>
-      _preferences.setBool(_pinnedStripKey, value);
+      _setBool(_pinnedStripKey, value);
 
   /// Which calendars are hidden — a matter of view and so a matter of the device, not
   /// the member. Whoever hides the work calendar on the wall tablet still wants to see
@@ -225,7 +223,7 @@ class LocalSettings {
       (_preferences.getStringList(_hiddenCalendarsKey) ?? const []).toSet();
 
   Future<void> setHiddenCalendars(Set<String> value) =>
-      _preferences.setStringList(_hiddenCalendarsKey, value.toList());
+      _setStringList(_hiddenCalendarsKey, value.toList());
 
   /// Shares chosen at creation that are still waiting for the server — as JSON per
   /// item. They survive a restart like the outbox whose item they follow.
@@ -233,7 +231,7 @@ class LocalSettings {
       _preferences.getStringList(_pendingSharesKey) ?? const [];
 
   Future<void> setPendingShares(List<String> value) =>
-      _preferences.setStringList(_pendingSharesKey, value);
+      _setStringList(_pendingSharesKey, value);
 
   /// The share sheets last seen, as JSON per item (`TYPE/id`) — so the sheet opens
   /// and can be changed offline.
@@ -244,7 +242,7 @@ class LocalSettings {
   }
 
   Future<void> setShareSheets(Map<String, String> value) =>
-      _preferences.setString(_shareSheetsKey, jsonEncode(value));
+      _setString(_shareSheetsKey, jsonEncode(value));
 
   /// Whether a pinboard's elements snap to one another while they are moved or
   /// resized. On by default.
@@ -256,7 +254,7 @@ class LocalSettings {
   String? get imagePreviews => _preferences.getString(_imagePreviewsKey);
 
   Future<void> setImagePreviews(String value) =>
-      _preferences.setString(_imagePreviewsKey, value);
+      _setString(_imagePreviewsKey, value);
 
   /// Where the thumbnails stand: whose list was read last, up to when, and when the
   /// whole list was read — as JSON (`MediaRepository.prefetchThumbnails`).
@@ -264,21 +262,64 @@ class LocalSettings {
 
   Future<void> setImageList(String? value) async {
     if (value == null) {
-      await _preferences.remove(_imageListKey);
+      await _remove(_imageListKey);
     } else {
-      await _preferences.setString(_imageListKey, value);
+      await _setString(_imageListKey, value);
     }
   }
 
-  Future<void> setPinboardSnap(bool value) =>
-      _preferences.setBool(_pinboardSnapKey, value);
+  /// Whether the offline notice was closed while the device is still offline —
+  /// after a restart offline it stays closed (`NoticeStore`).
+  bool get offlineNoticeDismissed =>
+      _preferences.getBool(_offlineNoticeKey) ?? false;
+
+  Future<void> setOfflineNoticeDismissed(bool value) =>
+      _setBool(_offlineNoticeKey, value);
+
+  /// The server version whose "the server is older" notice was closed.
+  String? get olderServerNoticeDismissed =>
+      _preferences.getString(_olderServerNoticeKey);
+
+  Future<void> setOlderServerNoticeDismissed(String value) =>
+      _setString(_olderServerNoticeKey, value);
+
+  /// What this device's app log records — off until the member switches it on. A
+  /// kind this app does not know, written by a newer one, is left out.
+  AppLogSettings get appLog {
+    const defaults = AppLogSettings();
+    final minutes = _preferences.getInt(_appLogRetentionKey);
+    final kinds = _preferences.getStringList(_appLogKindsKey);
+    return AppLogSettings(
+      enabled: _preferences.getBool(_appLogEnabledKey) ?? false,
+      retention: minutes == null
+          ? defaults.retention
+          : Duration(minutes: minutes),
+      kinds: kinds == null
+          ? defaults.kinds
+          : {
+              for (final kind in LogKind.values)
+                if (kinds.contains(kind.name)) kind,
+            },
+    );
+  }
+
+  // Past the log's own note of a changed setting: the log writes its settings down
+  // itself, whole (`app_log.settings`).
+  Future<void> setAppLog(AppLogSettings value) async {
+    await _preferences.setBool(_appLogEnabledKey, value.enabled);
+    await _preferences.setInt(_appLogRetentionKey, value.retention.inMinutes);
+    await _preferences.setStringList(_appLogKindsKey, [
+      for (final kind in value.kinds) kind.name,
+    ]);
+  }
+
+  Future<void> setPinboardSnap(bool value) => _setBool(_pinboardSnapKey, value);
 
   /// Whether a pinboard shows its grid, and what is moved snaps to it. Off by
   /// default.
   bool get pinboardGrid => _preferences.getBool(_pinboardGridKey) ?? false;
 
-  Future<void> setPinboardGrid(bool value) =>
-      _preferences.setBool(_pinboardGridKey, value);
+  Future<void> setPinboardGrid(bool value) => _setBool(_pinboardGridKey, value);
 
   /// The size an element of each kind was placed or resized at last, by pinboard,
   /// newest first: `<page> <kind> <width> <height>`.
@@ -286,7 +327,7 @@ class LocalSettings {
       _preferences.getStringList(_pinboardSizesKey) ?? const [];
 
   Future<void> setPinboardSizes(List<String> value) =>
-      _preferences.setStringList(_pinboardSizesKey, value);
+      _setStringList(_pinboardSizesKey, value);
 
   /// The tags used last, newest first — filtering by one or putting one on an item.
   /// Repeated: a tag used often appears often. The filter bar ranks by it.
@@ -294,7 +335,7 @@ class LocalSettings {
       _preferences.getStringList(_tagUsesKey) ?? const [];
 
   Future<void> setTagUses(List<String> value) =>
-      _preferences.setStringList(_tagUsesKey, value);
+      _setStringList(_tagUsesKey, value);
 
   /// The last session the server confirmed, with its handshake — as JSON. The app
   /// starts on it instead of on the sign-in screen: offline after a force quit the
@@ -304,9 +345,9 @@ class LocalSettings {
 
   Future<void> setLastSession(String? value) async {
     if (value == null) {
-      await _preferences.remove(_lastSessionKey);
+      await _remove(_lastSessionKey);
     } else {
-      await _preferences.setString(_lastSessionKey, value);
+      await _setString(_lastSessionKey, value);
     }
   }
 
@@ -319,9 +360,9 @@ class LocalSettings {
 
   Future<void> setLocalMember(String? value) async {
     if (value == null) {
-      await _preferences.remove(_localMemberKey);
+      await _remove(_localMemberKey);
     } else {
-      await _preferences.setString(_localMemberKey, value);
+      await _setString(_localMemberKey, value);
     }
   }
 
@@ -332,7 +373,7 @@ class LocalSettings {
       _preferences.getBool(_catalogCarryoverKey) ?? false;
 
   Future<void> setCatalogCarryover(bool value) =>
-      _preferences.setBool(_catalogCarryoverKey, value);
+      _setBool(_catalogCarryoverKey, value);
 
   /// What the home screen widgets of this device show, as the JSON document of
   /// `HomeWidgetSettings`.
@@ -340,9 +381,9 @@ class LocalSettings {
 
   Future<void> setHomeWidgets(String? value) async {
     if (value == null) {
-      await _preferences.remove(_homeWidgetsKey);
+      await _remove(_homeWidgetsKey);
     } else {
-      await _preferences.setString(_homeWidgetsKey, value);
+      await _setString(_homeWidgetsKey, value);
     }
   }
 
@@ -352,17 +393,86 @@ class LocalSettings {
   /// widgets show, and the remembered session. Theme, drawer and calendar view are a matter
   /// of the device and stay.
   Future<void> clearMemberData() async {
-    await _preferences.remove(_homeWidgetsKey);
-    await _preferences.remove(_lastSessionKey);
-    await _preferences.remove(_lostSessionKey);
-    await _preferences.remove(_appearancePendingKey);
-    await _preferences.remove(_hiddenCalendarsKey);
-    await _preferences.remove(_pendingSharesKey);
-    await _preferences.remove(_shareSheetsKey);
-    await _preferences.remove(_tagUsesKey);
+    await _remove(_homeWidgetsKey);
+    await _remove(_lastSessionKey);
+    await _remove(_lostSessionKey);
+    await _remove(_appearancePendingKey);
+    await _remove(_hiddenCalendarsKey);
+    await _remove(_pendingSharesKey);
+    await _remove(_shareSheetsKey);
+    await _remove(_tagUsesKey);
     // Named by the pages they were used on.
-    await _preferences.remove(_pinboardSizesKey);
+    await _remove(_pinboardSizesKey);
   }
+
+  // Every write goes through these: the app log notes each setting the member
+  // changed — by its name, and its value only when that is a switch or a number. A
+  // text may be an address, a list may hold ids and names. A write that changes
+  // nothing is no entry, and neither is what the app keeps for itself ([_chosen]).
+
+  Future<bool> _setBool(String key, bool value) {
+    if (_preferences.getBool(key) != value) _changed(key, value);
+    return _preferences.setBool(key, value);
+  }
+
+  Future<bool> _setInt(String key, int value) {
+    if (_preferences.getInt(key) != value) _changed(key, value);
+    return _preferences.setInt(key, value);
+  }
+
+  Future<bool> _setString(String key, String value) {
+    if (_preferences.getString(key) != value) _changed(key);
+    return _preferences.setString(key, value);
+  }
+
+  Future<bool> _setStringList(String key, List<String> value) {
+    if (!listEquals(_preferences.getStringList(key), value)) _changed(key);
+    return _preferences.setStringList(key, value);
+  }
+
+  Future<bool> _remove(String key) {
+    if (_preferences.containsKey(key)) _changed(key);
+    return _preferences.remove(key);
+  }
+
+  static void _changed(String key, [Object? value]) {
+    if (!_chosen.contains(key)) return;
+    AppLog.app(_settingSaved, {
+      _setting: key.startsWith(_prefix) ? key.substring(_prefix.length) : key,
+      _value: ?value,
+    });
+  }
+
+  /// The settings the member chooses. Not what the app keeps for itself — the list
+  /// of pictures, the share sheets last seen, the tags used last, the session, a
+  /// notice closed: written after almost every sync, the list of pictures alone was
+  /// a "setting changed" in the log each time.
+  static const _chosen = {
+    _serverKey,
+    _themeKey,
+    _drawerKey,
+    _calendarViewKey,
+    _hiddenCalendarsKey,
+    _pinnedStripKey,
+    _keepFiltersKey,
+    _wipeOnAccessLostKey,
+    _keepRemindersKey,
+    _todoViewKey,
+    _doneLastKey,
+    _keepAreasKey,
+    _undoSecondsKey,
+    _pullHintKey,
+    _formattedEditorKey,
+    _homeWidgetsKey,
+    _pinboardSnapKey,
+    _pinboardGridKey,
+    _imagePreviewsKey,
+  };
+
+  static const _settingSaved = 'setting.saved';
+  static const _setting = 'setting';
+  static const _value = 'value';
+  static const _prefix = 'hiwiski.';
 }
 
 /// The server in the browser: the build-time override, otherwise the page's origin.

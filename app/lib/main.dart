@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
+import 'app/app_log.dart';
+import 'app/app_log_taps.dart';
 import 'app/background_sync.dart';
 import 'app/carryover.dart';
 import 'app/data_providers.dart';
+import 'app/failed_providers.dart';
 import 'app/font_licenses.dart';
 import 'app/native_licenses.dart';
 import 'app/home_widgets.dart';
@@ -17,11 +20,15 @@ import 'data/calendar/reminder_repository.dart';
 import 'app/repositories.dart';
 import 'app/router.dart';
 import 'app/stores.dart';
+import 'core/common/app_log.dart';
+import 'core/ui/app_log_scope.dart';
 import 'core/ui/keyboard_bar_room.dart';
+import 'core/ui/retry_scope.dart';
 import 'core/ui/tap_away_keyboard.dart';
 import 'core/common/app_names.dart';
 import 'core/common/build_flavor.dart';
 import 'core/l10n/generated/app_localizations.dart';
+import 'core/routing/routes.dart';
 import 'core/shell/restore_guard.dart';
 import 'core/platform/device_time_zone.dart';
 import 'core/platform/viewport.dart';
@@ -51,7 +58,8 @@ Future<void> main() async {
   // first frame: they run alongside, and a failure is only logged.
   unawaited(
     initializeBackgroundSync().onError<Object>(
-      (error, _) => debugPrint('hiwiski: background sync not set up: $error'),
+      (error, stack) =>
+          AppLog.warning('background sync not set up', error, stack),
     ),
   );
 
@@ -67,20 +75,31 @@ Future<void> main() async {
     SystemBars.enableEdgeToEdge(),
   ).wait;
 
+  // The app log before the app: what fails while it starts is what it is for.
+  final log = await openAppLog(settings, engine: .app, timeZone: timeZone);
+  recordUncaughtErrors();
+  AppLogTaps().start();
+
+  final failed = FailedProviders();
   runApp(
     ProviderScope(
       retry: noRetry,
+      observers: [failed, AppLogCommands()],
       overrides: [
         localSettingsProvider.overrideWithValue(settings),
         deviceTimeZoneProvider.overrideWithValue(timeZone),
+        appLogRecorderProvider.overrideWithValue(log),
       ],
-      child: const HiwiskiApp(),
+      child: HiwiskiApp(failed: failed),
     ),
   );
 }
 
 class HiwiskiApp extends ConsumerStatefulWidget {
-  const HiwiskiApp({super.key});
+  const HiwiskiApp({super.key, required this.failed});
+
+  /// What failed and is asked again when its cause may be gone.
+  final FailedProviders failed;
 
   @override
   ConsumerState<HiwiskiApp> createState() => _HiwiskiAppState();
@@ -108,11 +127,20 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
   /// the background.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    AppLog.app(_lifecycle, {_state: state});
+    // Written before the system may end the app without another word.
+    if (state == .hidden || state == .paused || state == .detached) {
+      // The recorder catches its own write failures; there is nothing to wait for.
+      unawaited(ref.read(appLogStoreProvider).flush());
+    }
     if (state == .resumed) {
       // Catching up reports through the sync banner.
       _catchUp().ignore();
     }
   }
+
+  static const _lifecycle = 'app.lifecycle';
+  static const _state = 'state';
 
   /// The sync a background run asks for in its place, and the reminders right after it.
   ///
@@ -126,7 +154,8 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
   }
 
   /// A background run may have written meanwhile: settings and database are read
-  /// afresh before syncing.
+  /// afresh before syncing, and whatever failed is asked again — a cause that passed
+  /// while the app was away must not leave its error standing.
   ///
   /// In the browser no background run exists — the database is in memory — and
   /// "resumed" comes with every tab switch: re-reading everything there re-ran every
@@ -142,6 +171,7 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
       final db = ref.read(databaseProvider);
       db.markTablesUpdated(db.allTables);
     }
+    widget.failed.retry();
     await ref.read(syncRepositoryProvider).syncNow();
   }
 
@@ -150,7 +180,7 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
     try {
       await ref.read(demoProvider).start();
     } on Object catch (error) {
-      debugPrint('hiwiski: demo not started: $error');
+      AppLog.warning('demo not started', error);
     }
   }
 
@@ -184,6 +214,13 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
     _reminderTaps = listenForReminderTaps(ref);
     // The sync without the app runs for as long as a member is signed in.
     ref.read(backgroundSyncScheduleProvider);
+    // A sync that reached the server: what failed for want of it is asked again.
+    ref.listenManual(
+      syncStatusProvider.select((status) => status.lastSyncedAt),
+      (previous, next) {
+        if (next != null && next != previous) widget.failed.retry();
+      },
+    );
     // A background run that finds the app alive lets it sync instead of running a
     // second sync next to it.
     _foreground = serveForegroundSync(
@@ -252,7 +289,23 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
           child: KeyboardBarRoom(
             overlap: keyboardBarOverlap(),
             child: TapAwayKeyboard(
-              child: RestoreGuard(child: child ?? const SizedBox.shrink()),
+              child: RestoreGuard(
+                child: RetryScope(
+                  onRetry: widget.failed.tryAgain,
+                  // The demo keeps no log, and an error there leads nowhere.
+                  child: AppLogScope(
+                    onOpen: BuildFlavor.demo
+                        ? null
+                        : (reference) => router.go(
+                            reference == null
+                                ? const AppLogRoute().location
+                                : AppLogEntriesRoute(reference: reference)
+                                      .location,
+                          ),
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

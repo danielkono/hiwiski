@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 
+import '../common/app_log.dart';
 import '../storage/token_store.dart';
 import 'hiwiski_failure.dart';
 import 'generated/export.dart';
@@ -36,9 +38,91 @@ class HiwiskiApi {
       InterceptorsWrapper(
         onRequest: (options, handler) =>
             unawaited(_authorize(options, handler)),
+        onResponse: (response, handler) {
+          _record(
+            response.requestOptions,
+            status: response.statusCode,
+            correlationId: response.headers.value(_correlationHeader),
+          );
+          handler.next(response);
+        },
+        onError: (error, handler) {
+          _record(
+            error.requestOptions,
+            status: error.response?.statusCode,
+            correlationId: error.response?.headers.value(_correlationHeader),
+            failure: error.type,
+          );
+          handler.next(error);
+        },
       ),
     );
   }
+
+  static const _correlationHeader = 'X-Correlation-Id';
+  static const _startedKey = 'hiwiski.started';
+
+  /// Every request into the app log: its method and the pattern of its path, how it
+  /// ended and how long it took — never the address, a query or a body.
+  static void _record(
+    RequestOptions options, {
+    required int? status,
+    required String? correlationId,
+    DioExceptionType? failure,
+  }) {
+    if (!AppLog.records(.network)) return;
+    final started = options.extra[_startedKey];
+    AppLog.network(_request, {
+      _method: options.method,
+      _path: pathPattern(_apiPath(options)),
+      _status: ?status,
+      _failure: ?failure,
+      if (started is DateTime) _took: clock.now().difference(started),
+      _correlation: ?correlationId,
+    });
+  }
+
+  /// The path within the API. Not the whole path of the address: a server behind a
+  /// reverse proxy may sit under a path of its own, and that may name the family.
+  static String _apiPath(RequestOptions options) {
+    final path = options.uri.path;
+    final base = Uri.tryParse(options.baseUrl)?.path ?? '';
+    final prefix = base.endsWith('/')
+        ? base.substring(0, base.length - 1)
+        : base;
+    return prefix.isNotEmpty && path.startsWith('$prefix/')
+        ? path.substring(prefix.length)
+        : path;
+  }
+
+  static const _request = 'http.request';
+  static const _method = 'method';
+  static const _path = 'path';
+  static const _status = 'status';
+  static const _failure = 'failure';
+  static const _took = 'ms';
+  static const _correlation = 'correlation';
+
+  /// A request's path without what it carries: an id, an invitation code, the wall
+  /// tablet's token each become `{}`. Only lowercase words stay — the API's own —
+  /// and nothing after `invitations` or `boards`, where a code typed in lowercase
+  /// would pass for one.
+  static String pathPattern(String path) {
+    final segments = path.split('/');
+    return [
+      for (final (index, segment) in segments.indexed)
+        if (index > 0 && _secretAfter.contains(segments[index - 1]))
+          _placeholder
+        else if (_word.hasMatch(segment))
+          segment
+        else
+          _placeholder,
+    ].join('/');
+  }
+
+  static const _secretAfter = {'invitations', 'boards'};
+  static final _word = RegExp(r'^(?:[a-z]+(?:-[a-z]+)*|v\d+)?$');
+  static const _placeholder = '{}';
 
   final Dio _dio;
   final TokenStore tokens;
@@ -59,14 +143,18 @@ class HiwiskiApi {
     // that slips through is unreachable instead, which every caller already handles
     // as offline.
     if (options.baseUrl.isEmpty) {
+      // On to the error interceptors, this one's included: otherwise the log of
+      // requests did not show a call that never left the device.
       handler.reject(
         DioException(requestOptions: options, type: .connectionError),
+        true,
       );
       return;
     }
     // A backup writes, a restore migrates and swaps, an archive goes up or down: on a
     // small server with years of photos that takes minutes, not the twenty seconds
     // a call is given.
+    options.extra[_startedKey] = clock.now();
     if (_backupPaths.any(options.path.startsWith)) {
       options
         ..receiveTimeout = Duration.zero
@@ -79,13 +167,14 @@ class HiwiskiApi {
       }
       handler.next(options);
     } catch (error, stackTrace) {
-      // An unreadable token fails the request, not the app.
+      // An unreadable token fails the request, not the app — recorded, as above.
       handler.reject(
         DioException(
           requestOptions: options,
           error: error,
           stackTrace: stackTrace,
         ),
+        true,
       );
     }
   }
@@ -164,6 +253,8 @@ class HiwiskiApi {
   /// Images on pages and recipes — by hand, see [ImageClient].
   ImageClient get images => .new(_dio);
 
+  static const _unreadable = 'answer not readable';
+
   /// Runs a call and translates every error into a [HiwiskiFailure].
   ///
   /// That way no call site has a `catch (DioException)` — and none forgets it.
@@ -171,7 +262,18 @@ class HiwiskiApi {
     try {
       return await call();
     } catch (error, stack) {
-      Error.throwWithStackTrace(HiwiskiFailure.from(error), stack);
+      if (error is DioException || error is HiwiskiFailure) {
+        Error.throwWithStackTrace(HiwiskiFailure.from(error), stack);
+      }
+      // Anything else is an answer the generated client could not read — a router's
+      // page, a captive portal, a server of another kind. That is the address or the
+      // server, not this device: as a device error it told the member to restart the
+      // app. Recorded here, where its stack still says where.
+      AppLog.error(_unreadable, error, stack);
+      Error.throwWithStackTrace(
+        const HiwiskiFailure(code: FailureCodes.serverError),
+        stack,
+      );
     }
   }
 }

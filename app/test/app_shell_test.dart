@@ -85,6 +85,11 @@ void main() {
         greaterThan(statusBar),
       );
       expect(tester.getTopLeft(find.byKey(body)).dy, greaterThan(statusBar));
+
+      // Unmounted within the test: the database's streams finish closing with a timer
+      // of their own.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
     });
 
     testWidgets('lies over content that runs under the header', (tester) async {
@@ -107,6 +112,11 @@ void main() {
       final title = tester.getRect(find.text('Groceries'));
       expect(title.top, greaterThan(statusBar));
       expect(covered, greaterThan(title.bottom));
+
+      // Unmounted within the test: the database's streams finish closing with a timer
+      // of their own.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
     });
   });
 

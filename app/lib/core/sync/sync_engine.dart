@@ -19,6 +19,7 @@ import 'outbox.dart';
 import 'left_behind.dart';
 import 'pending_shares.dart';
 import 'sync_status.dart';
+import '../common/app_log.dart';
 
 /// Who is signed in, as far as the sync needs to know — answered by the session,
 /// which sits layers above the sync and is handed in by the composition root.
@@ -246,10 +247,15 @@ class SyncEngine implements SyncTrigger {
   Future<bool> _runOnce() async {
     _runEpoch = _epoch;
     state = state.copyWith(syncing: true);
+    final started = clock.now();
+    AppLog.sync(_runStarted, {_pendingField: state.pending});
     try {
       // A background run is pushing the same outbox right now; it wakes the app when
-      // it is done.
-      if (await _runningElsewhere?.call() ?? false) return false;
+      // it is done. Said in the log, or this run's start stood there without an end.
+      if (await _runningElsewhere?.call() ?? false) {
+        AppLog.sync(_runElsewhere);
+        return false;
+      }
       // **Whose data this is, before any of it is written.** A start on a remembered
       // session syncs before the server has confirmed it; the confirmation then found
       // a mirror without an owner and threw it away — in the browser, whose database
@@ -279,21 +285,28 @@ class SyncEngine implements SyncTrigger {
       _backoff?.cancel();
       _backoff = null;
       _failedRuns = 0;
+      AppLog.sync(_runDone, {_took: clock.now().difference(started)});
     } on _Stopped {
+      AppLog.sync(_runStopped);
       // Signed out meanwhile: what came back belongs to whoever left.
       return false;
     } on HiwiskiFailure catch (failure) {
       // Signed out from another device: off to the sign-in, not on with a dead token.
-      if (failure.isUnauthorized) return true;
+      if (failure.isUnauthorized) {
+        AppLog.sync(_runSignedOut);
+        return true;
+      }
       if (failure.code == FailureCodes.instanceRestoring) {
         // Not a failure: the server takes no changes while a backup is restored. The
         // app shows it and waits; the changes stay in the outbox until it is done.
+        AppLog.sync(_runRestoring);
         _session.restoreRunning(running: true);
         if (_runEpoch == _epoch) _scheduleRetry();
         return false;
       }
       if (failure.isNetwork) {
         // An unreachable server is not an error on the go but everyday life.
+        AppLog.sync(_runOffline, {_took: clock.now().difference(started)});
         state = state.copyWith(online: false);
         if (_runEpoch == _epoch) _scheduleRetry();
       } else {
@@ -301,10 +314,16 @@ class SyncEngine implements SyncTrigger {
         // retry nothing pushed the waiting changes until the user edited something
         // again — on a device left alone, for hours.
         if (failure.isTransient && _runEpoch == _epoch) _scheduleRetry();
+        AppLog.sync(_runFailed, {
+          _code: failure.code,
+          _status: failure.status,
+          _correlation: failure.correlationId,
+        });
         state = state.copyWith(lastAttemptFailed: true);
         rethrow;
       }
-    } catch (_) {
+    } catch (error, stack) {
+      AppLog.error(_runBroke, error, stack);
       // Not the server's answer but something on this side: a field a codec cannot
       // take, a database error. It used to end the run without a word and without a
       // retry — a page that always fails stopped every later run at the same place,
@@ -318,6 +337,23 @@ class SyncEngine implements SyncTrigger {
     }
     return false;
   }
+
+  static const _runStarted = 'sync.started';
+  static const _snapshotEvent = 'sync.snapshot';
+  static const _resyncEvent = 'sync.resync_required';
+  static const _runDone = 'sync.done';
+  static const _runStopped = 'sync.stopped';
+  static const _runElsewhere = 'sync.elsewhere';
+  static const _runSignedOut = 'sync.signed_out';
+  static const _runRestoring = 'sync.server_restoring';
+  static const _runOffline = 'sync.offline';
+  static const _runFailed = 'sync.failed';
+  static const _runBroke = 'sync failed on the device';
+  static const _pendingField = 'pending';
+  static const _took = 'ms';
+  static const _code = 'code';
+  static const _status = 'status';
+  static const _correlation = 'correlation';
 
   /// Backoff, doubling up to one minute. Shows nothing.
   ///
@@ -844,6 +880,7 @@ class SyncEngine implements SyncTrigger {
   /// Whatever happened during the snapshot thus comes again, in log order, and ends up
   /// on the right end.
   Future<void> _snapshot() async {
+    AppLog.sync(_snapshotEvent);
     final deviceId = _session.deviceId;
     if (deviceId == null) return;
 
@@ -949,9 +986,26 @@ class SyncEngine implements SyncTrigger {
       await leftBehind.capture();
       await _db.setInstanceId(instanceId);
       await _db.discardMirroredData();
+      _countRestore(instanceId, found: true);
       return true;
     }
+    _countRestore(instanceId, found: false);
     return false;
+  }
+
+  /// The instance this engine last heard of; `null` before its first answer.
+  String? _instanceSeen;
+
+  /// Counts a restore in [SyncStatus.restores] — the one this engine [found], or one
+  /// a sync the system started without the app found first. That one replaced the
+  /// mirror in the same database, and this engine's next answer matched it: without
+  /// this, the app never learnt of the restore.
+  void _countRestore(String instanceId, {required bool found}) {
+    final seen = _instanceSeen;
+    _instanceSeen = instanceId;
+    if (found || (seen != null && seen != instanceId)) {
+      state = state.copyWith(restores: state.restores + 1);
+    }
   }
 
   /// Get rid of the outbox first, then discard locally and reload.
@@ -959,13 +1013,14 @@ class SyncEngine implements SyncTrigger {
   /// Whatever is rejected stays in the visible list to copy from instead of silently
   /// disappearing.
   Future<void> _resync(PullResponse response) async {
+    AppLog.sync(_resyncEvent);
     state = state.copyWith(resyncRequired: true);
     try {
       await _push();
       // A restore tells the device so: its mirror goes, a copy of it stays.
-      if (await _db.instanceId != response.instanceId) {
-        await leftBehind.capture();
-      }
+      final restored = await _db.instanceId != response.instanceId;
+      if (restored) await leftBehind.capture();
+      _countRestore(response.instanceId, found: restored);
       await _db.discardMirroredData();
       await _db.setInstanceId(response.instanceId);
     } finally {

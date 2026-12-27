@@ -75,6 +75,11 @@ void main() {
     expect(find.byType(ImageStack), findsOneWidget);
     expect(media.asked, contains('img-1'));
     expect(find.textContaining('Bake it.'), findsOneWidget);
+
+    // Unmounted within the test: the database's streams finish closing with a timer
+    // of their own.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
   });
 
   group('the recipe\'s picture', () {

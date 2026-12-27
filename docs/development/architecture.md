@@ -552,7 +552,22 @@ longer by chance, so a page's images do not come back all at once); an image tha
 no answer at all — a connection that broke off on the way — is asked for again the same
 way. Once those tries are over, each sync asks once more for the images still shown that
 gave up, a few times per image and each a moment apart (`MediaRepository.refreshFailed`);
-the wall tablet does so with each load of its board. A recipe's picture is uploaded at
+the wall tablet does so with each load of its board. An image the server answers as
+not found is remembered, in memory, and noted in the app log once (a warning). The
+server's answer says why: its file is gone (`media.image_not_found` with `file`), or
+there is no such image for this member, or not yet (with `id`). A lost file is not
+asked for again while it is shown, nor when its page is opened again: only once the
+sync finds the server restored (a new instance, `SyncStatus.restores` — counted too
+when a background run found it first and the app's sync only sees the new instance
+in the database), an hour after it was last asked for, or at the next start of the
+app — asked anew with every sync
+and every return to the app, a server that had lost its files was sent hundreds of
+requests in minutes. One that was not there is asked for again besides when the
+server's list of images names it (`prefetchThumbnails`) and when the member's shares
+change (`MediaRepository.refreshMissing`). Each of these asks a moment apart, like
+the sync's own (`Query.refreshSoon`), and before it, so that an image is not asked
+for twice. `FailedProviders` leaves an image the server does not have to this; one
+that could not come it asks again like any other. A recipe's picture is uploaded at
 once instead, so that it is on the server before its field reaches the other devices.
 An import keeps it on the device like a text's images: the server takes a field naming
 an image that is not uploaded yet, and refuses only one that belongs to another item.
@@ -576,8 +591,11 @@ its tone until it reads on what it stands on.
   only extended, and the client survives an unknown value. The build checks this against
   the last published contract ([`api.md`](api.md)).
 - **The handshake** (`GET /api/v1/handshake`, no sign-in) names the API version, the
-  server version and `minClientVersion`. An app below it says so and offers the update
-  instead of failing somewhere.
+  server version and `minClientVersion`. An app below it says so above every page,
+  where it cannot be closed, instead of failing somewhere. A server older than the app
+  says so too, closed once for that server version: what the app brings since may be
+  refused there. A release candidate counts as its release, and a development build
+  compares with nothing (`domain/common/release_version.dart`).
 - **Migrations are forward compatible**: the previous server version must still start
   on the new schema, or a rollback is not one. And **a migration that a release or a
   release candidate shipped is never edited**, not even a comment: Flyway's checksum
@@ -593,12 +611,17 @@ An error is a **code with parameters**, never a finished sentence:
 { "code": "todo.list_not_found", "params": { "listId": "…" }, "correlationId": "8f3c…" }
 ```
 
-The client translates the code through its ARB files. HTTP status by meaning: `400`
+The client translates the code through its ARB files. What failed on the device —
+the local database, the app itself — is the app's own `device.error`, never shown as
+the server's; while the app log records, it names the reference of its entry there and
+leads to it. HTTP status by meaning: `400`
 invalid, `401` not signed in, `403` not allowed, `404` not there **or not visible** (the
 same answer — `403` would confirm existence), `409` conflict, `413` too large, `429` too
 often. Every request has a correlation id, also in the error, so "error 8f3c" can be
 found in the log.
 
 Logs and console output are English, structured, on stdout, and contain ids but never
-content or personal data. There is no telemetry; the app keeps its own log locally,
-and the member can export it.
+content or personal data. There is no telemetry. The app keeps a log of its own on the
+device — off until the member switches it on, for as long as they chose, and only
+what they chose to record; they look at it, export it and delete it themselves
+(`docs/development/app.md`, "The app log").

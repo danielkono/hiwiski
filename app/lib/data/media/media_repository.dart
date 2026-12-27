@@ -15,6 +15,7 @@ import '../../core/sync/outbox.dart';
 import '../../domain/media/image_previews.dart';
 import '../../domain/media/image_unreachable.dart';
 import '../query.dart';
+import '../../core/common/app_log.dart';
 
 export '../../core/api/image_client.dart' show ImageOwnerTypes;
 export '../../domain/media/image_unreachable.dart';
@@ -108,6 +109,22 @@ class MediaRepository {
   /// kept on the device, and not uploaded again until the app starts anew.
   final _heldBack = <String>{};
 
+  /// The images, by id and size, the server last answered as not found, with when
+  /// and what. Noted in the app log once each, and asked for again where there is a
+  /// reason to think they are there now: a picture the member could not see, or not
+  /// yet, once the server lists it or the member's shares change
+  /// ([refreshMissing]); one whose file the server has lost ([isFileGone]) after a
+  /// restore ([forgetGone]). Asked anew with every sync and every return to the app
+  /// instead, a server that had lost its pictures was sent hundreds of requests for
+  /// them within minutes.
+  ///
+  /// In memory only: the next start of the app asks for each once more.
+  final _missing = <(String, bool), _Missing>{};
+
+  /// How long an image the server did not have is left alone at most: nothing tells
+  /// the app when an administrator puts a lost file back.
+  static const missingFor = Duration(hours: 1);
+
   late final _images = Query<(String, bool), Uint8List>(
     (key) => image(key.$1, preview: key.$2),
     // Offline nothing is tried again until a sync reaches the server
@@ -191,7 +208,7 @@ class MediaRepository {
           ? null
           : await ImageDiskCache.read(_thumbnailKey(id, edge));
     } catch (error) {
-      debugPrint('hiwiski: image stand-in not read: $error');
+      AppLog.warning('image stand-in not read', error);
       return null;
     }
   }
@@ -213,8 +230,63 @@ class MediaRepository {
   /// a sync, or the wall tablet's next load: a picture uploaded only once another
   /// device's tries were over stayed failed for as long as its page was open, on a
   /// board for days. A few times per image, each a moment apart from the others.
-  void refreshFailed() =>
-      _images.refreshFailed(rounds: _imageRounds, spread: _imageSpread);
+  ///
+  /// A picture whose file the server has lost is left out — asking would only
+  /// repeat the answer. An hour after an image the server did not have was last
+  /// asked for, either kind is asked for once more ([missingFor]), however often it
+  /// was before.
+  void refreshFailed() {
+    final now = clock.now();
+    final due = [
+      for (final MapEntry(:key, :value) in _missing.entries)
+        if (now.difference(value.asked) >= missingFor) key,
+    ];
+    // Asked for once per hour, not with every sync after it: a try that got no
+    // answer either would otherwise be repeated with each one.
+    for (final size in due) {
+      _missing[size]!.asked = now;
+    }
+    // First: the sync's own asking leaves these alone ([Query.refreshSoon]).
+    _images
+      ..refreshSoon(due, spread: _imageSpread)
+      ..refreshFailed(
+        rounds: _imageRounds,
+        spread: _imageSpread,
+        skip: _stillLost,
+      );
+  }
+
+  /// Whether the server said, within the hour, that it has lost the file of this
+  /// image: asked for again, it answers the same.
+  bool _stillLost((String, bool) size) {
+    final missing = _missing[size];
+    return missing != null &&
+        missing.fileGone &&
+        clock.now().difference(missing.answered) < missingFor;
+  }
+
+  /// Asks again for the images the server did not have for this member, not the
+  /// ones whose file it has lost: [ids] is what it now lists as there — a picture
+  /// another device has uploaded since —, left out it is every one, as when the
+  /// member's shares have changed and a picture may have become visible.
+  void refreshMissing([Iterable<String>? ids]) {
+    final listed = ids?.toSet();
+    _images.refreshSoon(spread: _imageSpread, [
+      for (final MapEntry(key: size, value: missing) in _missing.entries)
+        if (!missing.fileGone && (listed?.contains(size.$1) ?? true)) size,
+    ]);
+  }
+
+  /// The server was restored from a backup: the files it had lost may be back, and
+  /// every one of them is asked for again — and noted again if it is still lost.
+  void forgetGone() {
+    final gone = [
+      for (final MapEntry(key: size, value: missing) in _missing.entries)
+        if (missing.fileGone) size,
+    ];
+    gone.forEach(_missing.remove);
+    _images.refreshSoon(gone, spread: _imageSpread);
+  }
 
   /// An image — from the device first, otherwise from the server.
   Future<Uint8List> image(String id, {required bool preview}) async {
@@ -238,11 +310,15 @@ class MediaRepository {
         }
       }
     } catch (error) {
-      debugPrint('hiwiski: image cache not read: $error');
+      AppLog.warning('image cache not read', error);
     }
     // Offline it could not come: said at once, instead of after a connection
     // timeout per image with a spinner meanwhile.
     if (!_online()) throw const ImageUnreachable();
+    final size = (id, preview);
+    // A page opened again, or the app back from the background, asked anew for every
+    // picture whose file the server had lost.
+    if (_stillLost(size)) throw _missing[size]!.failure;
     final board = _board;
     final Uint8List bytes;
     try {
@@ -256,15 +332,40 @@ class MediaRepository {
       if (failure.status == null) {
         Error.throwWithStackTrace(const ImageUnreachable(), stack);
       }
+      if (failure.code == FailureCodes.mediaImageNotFound) {
+        _missed(size, failure);
+      }
       rethrow;
     }
+    _missing.remove(size);
     try {
       await ImageDiskCache.write(key, bytes);
     } catch (error) {
-      debugPrint('hiwiski: image cache not written: $error');
+      AppLog.warning('image cache not written', error);
     }
     return bytes;
   }
+
+  /// Notes an image the server did not have: in the app log once for each reason —
+  /// as a warning, the device shows its placeholder in its place.
+  void _missed((String, bool) size, HiwiskiFailure failure) {
+    final missing = _Missing(failure, clock.now());
+    final known = _missing[size];
+    _missing[size] = missing;
+    if (known != null && known.fileGone == missing.fileGone) return;
+    AppLog.warning(_imageMissing, null, null, {
+      _idField: size.$1,
+      _previewField: size.$2,
+      _reasonField: missing.fileGone ? _fileGoneReason : _notThereReason,
+    });
+  }
+
+  static const _imageMissing = 'image missing on the server';
+  static const _idField = 'id';
+  static const _previewField = 'preview';
+  static const _reasonField = 'reason';
+  static const _fileGoneReason = 'file_gone';
+  static const _notThereReason = 'not_there';
 
   /// Uploads an image with its carrier and returns its id — the item points to it
   /// through a field that travels like any other. Without a server it is kept on the
@@ -341,7 +442,7 @@ class MediaRepository {
       await ImageDiskCache.removeWhere(_isThumbnail);
       await _settings?.setImageList(null);
     } catch (error) {
-      debugPrint('hiwiski: thumbnails not removed: $error');
+      AppLog.warning('thumbnails not removed', error);
     }
   }
 
@@ -394,6 +495,9 @@ class MediaRepository {
           now.difference(last.wholeAt) > _wholeListEvery;
       final since = whole ? null : last.asOf;
       final list = await HiwiskiApi.run(() => _api.images.list(since: since));
+      // A picture listed now that was not there a moment ago has been uploaded
+      // meanwhile, by another device after its own sync.
+      refreshMissing(list.ids);
       final queue = [...list.ids];
       bool complete = true;
       Future<void> fetchSome() async {
@@ -422,7 +526,7 @@ class MediaRepository {
         ).encode(),
       );
     } catch (error) {
-      debugPrint('hiwiski: thumbnails not kept: $error');
+      AppLog.warning('thumbnails not kept', error);
     }
   }
 
@@ -488,18 +592,22 @@ class MediaRepository {
         // is tried again on the next start, not with every sync.
         if (failure.code == FailureCodes.mediaQuotaExceeded ||
             failure.code == FailureCodes.mediaIdTaken) {
-          debugPrint('hiwiski: image ${image.id} waits for room: $failure');
+          AppLog.warning('image waits for room', failure, null, {
+            'image': image.id,
+          });
           _heldBack.add(image.id);
           continue;
         }
-        debugPrint('hiwiski: image ${image.id} not carried over: $failure');
+        AppLog.warning('image not carried over', failure, null, {
+          'image': image.id,
+        });
         await _localImages.remove(image.id);
         continue;
       }
       try {
         await ImageDiskCache.write(image.id, image.bytes);
       } catch (error) {
-        debugPrint('hiwiski: image cache not written: $error');
+        AppLog.warning('image cache not written', error);
       }
       await _localImages.remove(image.id);
       uploaded.add((id: image.id, ownerType: image.ownerType));
@@ -572,6 +680,31 @@ class _ImageList {
   });
 }
 
+/// Whether [failure] says the server knows the image but has lost its file — not that
+/// it has no such image for this member (yet).
+bool isFileGone(HiwiskiFailure failure) =>
+    failure.code == FailureCodes.mediaImageNotFound &&
+    failure.params.containsKey(_fileParam);
+
+/// The parameter the server names the lost file with.
+const _fileParam = 'file';
+
+/// What the server last said of an image it did not have.
+final class _Missing {
+  _Missing(this.failure, this.answered) : asked = answered;
+
+  final HiwiskiFailure failure;
+
+  /// When it said so.
+  final DateTime answered;
+
+  /// When the image was last asked for: then, or an hour later and each hour after
+  /// that ([MediaRepository.refreshFailed]).
+  DateTime asked;
+
+  bool get fileGone => isFileGone(failure);
+}
+
 /// How long to wait before an image that could not be fetched is asked for again —
 /// `null`: it failed for good.
 ///
@@ -586,16 +719,24 @@ class _ImageList {
 /// Each wait is up to a quarter longer, by chance ([spread], from 0 to 1; left out,
 /// drawn): the pictures of a pinboard fail together when the connection does, and
 /// would otherwise be asked for together again with every try.
+///
+/// Not a picture whose file the server has lost ([isFileGone]): asking again only
+/// repeats the answer. And without a note in the app log: a connection that broke
+/// off while the device still took itself for online was written there as an error
+/// of the device, shown to nobody.
 Duration? imageRetryAfter(Object error, int tries, {double? spread}) {
-  final failure = HiwiskiFailure.from(error);
-  final worth =
-      // No answer at all, the server unreachable among it: a connection that broke
-      // off on the way — a phone that changed networks, or came back from the
-      // background with its connections gone — is no network error to Dio but an
-      // unknown one, and such a picture was never asked for again.
-      failure.status == null ||
-      failure.isTransient ||
-      failure.code == FailureCodes.mediaImageNotFound;
+  final failure = HiwiskiFailure.ofServer(error);
+  final worth = switch (failure) {
+    // Offline, or failed on the device.
+    null => true,
+    final HiwiskiFailure lost when isFileGone(lost) => false,
+    // No answer at all, the server unreachable among it: a connection that broke
+    // off on the way — a phone that changed networks, or came back from the
+    // background with its connections gone — is no network error to Dio but an
+    // unknown one, and such a picture was never asked for again.
+    HiwiskiFailure(:final status, :final isTransient, :final code) =>
+      status == null || isTransient || code == FailureCodes.mediaImageNotFound,
+  };
   if (!worth || tries > _imageRetries) return null;
   final seconds = math.min(
     _imageRetryLongest,

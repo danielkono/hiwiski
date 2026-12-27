@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../common/app_names.dart';
 import 'reminder_scheduler.dart';
+import '../common/app_log.dart';
 
 ReminderScheduler createPlatformScheduler() => LocalNotificationScheduler();
 
@@ -88,9 +88,11 @@ class LocalNotificationScheduler implements ReminderScheduler {
       } on Object catch (error) {
         // One refused reminder must not cost the rest. It used to end the loop, after
         // the old ones had already been cancelled: no reminders until the next run.
-        if (kDebugMode) {
-          debugPrint('hiwiski: reminder ${reminder.id} not scheduled: $error');
-        }
+        // Noted in every build: a reminder that never rang is asked about in a
+        // store build, where the app log is what can tell why.
+        AppLog.warning('reminder not scheduled', error, null, {
+          'reminder': reminder.id,
+        });
       }
     }
   }

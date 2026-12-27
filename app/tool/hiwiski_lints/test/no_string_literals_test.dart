@@ -263,6 +263,19 @@ void f() => debugPrint('started');
 ''');
   }
 
+  Future<void> test_appLog() async {
+    newFile('$testPackageLibPath/core/common/app_log.dart', '''
+abstract final class AppLog {
+  static void warning(String event, [Object? error]) {}
+}
+''');
+    await assertNoDiagnostics(r'''
+import 'package:test/core/common/app_log.dart';
+
+void f(Object error) => AppLog.warning('cache not read', error);
+''');
+  }
+
   Future<void> test_toString() async {
     await assertNoDiagnostics(r'''
 class Segment {

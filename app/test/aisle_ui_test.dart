@@ -303,18 +303,20 @@ void main() {
   });
 
   group('dragging a shopping row', () {
-    Widget aisles(List<Todo> items) => ShoppingAisles(
-      items: items,
-      products: catalog.products,
-      aisles: catalog.aisles,
-      movable: true,
-      onAssignAisle: catalog.assignAisle,
-      onReposition: todos.reposition,
-      rowBuilder: (todo) => SizedBox(
-        height: 48,
-        child: Text(todo.title, key: ValueKey('row-${todo.id}')),
-      ),
-    );
+    Widget aisles(List<Todo> items, {Key? Function(String id)? rowKey}) =>
+        ShoppingAisles(
+          items: items,
+          products: catalog.products,
+          aisles: catalog.aisles,
+          movable: true,
+          onAssignAisle: catalog.assignAisle,
+          onReposition: todos.reposition,
+          rowKey: rowKey,
+          rowBuilder: (todo) => SizedBox(
+            height: 48,
+            child: Text(todo.title, key: ValueKey('row-${todo.id}')),
+          ),
+        );
 
     /// Holds a row — by touch after a long press, the test runs as Android.
     Future<TestGesture> hold(WidgetTester tester, String id) async {
@@ -354,6 +356,28 @@ void main() {
       );
 
       expect(catalog.assigned, equals([('Soy sauce', null)]));
+    });
+
+    // The row just added has the key that scrolls it into view. Picked up, a row is
+    // there three times — in place, faded, and under the finger —, and the key was
+    // on each of them.
+    testWidgets('the newest row can be picked up too', (tester) async {
+      final newest = GlobalKey();
+      await pumpPage(
+        tester,
+        aisles([
+          _todo('t-1', 'Soy sauce'),
+          _todo('t-2', 'Apples'),
+        ], rowKey: (id) => id == 't-1' ? newest : null),
+      );
+
+      final gesture = await hold(tester, 't-1');
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('row-t-1')), findsNWidgets(2));
+      expect(newest.currentContext, isNotNull);
+      await gesture.up();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('holding changes nothing; "Other category" opens the rest', (

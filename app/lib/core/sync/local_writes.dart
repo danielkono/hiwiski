@@ -8,6 +8,7 @@ import 'entity_codec.dart';
 import 'outbox.dart';
 import '../common/sync_limits.dart';
 import 'sync_engine.dart';
+import '../common/app_log.dart';
 
 /// **The only way a change made on this device gets into a synced table.**
 ///
@@ -279,8 +280,22 @@ final class LocalWrite {
       await _outbox.block(mutationId);
     }
     _queued = true;
+    // What was changed, by its kind, id and the names of its fields — never their
+    // values, never the label, which is the item's title.
+    AppLog.action(_changeSaved, {
+      _entity: _entityTypeOf(table),
+      _id: id,
+      _op: op,
+      _fields: fields.keys,
+    });
     return Queued._(this, mutationId);
   }
+
+  static const _changeSaved = 'change.saved';
+  static const _entity = 'entity';
+  static const _id = 'id';
+  static const _op = 'op';
+  static const _fields = 'fields';
 
   /// The entity type the server knows the table by — from the codec the sync applies
   /// its changes with, so what goes out and what comes back are the same type.

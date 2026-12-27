@@ -331,6 +331,56 @@ void main() {
     expect(engine.state.accessChanges, equals(1));
   });
 
+  // The pictures whose files the server had lost are asked for again on a restore:
+  // the status counts each one this device has found.
+  test('a restore found on the way is counted', () async {
+    const restored = '00000000-0000-0000-0000-00000000000b';
+    await db.setOwner(anna);
+    await db.setInstanceId(instance);
+    await db.setLastSeq(7);
+    server
+      ..instanceId = restored
+      ..snapshotPages = [
+        {
+          ...page([list('l1', 'Shopping', 3)], 9),
+          'instanceId': restored,
+        },
+      ];
+    final engine = container.read(syncEngineProvider);
+
+    await engine.syncNow();
+    expect(engine.state.restores, equals(1));
+
+    // Nothing restored since: nothing counted.
+    await engine.syncNow();
+    expect(engine.state.restores, equals(1));
+  });
+
+  // A sync the system started without the app may find the restore first: it
+  // replaces the mirror in the same database, and the app's next answer matches it.
+  test('a restore a background run found first is counted too', () async {
+    const restored = '00000000-0000-0000-0000-00000000000b';
+    await db.setOwner(anna);
+    await db.setInstanceId(instance);
+    await db.setLastSeq(7);
+    final engine = container.read(syncEngineProvider);
+    await engine.syncNow();
+    expect(engine.state.restores, equals(0));
+
+    // The background run: the new instance and its state, already in the database.
+    await db.setInstanceId(restored);
+    server.instanceId = restored;
+    await engine.syncNow();
+    expect(engine.state.restores, equals(1));
+    expect(
+      server.pulls.map((body) => body['snapshot'] ?? false),
+      equals([false, false]),
+    );
+
+    await engine.syncNow();
+    expect(engine.state.restores, equals(1));
+  });
+
   test('a device with a position pulls only the log', () async {
     await db.setOwner(anna);
     await db.setInstanceId(instance);

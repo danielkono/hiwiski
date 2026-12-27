@@ -219,6 +219,7 @@ abstract final class HiwiskiSymbols {
     0xe836,
     fontFamily: fontFamily,
   );
+  static const IconData receiptLong = IconData(0xef6e, fontFamily: fontFamily);
   static const IconData redo = IconData(0xe15a, fontFamily: fontFamily);
   static const IconData refresh = IconData(0xe5d5, fontFamily: fontFamily);
   static const IconData remove = IconData(0xe15b, fontFamily: fontFamily);
