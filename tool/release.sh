@@ -40,6 +40,37 @@ fetch_tags() {
 # branch and once more with the release, for what the fixes added in between.
 baseline() { (cd server && ./gradlew --quiet :api:acceptSpecBaseline); }
 
+# The roadmap lists what is still to come. What the candidate brings is on it as
+# `status = 'preview'` while it is tested; with the release it is out, and only the
+# changelog lists it. It goes in the release's own commit, because the website of a
+# release is built from the release's tag. Names on stderr what it took off.
+roadmap_released() {
+  local file=site/data/roadmap.toml
+  [[ -f "$file" ]] || return 0
+  awk -v quote="[\"']" '
+    # One [[items]] block at a time, from its heading to the next one: kept or
+    # dropped as a whole, so that the entries around it stay as they were.
+    function end_block() {
+      if (preview) {
+        print "roadmap: took off " title > "/dev/stderr"
+        took = 1
+      } else {
+        out = out block
+      }
+      block = ""; preview = 0; title = ""
+    }
+    /^\[\[items\]\][ \t]*$/ { end_block(); inside = 1 }
+    !inside { out = out $0 "\n"; next }
+    { block = block $0 "\n" }
+    $0 ~ ("^status[ \t]*=[ \t]*" quote "preview" quote "[ \t]*(#.*)?$") { preview = 1 }
+    /^en\.title[ \t]*=/ { title = $0; sub(/^en\.title[ \t]*=[ \t]*/, "", title) }
+    # A block taken off last leaves the blank line before it at the end.
+    END { end_block(); if (took) sub(/\n+$/, "\n", out); printf "%s", out }
+  ' "$file" > "$file.tmp"
+  mv "$file.tmp" "$file"
+  git add "$file"
+}
+
 # The version of the release branch checked out.
 branch_version() {
   local branch
@@ -197,6 +228,7 @@ EOF
     [[ "$(git rev-parse "$last^{commit}")" == "$(git rev-parse HEAD)" ]] ||
       fail "there are commits since $last -- tag a candidate of them first (tool/release.sh rc)"
     tool/changelog.sh release "$version"
+    roadmap_released
     baseline
     git add CHANGELOG.md api/openapi.baseline.yaml
     git commit --quiet -m "chore: Release $version"

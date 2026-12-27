@@ -8,6 +8,8 @@
 #
 #   priority   now | next | later                    the group it is listed under
 #   status     preview | in-progress | planned       optional: the chip beside its title
+#              preview: in the release candidate, from the merge into its branch on;
+#              `tool/release.sh final` takes it off the roadmap in the release's commit
 #   de, en     title, and optionally text: Markdown, a sentence or two on what a
 #              family gets from it -- in both languages, or the build stops
 #
@@ -25,7 +27,7 @@
 
 [[items]]
 priority = 'now'
-status = 'in-progress'
+status = 'preview'
 de.title = 'Pinnwand als Dashboard'
 de.text = 'Du kannst eine Pinnwand als Dashboard wählen.'
 en.title = 'A pinboard as the dashboard'
@@ -33,7 +35,7 @@ en.text = 'You can choose a pinboard as a dashboard.'
 
 [[items]]
 priority = 'now'
-status = 'in-progress'
+status = 'preview'
 de.title = 'Protokoll der App'
 de.text = 'Du kannst das Protokoll der App exportieren und so helfen, Fehler zu finden.'
 en.title = "The app's log"

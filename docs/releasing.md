@@ -111,8 +111,11 @@ git tag v2026.2.0 release/2026.2.0   # once CI passed for that commit
 - `rc` tags the commit checked out as the next candidate; a candidate whose section in
   the changelog says nothing is refused.
 - `final` is allowed only on the last candidate's commit, so that the release is what
-  was tested. It gives the section its date (`tool/changelog.sh release`) and moves the
-  baseline once more, for what the fixes added.
+  was tested. It gives the section its date (`tool/changelog.sh release`), moves the
+  baseline once more, for what the fixes added, and takes what the release brings off
+  the roadmap: the entries of `site/data/roadmap.toml` marked `preview`
+  ([`development/website.md`](development/website.md)). All of it is the release's own
+  commit, because the release's website is built from its tag.
 - **Merging into `main`**: `CHANGELOG.md` conflicts there whenever `main` has new
   entries above the candidate's section. The script resolves exactly that — the
   version's section from the branch, everything else from `main`
