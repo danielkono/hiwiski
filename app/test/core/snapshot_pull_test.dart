@@ -331,6 +331,31 @@ void main() {
     expect(engine.state.accessChanges, equals(1));
   });
 
+  // The pictures whose files the server had lost are asked for again on a restore:
+  // the status counts each one this device has found.
+  test('a restore found on the way is counted', () async {
+    const restored = '00000000-0000-0000-0000-00000000000b';
+    await db.setOwner(anna);
+    await db.setInstanceId(instance);
+    await db.setLastSeq(7);
+    server
+      ..instanceId = restored
+      ..snapshotPages = [
+        {
+          ...page([list('l1', 'Shopping', 3)], 9),
+          'instanceId': restored,
+        },
+      ];
+    final engine = container.read(syncEngineProvider);
+
+    await engine.syncNow();
+    expect(engine.state.restores, equals(1));
+
+    // Nothing restored since: nothing counted.
+    await engine.syncNow();
+    expect(engine.state.restores, equals(1));
+  });
+
   test('a device with a position pulls only the log', () async {
     await db.setOwner(anna);
     await db.setInstanceId(instance);

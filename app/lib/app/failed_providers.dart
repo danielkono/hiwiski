@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderBase;
 
 import '../core/api/hiwiski_failure.dart';
 import '../core/common/app_log.dart';
+import '../domain/media/image_unreachable.dart';
 
 /// The providers whose last answer was an error — so that they can be asked again.
 ///
@@ -28,6 +29,16 @@ final class FailedProviders extends ProviderObserver {
     Object error,
     StackTrace stackTrace,
   ) {
+    // A picture the server does not have is the media repository's: it asks for it
+    // again when it may be there (`MediaRepository.refreshFailed`,
+    // `refreshMissing`) and notes it once. Asked again here too, after every sync and
+    // every return to the app, each one was fetched anew and written into the log
+    // again — hundreds of times in minutes for a server that had lost its files.
+    if (error is HiwiskiFailure &&
+        error.code == FailureCodes.mediaImageNotFound) {
+      _failed.remove((context.container, context.provider));
+      return;
+    }
     _failed.add((context.container, context.provider));
     // By its name alone: a family's argument may be what was searched for.
     final fields = {
@@ -35,7 +46,10 @@ final class FailedProviders extends ProviderObserver {
     };
     // Offline, every screen's server call fails at once and again after each
     // attempt: everyday life on the go, and each error would be written at once.
-    if (error is HiwiskiFailure && error.isNetwork) {
+    // A picture that could not come is the same: its place shows the initials or
+    // an empty frame instead. Asked again here, it comes once the device is back.
+    if (error is HiwiskiFailure && error.isNetwork ||
+        error is ImageUnreachable) {
       AppLog.warning(_offlineEvent, error, null, fields);
     } else {
       AppLog.error(_failedEvent, error, stackTrace, fields);

@@ -77,9 +77,18 @@ class Query<K, V> {
   ///
   /// [spread]: how long each one waits first. A pinboard whose pictures all failed
   /// would otherwise ask for every one of them in the same moment.
-  void refreshFailed({int? rounds, Duration Function()? spread}) {
+  ///
+  /// [skip]: the answers not to fetch again, whose failure is known to stay.
+  void refreshFailed({
+    int? rounds,
+    Duration Function()? spread,
+    bool Function(K key)? skip,
+  }) {
     for (final MapEntry(:key, :value) in [..._entries.entries]) {
-      if (!value.failed || value.watchers.isEmpty || value.retry != null) {
+      if (!value.failed ||
+          value.watchers.isEmpty ||
+          value.retry != null ||
+          (skip?.call(key) ?? false)) {
         continue;
       }
       if (rounds != null && value.rounds >= rounds) continue;
@@ -99,6 +108,31 @@ class Query<K, V> {
         value.retry = null;
         if (value.watchers.isNotEmpty) unawaited(_load(key, value));
       });
+    }
+  }
+
+  /// Fetches [keys] again soon, each after its own wait drawn from [spread] — a
+  /// pinboard's pictures would otherwise be asked for in the same moment —, with its
+  /// tries anew. One already on its way is left to it; one nobody watches is
+  /// fetched by its next watcher.
+  ///
+  /// Waiting like a retry: [refreshFailed] in the same moment leaves it alone,
+  /// instead of asking for it a second time and using up one of its rounds.
+  void refreshSoon(Iterable<K> keys, {Duration Function()? spread}) {
+    for (final key in keys) {
+      final entry = _entries[key];
+      if (entry == null || entry.loading) continue;
+      if (entry.watchers.isEmpty) {
+        entry.stale = true;
+        continue;
+      }
+      entry
+        ..retry?.cancel()
+        ..tries = 0
+        ..retry = Timer(spread?.call() ?? .zero, () {
+          entry.retry = null;
+          if (entry.watchers.isNotEmpty) unawaited(_load(key, entry));
+        });
     }
   }
 

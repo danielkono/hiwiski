@@ -56,8 +56,8 @@ class ShoppingRows extends ConsumerWidget {
                 .read(shoppingViewModelProvider(listId).notifier)
                 .renameItem(todo, text)
           : null,
+      rowKey: keyOf,
       rowBuilder: (todo) => _DeletableRow(
-        key: keyOf?.call(todo.id),
         listId: listId,
         todo: todo,
         expectBack: expectBack,
@@ -109,7 +109,6 @@ class _LinedRow extends StatelessWidget {
 /// A shopping row that its delete symbol can take away.
 class _DeletableRow extends ConsumerWidget {
   const _DeletableRow({
-    super.key,
     required this.listId,
     required this.todo,
     required this.deletable,

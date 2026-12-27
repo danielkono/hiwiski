@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/experimental/mutation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/api/hiwiski_failure.dart';
 import '../core/common/app_log.dart';
 import '../core/common/build_flavor.dart';
 import '../core/db/hiwiski_database.dart';
@@ -131,4 +135,85 @@ class AppLogPopups extends NavigatorObserver {
   static const _opened = 'dialog.opened';
   static const _closed = 'dialog.closed';
   static const _type = 'type';
+}
+
+/// Every command a view runs through its mutation (`@command`), by the mutation's
+/// label: when it started, when it was done and how long it took, or how it failed.
+/// The commands without a result are seen by what they change and by the tap that
+/// ran them.
+final class AppLogCommands extends ProviderObserver {
+  /// When each command still running started. Of two runs of one command at once
+  /// only the later is told of its end — Riverpod drops the earlier's —, so the later
+  /// start is the one kept.
+  final _started = <Mutation<Object?>, DateTime>{};
+
+  /// How many commands are running now — for the tests.
+  int get running => _started.length;
+
+  @override
+  void mutationStart(
+    ProviderObserverContext context,
+    Mutation<Object?> mutation,
+  ) {
+    _started[mutation] = clock.now();
+    AppLog.action(_startedEvent, {_command: mutation.label});
+  }
+
+  /// Reset while it ran, a command is told of no end: kept, its start stayed for as
+  /// long as the app ran.
+  @override
+  void mutationReset(
+    ProviderObserverContext context,
+    Mutation<Object?> mutation,
+  ) => _started.remove(mutation);
+
+  @override
+  void mutationSuccess(
+    ProviderObserverContext context,
+    Mutation<Object?> mutation,
+    Object? result,
+  ) => AppLog.action(_doneEvent, {
+    _command: mutation.label,
+    _ms: ?_took(mutation),
+  });
+
+  @override
+  void mutationError(
+    ProviderObserverContext context,
+    Mutation<Object?> mutation,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    final fields = {_command: mutation.label, _ms: ?_took(mutation)};
+    switch (error) {
+      // Offline a command that needs the server fails as everything else does: the
+      // screen says so, and it is no fault of the app's.
+      case HiwiskiFailure(isNetwork: true):
+        AppLog.warning(_offlineEvent, error, null, fields);
+      // The server's answer to what was asked — a setup code typed wrong, a backup's
+      // password: the screen says so, and among the errors it hid those of the app.
+      case HiwiskiFailure(:final status?)
+          when status >= _refusedFrom && status < _refusedUntil:
+        AppLog.warning(_refusedEvent, error, null, fields);
+      default:
+        AppLog.error(_failedEvent, error, stackTrace, fields);
+    }
+  }
+
+  int? _took(Mutation<Object?> mutation) => switch (_started.remove(mutation)) {
+    final at? => clock.now().difference(at).inMilliseconds,
+    null => null,
+  };
+
+  static const _startedEvent = 'command.started';
+  static const _doneEvent = 'command.done';
+  static const _failedEvent = 'command failed';
+  static const _offlineEvent = 'command failed offline';
+  static const _refusedEvent = 'command refused';
+
+  /// The statuses of a request the server refused (4xx).
+  static const _refusedFrom = 400;
+  static const _refusedUntil = 500;
+  static const _command = 'command';
+  static const _ms = 'ms';
 }

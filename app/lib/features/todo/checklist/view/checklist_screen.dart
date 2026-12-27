@@ -82,6 +82,12 @@ class _ChecklistPageState extends ConsumerState<_ChecklistPage> {
   /// Scrolls the rows while one is held near the edge.
   final _autoScroll = DragAutoScroll();
 
+  /// Where the task [id] is among the rows now; `null` once it is not.
+  static int? _indexOf(ChecklistState state, String id) {
+    final index = state.items.indexWhere((todo) => todo.id == id);
+    return index < 0 ? null : index;
+  }
+
   @override
   void dispose() {
     _autoScroll.stop();
@@ -196,8 +202,17 @@ class _ChecklistPageState extends ConsumerState<_ChecklistPage> {
       controller: _scroll,
       rows: SliverList.builder(
         itemCount: state.items.length,
+        // Each row is its task's, not its place's: matched by place, the row that
+        // moved up into a deleted one's place took over its finished removal and
+        // was shown at no height, as if deleted with it.
+        findChildIndexCallback: (key) => switch (key) {
+          ValueKey<String>(:final value) => _indexOf(state, value),
+          _ => null,
+        },
         itemBuilder: (context, index) => ChecklistRow(
-          key: _newRow.keyOf(state.items[index].id),
+          key:
+              _newRow.keyOf(state.items[index].id) ??
+              ValueKey(state.items[index].id),
           listId: listId,
           state: state,
           todo: state.items[index],

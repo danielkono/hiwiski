@@ -95,6 +95,9 @@ class AppLogRecorder implements LogSink {
   bool records(LogKind kind) => _settings.records(kind);
 
   @override
+  Duration get keeps => _settings.retention;
+
+  @override
   void add(LogEvent event) {
     if (!_settings.records(event.kind)) return;
     _buffer.writeln(_encode(event));

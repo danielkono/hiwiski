@@ -675,6 +675,12 @@ class TodoRepository {
       () => unawaited(_deleteNow(todo.id)),
     );
     _pendingChanged();
+    // The deletion is written only once the moment has passed; until then, what
+    // the member did is seen only here.
+    AppLog.action(LogEvents.deleting, {
+      LogEvents.entity: EntityTypes.todo,
+      LogEvents.id: todo.id,
+    });
   }
 
   /// The moment has passed: deletes the task as it is now — another device may have
@@ -697,8 +703,15 @@ class TodoRepository {
 
   /// Takes a deletion back while it can be.
   void undoDelete(String todoId) {
-    _pendingDeletes.remove(todoId)?.cancel();
+    final pending = _pendingDeletes.remove(todoId);
+    pending?.cancel();
     _pendingChanged();
+    if (pending != null) {
+      AppLog.action(LogEvents.deletionUndone, {
+        LogEvents.entity: EntityTypes.todo,
+        LogEvents.id: todoId,
+      });
+    }
   }
 
   /// Soft delete, locally and as a mutation.

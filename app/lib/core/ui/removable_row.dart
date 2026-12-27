@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 /// A row that can be deleted from right where it is — a task, a card, a comment: its
 /// `DeleteHoldButton` slides it aside, fades it and closes the gap — then
 /// [onRemoved] takes it out of the list.
+///
+/// **Key it by its item**, here or on a widget above it in the list. Its removal
+/// stays finished: a row matched to the list by its place hands that on to the item
+/// that moves up into the place, which is then shown at no height.
 class RemovableRow extends StatefulWidget {
   const RemovableRow({super.key, required this.onRemoved, required this.child});
 

@@ -982,6 +982,7 @@ class SyncEngine implements SyncTrigger {
       await leftBehind.capture();
       await _db.setInstanceId(instanceId);
       await _db.discardMirroredData();
+      state = state.copyWith(restores: state.restores + 1);
       return true;
     }
     return false;
@@ -999,6 +1000,7 @@ class SyncEngine implements SyncTrigger {
       // A restore tells the device so: its mirror goes, a copy of it stays.
       if (await _db.instanceId != response.instanceId) {
         await leftBehind.capture();
+        state = state.copyWith(restores: state.restores + 1);
       }
       await _db.discardMirroredData();
       await _db.setInstanceId(response.instanceId);

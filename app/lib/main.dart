@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app/app_log.dart';
+import 'app/app_log_taps.dart';
 import 'app/background_sync.dart';
 import 'app/carryover.dart';
 import 'app/data_providers.dart';
@@ -77,12 +78,13 @@ Future<void> main() async {
   // The app log before the app: what fails while it starts is what it is for.
   final log = await openAppLog(settings, engine: .app, timeZone: timeZone);
   recordUncaughtErrors();
+  AppLogTaps().start();
 
   final failed = FailedProviders();
   runApp(
     ProviderScope(
       retry: noRetry,
-      observers: [failed],
+      observers: [failed, AppLogCommands()],
       overrides: [
         localSettingsProvider.overrideWithValue(settings),
         deviceTimeZoneProvider.overrideWithValue(timeZone),

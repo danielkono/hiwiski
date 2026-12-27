@@ -78,6 +78,46 @@ void main() {
 
     expect(access.sheetsRefreshed, equals(1));
   });
+
+  // A picture the server did not have for Anna may be visible to her now; one whose
+  // file it had lost may be back on a server restored from a backup.
+  test(
+    'a change of shares and a restore ask again for missing pictures',
+    () async {
+      final changes = StreamController<SyncStatus>.broadcast();
+      addTearDown(changes.close);
+      final media = _Media();
+      final container = ProviderContainer(
+        retry: noRetry,
+        overrides: [
+          sessionAt(signedInAnna),
+          syncRepositoryProvider.overrideWithValue(_Sync(changes.stream)),
+          mediaRepositoryProvider.overrideWithValue(media),
+        ],
+      );
+      addTearDown(container.dispose);
+      container
+        ..listen(syncStatusProvider, (_, _) {})
+        ..read(mediaRepositoryProvider);
+
+      final synced = DateTime(2026, 12, 3, 8);
+      changes.add(SyncStatus(lastSyncedAt: synced, accessChanges: 1));
+      await pumpEventQueue();
+      expect(media.missingRefreshed, equals(1));
+
+      changes.add(
+        SyncStatus(lastSyncedAt: synced, accessChanges: 1, restores: 1),
+      );
+      await pumpEventQueue();
+      // Told again without another restore: nothing asked twice.
+      changes.add(
+        SyncStatus(lastSyncedAt: synced, accessChanges: 1, restores: 1),
+      );
+      await pumpEventQueue();
+      expect(media.goneForgotten, equals(1));
+      expect(media.missingRefreshed, equals(1));
+    },
+  );
 }
 
 class _Access implements AccessRepository {
@@ -109,9 +149,17 @@ class _Sync implements SyncRepository {
 class _Media implements MediaRepository {
   int refreshed = 0;
   int prefetched = 0;
+  int missingRefreshed = 0;
+  int goneForgotten = 0;
 
   @override
   void refreshFailed() => refreshed++;
+
+  @override
+  void refreshMissing([Iterable<String>? ids]) => missingRefreshed++;
+
+  @override
+  void forgetGone() => goneForgotten++;
 
   @override
   Future<void> prefetchThumbnails({DateTime? until}) async => prefetched++;
