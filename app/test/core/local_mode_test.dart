@@ -10,11 +10,16 @@ import 'package:hiwiski/app/repositories.dart';
 import 'package:hiwiski/app/stores.dart';
 import 'package:hiwiski/core/api/generated/export.dart';
 import 'package:hiwiski/core/api/hiwiski_api.dart';
+import 'package:hiwiski/core/common/app_log.dart';
+import 'package:hiwiski/core/platform/reminder_scheduler.dart';
 import 'package:hiwiski/core/db/hiwiski_database.dart';
+import 'package:hiwiski/core/storage/app_log_recorder.dart';
 import 'package:hiwiski/core/storage/local_settings.dart';
+import 'package:hiwiski/core/storage/log_files.dart';
 import 'package:hiwiski/core/storage/token_store.dart';
 import 'package:hiwiski/domain/common/server_address.dart';
 import 'package:hiwiski/domain/session/session_state.dart';
+import 'package:hiwiski/features/account/account/account_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fakes.dart';
@@ -32,6 +37,8 @@ void main() {
 
   Future<ProviderContainer> start({
     Map<String, Object> prefs = const {},
+    AppLogRecorder? log,
+    ReminderScheduler? reminders,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     final settings = await LocalSettings.open();
@@ -45,7 +52,10 @@ void main() {
         tokenStoreProvider.overrideWithValue(tokens),
         hiwiskiApiProvider.overrideWithValue(api),
         deviceTimeZoneProvider.overrideWithValue('Europe/Berlin'),
-        reminderSchedulerProvider.overrideWithValue(RecordingReminders()),
+        reminderSchedulerProvider.overrideWithValue(
+          reminders ?? RecordingReminders(),
+        ),
+        if (log != null) appLogRecorderProvider.overrideWithValue(log),
       ],
     );
     addTearDown(container.dispose);
@@ -271,6 +281,35 @@ void main() {
     expect(await db.select(db.outboxEntries).get(), isEmpty);
     expect(await db.owner, isNull);
   });
+
+  test('"Delete everything" from Account takes the app log along', () async {
+    final files = MemoryLogFiles();
+    final log = AppLogRecorder(
+      files: files,
+      engine: .app,
+      settings: const AppLogSettings(enabled: true),
+    );
+    AppLog.attach(log);
+    addTearDown(() => AppLog.attach(null));
+    final container = await start(log: log, reminders: _SlowReminders());
+    await startLocal(container);
+    AppLog.sync('sync.done');
+    await log.flush();
+
+    // Only Account watches its view model, and the router leaves Account as soon as
+    // the session has no server: the view model goes while the wipe runs, which on
+    // a phone takes long enough for that.
+    final account = container.listen(accountViewModelProvider, (_, _) {});
+    final discard = container
+        .read(accountViewModelProvider.notifier)
+        .discardLocal();
+    account.close();
+    await discard;
+
+    // Begun anew, as the log still records: nothing from before is left.
+    final entries = await log.read();
+    expect(entries.map((entry) => entry.event), equals(['app.start']));
+  });
 }
 
 class _Tokens implements TokenStore {
@@ -369,4 +408,13 @@ class _FakeServer implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+/// Reminders that take a moment to go, as the system's do.
+class _SlowReminders extends RecordingReminders {
+  @override
+  Future<void> removeAll() async {
+    await Future<void>.delayed(Duration.zero);
+    await super.removeAll();
+  }
 }

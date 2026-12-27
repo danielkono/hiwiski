@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/experimental/mutation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hiwiski/app/app_log.dart';
 import 'package:hiwiski/app/app_log_taps.dart';
 import 'package:hiwiski/core/api/hiwiski_failure.dart';
@@ -439,6 +440,73 @@ void main() {
       await running;
 
       expect(commands.running, equals(0));
+    });
+  });
+
+  group('dialogs', () {
+    // The areas live in a shell with a navigator of its own, where menus and sheets
+    // open by default: the router's observers have to see them there too.
+    testWidgets('a sheet and a menu opened on an area page are named', (
+      tester,
+    ) async {
+      final router = GoRouter(
+        observers: [AppLogPopups()],
+        routes: [
+          ShellRoute(
+            builder: (context, state, child) => Scaffold(body: child),
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (context, state) => Column(
+                  children: [
+                    Builder(
+                      builder: (context) => TextButton(
+                        onPressed: () => showModalBottomSheet<void>(
+                          context: context,
+                          builder: (context) => const Text('sheet'),
+                        ),
+                        child: const Text('open sheet'),
+                      ),
+                    ),
+                    PopupMenuButton<int>(
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(value: 1, child: Text('entry')),
+                      ],
+                      child: const Text('open menu'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+
+      await tester.tap(find.text('open sheet'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('entry'));
+      await tester.pumpAndSettle();
+
+      final dialogs = [
+        for (final event in sink.events)
+          if (event.event.startsWith('dialog.'))
+            (event.event, '${event.fields['type']}'.split('<').first),
+      ];
+      expect(
+        dialogs,
+        equals([
+          ('dialog.opened', 'ModalBottomSheetRoute'),
+          ('dialog.closed', 'ModalBottomSheetRoute'),
+          ('dialog.opened', '_PopupMenuRoute'),
+          ('dialog.closed', '_PopupMenuRoute'),
+        ]),
+      );
     });
   });
 

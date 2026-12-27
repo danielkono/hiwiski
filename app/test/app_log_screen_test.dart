@@ -111,7 +111,7 @@ void main() {
     expect(settings.appLog.retention, equals(const Duration(hours: 6)));
   });
 
-  testWidgets('delete asks first, then the log is empty', (tester) async {
+  testWidgets('delete asks first, then the log begins anew', (tester) async {
     await recorder.apply(const AppLogSettings(enabled: true));
     AppLog.sync('sync.done');
     await recorder.flush();
@@ -122,7 +122,9 @@ void main() {
     await tester.tap(find.byKey(AccountKeys.appLogDeleteConfirm));
     await tester.pumpAndSettle();
 
-    expect(await files.list(), isEmpty);
+    // Nothing from before; still recording, it begins with what the app is.
+    final entries = await recorder.read();
+    expect(entries.map((entry) => entry.event), equals(['app.start']));
     expect(find.text('App log deleted.'), findsOneWidget);
   });
 

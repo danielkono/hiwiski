@@ -52,13 +52,8 @@ class HiwiskiDatabase extends _$HiwiskiDatabase {
   /// to the device's own and never mixed with it.
   HiwiskiDatabase.memory() : super(openMemoryConnection());
 
-  /// The baseline is 19: the tables as the app has them since 2026.1.10, created fresh
-  /// on every device. The steps that led there are gone with the devices that needed
-  /// them; each change since has its step in [migration].
-  ///
-  /// 20: a pinboard's elements and connections.
-  /// 21: the pinboard a board shows instead of its tiles.
-  /// The schema this app writes — named in the app log's header.
+  /// The schema this app writes — named in the app log's header, so that an entry
+  /// says which tables the database had.
   static const currentSchema = 23;
 
   static const _migrating = 'database.migrating';
@@ -67,6 +62,14 @@ class HiwiskiDatabase extends _$HiwiskiDatabase {
   static const _to = 'to';
   static const _created = 'created';
 
+  /// The baseline is 19: the tables as the app has them since 2026.1.10, created fresh
+  /// on every device. The steps that led there are gone with the devices that needed
+  /// them; each change since has its step in [migration].
+  ///
+  /// 20: a pinboard's elements and connections.
+  /// 21: the pinboard a board shows instead of its tiles.
+  /// 22: the part of its pinboard a board opens on.
+  /// 23: the device a start page belongs to.
   @override
   int get schemaVersion => currentSchema;
 

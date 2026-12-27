@@ -291,7 +291,7 @@ class _HiwiskiAppState extends ConsumerState<HiwiskiApp>
             child: TapAwayKeyboard(
               child: RestoreGuard(
                 child: RetryScope(
-                  onRetry: widget.failed.retry,
+                  onRetry: widget.failed.tryAgain,
                   // The demo keeps no log, and an error there leads nowhere.
                   child: AppLogScope(
                     onOpen: BuildFlavor.demo

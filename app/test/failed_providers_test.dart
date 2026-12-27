@@ -1,5 +1,6 @@
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiwiski/app/data_providers.dart';
 import 'package:hiwiski/app/failed_providers.dart';
@@ -79,6 +80,71 @@ void main() {
 
     subscription.close();
     await container.pump();
+    expect(failed.count, equals(0));
+  });
+
+  test('what the server refused is asked again only on "Try again"', () async {
+    int runs = 0;
+    final hidden = FutureProvider<int>((ref) async {
+      runs++;
+      if (runs < 3) {
+        throw const HiwiskiFailure(code: 'item.not_found', status: 404);
+      }
+      return 7;
+    });
+    container.listen(hidden, (_, _) {});
+    await expectLater(
+      container.read(hidden.future),
+      throwsA(isA<HiwiskiFailure>()),
+    );
+
+    // A sync, a return to the app: the server would only say 404 again.
+    failed.retry();
+    await container.pump();
+    expect(runs, equals(1));
+    expect(failed.count, equals(1));
+
+    failed.tryAgain();
+    await expectLater(
+      container.read(hidden.future),
+      throwsA(isA<HiwiskiFailure>()),
+    );
+    expect(runs, equals(2));
+    failed.tryAgain();
+    expect(await container.read(hidden.future), equals(7));
+    expect(failed.count, equals(0));
+  });
+
+  test('a server that was down is asked again on every occasion', () async {
+    int runs = 0;
+    final down = FutureProvider<int>((ref) async {
+      runs++;
+      if (runs == 1) {
+        throw const HiwiskiFailure(code: FailureCodes.serverError, status: 503);
+      }
+      return 1;
+    });
+    container.listen(down, (_, _) {});
+    await expectLater(
+      container.read(down.future),
+      throwsA(isA<HiwiskiFailure>()),
+    );
+
+    failed.retry();
+    expect(await container.read(down.future), equals(1));
+  });
+
+  test('one that answers null after failing is no longer failed', () async {
+    final source = StateProvider<bool>((ref) => true);
+    final maybe = Provider<String?>((ref) {
+      if (ref.watch(source)) throw StateError('broken');
+      return null;
+    });
+    container.listen(maybe, (_, _) {}, onError: (_, _) {});
+    expect(failed.count, equals(1));
+
+    container.read(source.notifier).state = false;
+    expect(container.read(maybe), isNull);
     expect(failed.count, equals(0));
   });
 

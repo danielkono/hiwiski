@@ -557,8 +557,10 @@ not found is remembered, in memory, and noted in the app log once (a warning). T
 server's answer says why: its file is gone (`media.image_not_found` with `file`), or
 there is no such image for this member, or not yet (with `id`). A lost file is not
 asked for again while it is shown, nor when its page is opened again: only once the
-sync finds the server restored (a new instance, `SyncStatus.restores`), an hour after
-it was last asked for, or at the next start of the app — asked anew with every sync
+sync finds the server restored (a new instance, `SyncStatus.restores` — counted too
+when a background run found it first and the app's sync only sees the new instance
+in the database), an hour after it was last asked for, or at the next start of the
+app — asked anew with every sync
 and every return to the app, a server that had lost its files was sent hundreds of
 requests in minutes. One that was not there is asked for again besides when the
 server's list of images names it (`prefetchThumbnails`) and when the member's shares

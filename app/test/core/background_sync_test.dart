@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiwiski/core/api/hiwiski_api.dart';
+import 'package:hiwiski/core/common/app_log.dart';
 import 'package:hiwiski/core/db/hiwiski_database.dart';
 import 'package:hiwiski/app/data_providers.dart';
 import 'package:hiwiski/app/stores.dart';
@@ -15,6 +16,7 @@ import 'package:hiwiski/app/background_sync.dart'
 import 'package:hiwiski/app/background_sync_io.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/collected_log.dart';
 import '../support/fakes.dart';
 
 /// **The background sync and the running app never push side by side**.
@@ -78,12 +80,22 @@ void main() {
     });
 
     test('waits while a background run pushes', () async {
+      final log = CollectedLog();
+      AppLog.attach(log);
+      addTearDown(() => AppLog.attach(null));
       elsewhere.running = true;
 
       await container.read(syncEngineProvider).syncNow();
 
       expect(server.paths, isEmpty);
       expect(await container.read(outboxProvider).pending(), hasLength(1));
+      // A run that started ends in the log, here by handing over.
+      expect(
+        log.events
+            .where((event) => event.kind == .sync)
+            .map((event) => event.event),
+        equals(['sync.started', 'sync.elsewhere']),
+      );
     });
 
     test('pushes itself once the background run is done', () async {

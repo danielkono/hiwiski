@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiwiski/core/common/app_log.dart';
@@ -185,8 +187,60 @@ void main() {
     await log.flush();
 
     await log.clear();
-    expect(await files.list(), isEmpty);
+    // Still recording, it begins anew with what the app is — at once, in a segment
+    // of its own: an export made afterwards says which app and device wrote it.
+    expect(
+      (await files.list()).map((segment) => segment.name),
+      everyElement(startsWith('app-')),
+    );
+    final entries = await log.read();
+    expect(entries.map((e) => e.event), equals(['app.start']));
+    expect(entries.single.fields, equals({'version': '2026.1.16'}));
+  });
+
+  test('switched off, delete leaves nothing at all', () async {
+    final log = recorder(settings: const AppLogSettings());
+    await files.append('app-1', '');
+
+    await log.clear();
     expect(await log.read(), isEmpty);
+    expect(await files.list(), isEmpty);
+  });
+
+  test('a delete that failed does not stop the log', () async {
+    final failing = _FailingDelete();
+    final log = AppLogRecorder(files: failing, engine: .app, settings: on);
+    AppLog.attach(log);
+    AppLog.sync('sync.done');
+    await log.flush();
+
+    failing.fails = true;
+    await expectLater(log.clear(), throwsA(isA<FileSystemException>()));
+    failing.fails = false;
+
+    AppLog.sync('sync.offline');
+    expect(
+      (await log.read()).map((e) => e.event),
+      containsAllInOrder(['sync.done', 'app.start', 'sync.offline']),
+    );
+    expect(await log.size(), greaterThan(0));
+    // A change of the settings goes through too, instead of failing with the delete.
+    await log.apply(const AppLogSettings(enabled: true, kinds: {.sync}));
+    expect(log.settings.kinds, equals({LogKind.sync}));
+  });
+
+  test('after a delete an error on screen is recorded anew', () async {
+    final log = recorder();
+    final error = StateError('database not open');
+    final before = AppLog.referenceOf(error);
+
+    await log.clear();
+    final after = AppLog.referenceOf(error);
+    expect(after, isNot(before));
+    expect(AppLog.referenceOf(error), equals(after));
+    final entries = await log.read();
+    expect(entries.where((e) => e.reference == after), hasLength(1));
+    expect(entries.where((e) => e.reference == before), isEmpty);
   });
 
   test('switched off, it stops writing and keeps what it has', () async {
@@ -197,6 +251,18 @@ void main() {
 
     expect((await log.read()).map((e) => e.event), equals(['sync.done']));
   });
+}
+
+/// Files whose delete fails while [fails] — a segment pruned by another engine in
+/// the same moment, say.
+class _FailingDelete extends MemoryLogFiles {
+  bool fails = false;
+
+  @override
+  Future<void> delete(String segment) async {
+    if (fails) throw const FileSystemException('gone');
+    await super.delete(segment);
+  }
 }
 
 Future<List<String>> _lines(MemoryLogFiles files) async => [

@@ -38,6 +38,8 @@ GoRouter router(Ref ref) {
   final router = GoRouter(
     initialLocation: const HomeRoute().location,
     routes: $appRoutes,
+    // The areas' shell passes these on to its own navigator (`notifyRootObserver`):
+    // a menu or a sheet opened on an area page is seen as well.
     observers: [AppLogPopups()],
     // An address without a screen: said in the app's words, not Flutter's error page.
     errorBuilder: (context, state) => const NotFoundScreen(),

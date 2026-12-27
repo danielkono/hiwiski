@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -20,9 +19,16 @@ Future<String> loadDeviceTimeZone() async {
     tz.getLocation(name.identifier);
     return name.identifier;
   } on Object catch (_) {
-    if (kDebugMode) {
-      AppLog.warning('local time zone unavailable, falling back to UTC');
-    }
+    // At a start this comes before the app log is open, and reaches the console
+    // only: the log's header says it instead ([deviceTimeZoneFellBack]).
+    _fellBack = true;
+    AppLog.warning('local time zone unavailable, falling back to UTC');
     return utcTimeZone;
   }
 }
+
+/// Whether [loadDeviceTimeZone] fell back to UTC — named in the app log's header,
+/// which is written after the zone was loaded. Times an hour off are reported from
+/// store builds, and a device that is in UTC looks the same otherwise.
+bool get deviceTimeZoneFellBack => _fellBack;
+bool _fellBack = false;
