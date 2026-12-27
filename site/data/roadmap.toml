@@ -32,8 +32,8 @@ en.title = 'A pinboard as the dashboard'
 en.text = 'You can choose a pinboard as a dashboard.'
 
 [[items]]
-priority = 'next'
-status = 'planned'
+priority = 'now'
+status = 'in-progress'
 de.title = 'Protokoll der App'
 de.text = 'Du kannst das Protokoll der App exportieren und so helfen, Fehler zu finden.'
 en.title = "The app's log"
