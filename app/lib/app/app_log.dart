@@ -12,6 +12,7 @@ import '../core/common/build_flavor.dart';
 import '../core/db/hiwiski_database.dart';
 import '../core/platform/app_version.dart';
 import '../core/platform/device_description.dart';
+import '../core/platform/device_time_zone.dart';
 import '../core/storage/app_log_recorder.dart';
 import '../core/storage/local_settings.dart';
 import '../core/storage/log_files.dart';
@@ -79,6 +80,7 @@ Future<Map<String, Object?>> _header({String? timeZone}) async {
     _model: device?.model,
     _locale: PlatformDispatcher.instance.locale.toLanguageTag(),
     _timeZone: ?timeZone,
+    if (deviceTimeZoneFellBack) _timeZoneUnknown: true,
     _schema: HiwiskiDatabase.currentSchema,
   };
 }
@@ -94,6 +96,7 @@ const _system = 'system';
 const _model = 'model';
 const _locale = 'locale';
 const _timeZone = 'timeZone';
+const _timeZoneUnknown = 'timeZoneUnknown';
 const _schema = 'schema';
 
 /// What nobody caught: an error while building, laying out or painting, and an

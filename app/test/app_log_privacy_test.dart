@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +11,8 @@ import 'package:hiwiski/core/common/log_record.dart';
 import 'package:hiwiski/core/storage/app_log_recorder.dart';
 import 'package:hiwiski/core/storage/log_files.dart';
 import 'package:hiwiski/core/storage/log_privacy.dart';
+
+import 'support/fakes.dart';
 
 /// **Nothing the family wrote gets into the app log** — not through an exception's
 /// text, a request's path, a field's value or the server's address.
@@ -184,4 +188,106 @@ void main() {
       expect(HiwiskiFailure.from(StateError('x')).correlationId, isNull);
     });
   });
+
+  group('a request in the log', () {
+    late AppLogRecorder log;
+
+    setUp(() {
+      log = AppLogRecorder(
+        files: MemoryLogFiles(),
+        engine: .app,
+        settings: const AppLogSettings(enabled: true),
+      );
+      AppLog.attach(log);
+    });
+    tearDown(() => AppLog.attach(null));
+
+    Future<List<Map<String, Object?>>> requests() async => [
+      for (final entry in await log.read())
+        if (entry.event == 'http.request') entry.fields,
+    ];
+
+    test(
+      'names the path within the API, not the path of the address',
+      () async {
+        // Behind a reverse proxy the server may sit under a path that names the family.
+        for (final base in [
+          'https://nas.example.org/familie-berger',
+          'https://nas.example.org/familie-berger/',
+        ]) {
+          final api = HiwiskiApi(tokens: NoTokens(), baseUrl: base)
+            ..dio.httpClientAdapter = _Answer({'lines': <String>[]});
+          await HiwiskiApi.run(() => api.admin.getLogs());
+        }
+
+        final paths = (await requests()).map((fields) => fields['path']);
+        expect(paths, equals(['/api/v1/admin/logs', '/api/v1/admin/logs']));
+      },
+    );
+
+    test('is there when it never left the device', () async {
+      final api = HiwiskiApi(tokens: NoTokens(), baseUrl: '')
+        ..dio.httpClientAdapter = _Answer({'lines': <String>[]});
+      final call = HiwiskiApi.run(() => api.admin.getLogs());
+
+      await expectLater(
+        call,
+        throwsA(
+          isA<HiwiskiFailure>().having((f) => f.isNetwork, 'offline', true),
+        ),
+      );
+      final request = (await requests()).single;
+      expect(request['path'], equals('/api/v1/admin/logs'));
+      expect(request['failure'], equals('connectionError'));
+    });
+
+    test(
+      'an answer that cannot be read is the server\'s, not the device\'s',
+      () async {
+        // A server of another kind at the address: it answers, but not with this API.
+        final api = HiwiskiApi(tokens: NoTokens(), baseUrl: 'http://router.lan')
+          ..dio.httpClientAdapter = _Answer({'firmware': '7.57'});
+        final call = HiwiskiApi.run(() => api.admin.getLogs());
+
+        await expectLater(
+          call,
+          throwsA(
+            isA<HiwiskiFailure>().having(
+              (f) => f.code,
+              'code',
+              FailureCodes.serverError,
+            ),
+          ),
+        );
+        final unreadable = (await log.read()).where(
+          (entry) => entry.event == 'answer not readable',
+        );
+        expect(unreadable, hasLength(1));
+        expect(unreadable.single.kind, equals(LogKind.error.name));
+      },
+    );
+  });
+}
+
+/// Answers every request with [body], as JSON.
+class _Answer implements HttpClientAdapter {
+  _Answer(this.body);
+
+  final Object body;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => .fromString(
+    jsonEncode(body),
+    200,
+    headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    },
+  );
+
+  @override
+  void close({bool force = false}) {}
 }

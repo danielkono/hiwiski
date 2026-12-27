@@ -251,8 +251,11 @@ class SyncEngine implements SyncTrigger {
     AppLog.sync(_runStarted, {_pendingField: state.pending});
     try {
       // A background run is pushing the same outbox right now; it wakes the app when
-      // it is done.
-      if (await _runningElsewhere?.call() ?? false) return false;
+      // it is done. Said in the log, or this run's start stood there without an end.
+      if (await _runningElsewhere?.call() ?? false) {
+        AppLog.sync(_runElsewhere);
+        return false;
+      }
       // **Whose data this is, before any of it is written.** A start on a remembered
       // session syncs before the server has confirmed it; the confirmation then found
       // a mirror without an owner and threw it away — in the browser, whose database
@@ -340,6 +343,7 @@ class SyncEngine implements SyncTrigger {
   static const _resyncEvent = 'sync.resync_required';
   static const _runDone = 'sync.done';
   static const _runStopped = 'sync.stopped';
+  static const _runElsewhere = 'sync.elsewhere';
   static const _runSignedOut = 'sync.signed_out';
   static const _runRestoring = 'sync.server_restoring';
   static const _runOffline = 'sync.offline';
@@ -982,10 +986,26 @@ class SyncEngine implements SyncTrigger {
       await leftBehind.capture();
       await _db.setInstanceId(instanceId);
       await _db.discardMirroredData();
-      state = state.copyWith(restores: state.restores + 1);
+      _countRestore(instanceId, found: true);
       return true;
     }
+    _countRestore(instanceId, found: false);
     return false;
+  }
+
+  /// The instance this engine last heard of; `null` before its first answer.
+  String? _instanceSeen;
+
+  /// Counts a restore in [SyncStatus.restores] — the one this engine [found], or one
+  /// a sync the system started without the app found first. That one replaced the
+  /// mirror in the same database, and this engine's next answer matched it: without
+  /// this, the app never learnt of the restore.
+  void _countRestore(String instanceId, {required bool found}) {
+    final seen = _instanceSeen;
+    _instanceSeen = instanceId;
+    if (found || (seen != null && seen != instanceId)) {
+      state = state.copyWith(restores: state.restores + 1);
+    }
   }
 
   /// Get rid of the outbox first, then discard locally and reload.
@@ -998,10 +1018,9 @@ class SyncEngine implements SyncTrigger {
     try {
       await _push();
       // A restore tells the device so: its mirror goes, a copy of it stays.
-      if (await _db.instanceId != response.instanceId) {
-        await leftBehind.capture();
-        state = state.copyWith(restores: state.restores + 1);
-      }
+      final restored = await _db.instanceId != response.instanceId;
+      if (restored) await leftBehind.capture();
+      _countRestore(response.instanceId, found: restored);
       await _db.discardMirroredData();
       await _db.setInstanceId(response.instanceId);
     } finally {

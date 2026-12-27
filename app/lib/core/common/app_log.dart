@@ -126,9 +126,14 @@ abstract final class AppLog {
   /// The reference each error was last recorded under, and when: one error is shown
   /// in several places at once — the page, the header, the banner —, and each asks
   /// for its reference.
-  static final _references = Expando<({String reference, DateTime at})>(
-    'app log reference',
-  );
+  static final _references =
+      Expando<({String reference, DateTime at, int generation})>(
+        'app log reference',
+      );
+
+  /// Increased by [forgetReferences]: a reference remembered under an earlier one
+  /// belongs to a log that was deleted.
+  static int _generation = 0;
 
   /// How long the same error object counts as one occurrence. One failure reaches
   /// several handlers within moments — a provider and those built on it, the sync
@@ -140,6 +145,17 @@ abstract final class AppLog {
 
   /// Sets where entries go; `null` stops recording.
   static void attach(LogSink? sink) => _sink = sink;
+
+  /// The log was deleted: the references remembered for errors lead to nothing, and
+  /// an error still shown is recorded anew the next time it is asked for.
+  static void forgetReferences() => _generation++;
+
+  static ({String reference, DateTime at})? _known(Object error) {
+    final known = _references[error];
+    return known != null && known.generation == _generation
+        ? (reference: known.reference, at: known.at)
+        : null;
+  }
 
   static bool records(LogKind kind) => _sink?.records(kind) ?? false;
 
@@ -186,7 +202,7 @@ abstract final class AppLog {
     final tracked = _tracked(error);
     final now = clock.now();
     if (tracked) {
-      if (_references[error] case final known?
+      if (_known(error) case final known?
           when now.difference(known.at) < _sameOccurrence) {
         return known.reference;
       }
@@ -195,7 +211,13 @@ abstract final class AppLog {
     final sink = _sink;
     if (sink == null || !sink.records(.error)) return null;
     final reference = _newReference();
-    if (tracked) _references[error] = (reference: reference, at: now);
+    if (tracked) {
+      _references[error] = (
+        reference: reference,
+        at: now,
+        generation: _generation,
+      );
+    }
     sink.add(
       LogEvent(
         kind: .error,
@@ -212,11 +234,11 @@ abstract final class AppLog {
   /// The reference of an error shown on screen: the one it was last recorded under
   /// where it happened, or a new entry now. However long ago that was, as long as
   /// the log keeps it: the screen asks again on every build, and an error shown for
-  /// a while keeps its reference. Older, its entry may be gone, and *Details* found
-  /// nothing — it is recorded anew.
+  /// a while keeps its reference. Older, or after the log was deleted, its entry may
+  /// be gone, and *Details* found nothing — it is recorded anew.
   static String? referenceOf(Object error) {
     if (_tracked(error)) {
-      if (_references[error] case final known?
+      if (_known(error) case final known?
           when clock.now().difference(known.at) < (_sink?.keeps ?? .zero)) {
         return known.reference;
       }

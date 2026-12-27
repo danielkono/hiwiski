@@ -149,8 +149,15 @@ class AppLogRecorder implements LogSink {
 
   /// One write at a time, in order: a prune between two appends would otherwise see
   /// half a segment.
-  Future<void> _queue(AsyncCallback step) =>
-      _writing = _writing?.then((_) => step()) ?? step();
+  ///
+  /// The line goes on after a step that failed, whose caller alone learns of it:
+  /// chained to a failed step, every later write, read and change of the settings
+  /// failed with it until the app was started anew.
+  Future<void> _queue(AsyncCallback step) {
+    final done = _writing?.then((_) => step()) ?? step();
+    _writing = done.then<void>((_) {}, onError: (Object _) {});
+    return done;
+  }
 
   Future<void> _write(String text) async {
     try {
@@ -236,20 +243,38 @@ class AppLogRecorder implements LogSink {
     return segments.fold<int>(0, (sum, segment) => sum + segment.size);
   }
 
-  /// Deletes the whole log, the background sync's part as well.
-  Future<void> clear() {
+  /// Deletes the whole log, the background sync's part as well. A log that goes on
+  /// recording begins again with its header: without it, an export made afterwards
+  /// did not say which app and device wrote it.
+  Future<void> clear() async {
     _timer?.cancel();
     _timer = null;
     _buffer.clear();
     _buffered = 0;
-    return _queue(() async {
-      for (final segment in await _files.list()) {
-        await _files.delete(segment.name);
+    // The references errors on screen name lead nowhere now: an error still shown is
+    // recorded anew when it is asked for again.
+    AppLog.forgetReferences();
+    try {
+      await _queue(() async {
+        try {
+          for (final segment in await _files.list()) {
+            await _files.delete(segment.name);
+          }
+        } finally {
+          // Begun anew even when a file stayed: the current one may be gone.
+          _segment = null;
+          _segmentStart = null;
+          _segmentSize = 0;
+        }
+      });
+    } finally {
+      // Written at once: the member deleted the log to begin clean, and the next
+      // entry may be the error they are after.
+      if (_settings.enabled) {
+        _addHeader();
+        await flush();
       }
-      _segment = null;
-      _segmentStart = null;
-      _segmentSize = 0;
-    });
+    }
   }
 
   static List<LogRecord> _parse(List<String> texts) => [

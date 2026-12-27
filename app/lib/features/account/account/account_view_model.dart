@@ -230,8 +230,13 @@ class AccountViewModel extends _$AccountViewModel {
   /// Without a server: the member made on this device and all their data go — and
   /// the app log with them: everything of this device is deleted.
   Future<void> discardLocal() async {
-    await ref.read(sessionStoreProvider).discardLocal();
-    await ref.read(appLogStoreProvider).clear();
+    // Both before the first wait: the session without a server ends at once, the
+    // router leaves Account, and this view model may be gone before the wipe is
+    // done. Read afterwards, the log was left on the device.
+    final session = ref.read(sessionStoreProvider);
+    final log = ref.read(appLogStoreProvider);
+    await session.discardLocal();
+    await log.clear();
   }
 
   /// The demo begins anew.

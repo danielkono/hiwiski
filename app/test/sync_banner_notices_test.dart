@@ -124,6 +124,21 @@ void main() {
       final restarted = device();
       expect((await banner(restarted)).offline, isFalse);
     });
+
+    test('a sync before the notice was built counts too', () async {
+      final first = device();
+      await report(const SyncStatus(online: false));
+      await commands(first).dismissOffline();
+      first.dispose();
+
+      // Started again online, and the server reached before the banner was built.
+      sync.status = SyncStatus(lastSyncedAt: DateTime(2026, 12, 25, 9));
+      final restarted = device();
+      await report(
+        SyncStatus(online: false, lastSyncedAt: DateTime(2026, 12, 25, 9)),
+      );
+      expect((await banner(restarted)).offline, isTrue);
+    });
   });
 
   group('an older server', () {

@@ -245,7 +245,10 @@ class SyncStatusValue extends _$SyncStatusValue {
 @Riverpod(keepAlive: true)
 NoticeStore noticeStore(Ref ref) {
   final store = _owned(ref, NoticeStore(ref.watch(localSettingsProvider)));
-  ref.listen(syncStatusProvider, (previous, next) {
+  // From the status as it is now: the store is first read when a notice is built,
+  // and the syncs that reached the server before that count too. The status starts
+  // with no sync at every start, so a notice closed offline stays closed.
+  ref.listen(syncStatusProvider, fireImmediately: true, (previous, next) {
     final reached =
         next.lastSyncedAt != previous?.lastSyncedAt ||
         previous?.online == false;

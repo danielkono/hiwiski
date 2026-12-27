@@ -74,12 +74,25 @@ class HiwiskiApi {
     final started = options.extra[_startedKey];
     AppLog.network(_request, {
       _method: options.method,
-      _path: pathPattern(options.uri.path),
+      _path: pathPattern(_apiPath(options)),
       _status: ?status,
       _failure: ?failure,
       if (started is DateTime) _took: clock.now().difference(started),
       _correlation: ?correlationId,
     });
+  }
+
+  /// The path within the API. Not the whole path of the address: a server behind a
+  /// reverse proxy may sit under a path of its own, and that may name the family.
+  static String _apiPath(RequestOptions options) {
+    final path = options.uri.path;
+    final base = Uri.tryParse(options.baseUrl)?.path ?? '';
+    final prefix = base.endsWith('/')
+        ? base.substring(0, base.length - 1)
+        : base;
+    return prefix.isNotEmpty && path.startsWith('$prefix/')
+        ? path.substring(prefix.length)
+        : path;
   }
 
   static const _request = 'http.request';
@@ -130,8 +143,11 @@ class HiwiskiApi {
     // that slips through is unreachable instead, which every caller already handles
     // as offline.
     if (options.baseUrl.isEmpty) {
+      // On to the error interceptors, this one's included: otherwise the log of
+      // requests did not show a call that never left the device.
       handler.reject(
         DioException(requestOptions: options, type: .connectionError),
+        true,
       );
       return;
     }
@@ -151,13 +167,14 @@ class HiwiskiApi {
       }
       handler.next(options);
     } catch (error, stackTrace) {
-      // An unreadable token fails the request, not the app.
+      // An unreadable token fails the request, not the app — recorded, as above.
       handler.reject(
         DioException(
           requestOptions: options,
           error: error,
           stackTrace: stackTrace,
         ),
+        true,
       );
     }
   }
@@ -236,7 +253,7 @@ class HiwiskiApi {
   /// Images on pages and recipes — by hand, see [ImageClient].
   ImageClient get images => .new(_dio);
 
-  static const _callFailed = 'call failed on the device';
+  static const _unreadable = 'answer not readable';
 
   /// Runs a call and translates every error into a [HiwiskiFailure].
   ///
@@ -245,12 +262,18 @@ class HiwiskiApi {
     try {
       return await call();
     } catch (error, stack) {
-      // What failed on this side — an answer that could not be read — is recorded
-      // here, where its stack still says where.
-      if (error is! DioException && error is! HiwiskiFailure) {
-        AppLog.error(_callFailed, error, stack);
+      if (error is DioException || error is HiwiskiFailure) {
+        Error.throwWithStackTrace(HiwiskiFailure.from(error), stack);
       }
-      Error.throwWithStackTrace(HiwiskiFailure.from(error), stack);
+      // Anything else is an answer the generated client could not read — a router's
+      // page, a captive portal, a server of another kind. That is the address or the
+      // server, not this device: as a device error it told the member to restart the
+      // app. Recorded here, where its stack still says where.
+      AppLog.error(_unreadable, error, stack);
+      Error.throwWithStackTrace(
+        const HiwiskiFailure(code: FailureCodes.serverError),
+        stack,
+      );
     }
   }
 }
