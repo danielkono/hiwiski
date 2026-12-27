@@ -208,6 +208,18 @@ class SyncStatusValue extends _$SyncStatusValue {
           ref.read(accessRepositoryProvider.exists)) {
         ref.read(accessRepositoryProvider).refreshSheets();
       }
+      // The same change may have made a picture visible that the server did not
+      // have for this member a moment ago.
+      if (status.accessChanges != state.accessChanges &&
+          ref.read(mediaRepositoryProvider.exists)) {
+        ref.read(mediaRepositoryProvider).refreshMissing();
+      }
+      // A server restored from a backup: the files it had lost may be back with
+      // it. Before the sync's own asking below, which then leaves these alone.
+      if (status.restores != state.restores &&
+          ref.read(mediaRepositoryProvider.exists)) {
+        ref.read(mediaRepositoryProvider).forgetGone();
+      }
       // A picture another device uploads after its own sync tells this one nothing:
       // a run here is the next moment to ask again for those that gave up.
       if (status.lastSyncedAt != state.lastSyncedAt &&

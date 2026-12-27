@@ -496,6 +496,12 @@ class WikiRepository {
       () => unawaited(_deleteCommentNow(comment.id)),
     );
     _pendingCommentsChanged();
+    // The deletion is written only once the moment has passed; until then, what
+    // the member did is seen only here.
+    AppLog.action(LogEvents.deleting, {
+      LogEvents.entity: EntityTypes.comment,
+      LogEvents.id: comment.id,
+    });
   }
 
   /// The moment has passed: deletes the comment as it is now. Runs on a timer: a
@@ -518,8 +524,15 @@ class WikiRepository {
 
   /// Takes a comment's deletion back while it can be.
   void undoDeleteComment(String commentId) {
-    _pendingCommentDeletes.remove(commentId)?.cancel();
+    final pending = _pendingCommentDeletes.remove(commentId);
+    pending?.cancel();
     _pendingCommentsChanged();
+    if (pending != null) {
+      AppLog.action(LogEvents.deletionUndone, {
+        LogEvents.entity: EntityTypes.comment,
+        LogEvents.id: commentId,
+      });
+    }
   }
 
   Future<void> deleteComment(Comment comment) async {

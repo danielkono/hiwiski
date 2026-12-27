@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 /// What the app log records. The member switches each kind on by itself
@@ -110,6 +111,9 @@ abstract interface class LogSink {
   bool records(LogKind kind);
 
   void add(LogEvent event);
+
+  /// How long an entry is kept: a reference older than that may lead to nothing.
+  Duration get keeps;
 }
 
 /// The app log, reachable from every layer: a service, a repository and a view all
@@ -119,10 +123,19 @@ abstract interface class LogSink {
 abstract final class AppLog {
   static LogSink? _sink;
 
-  /// The references of the errors already recorded: one error is shown in several
-  /// places at once — the page, the header, the banner —, and each asks for its
-  /// reference.
-  static final _references = Expando<String>('app log reference');
+  /// The reference each error was last recorded under, and when: one error is shown
+  /// in several places at once — the page, the header, the banner —, and each asks
+  /// for its reference.
+  static final _references = Expando<({String reference, DateTime at})>(
+    'app log reference',
+  );
+
+  /// How long the same error object counts as one occurrence. One failure reaches
+  /// several handlers within moments — a provider and those built on it, the sync
+  /// and the screen. An error that is a constant, such as an image that could not
+  /// come, is the same object every time it happens: remembered for good, every
+  /// later time went unrecorded.
+  static const _sameOccurrence = Duration(seconds: 5);
   static final _random = Random();
 
   /// Sets where entries go; `null` stops recording.
@@ -162,21 +175,27 @@ abstract final class AppLog {
     );
   }
 
-  /// Records [error] — once, however often it is reported — and returns its
-  /// reference, or `null` while errors are not recorded.
+  /// Records [error] — once, however often it is reported within a few moments —
+  /// and returns its reference, or `null` while errors are not recorded.
   static String? error(
     String event,
     Object error, [
     StackTrace? stack,
     Map<String, Object?> fields = const {},
   ]) {
-    final known = _tracked(error) ? _references[error] : null;
-    if (known != null) return known;
+    final tracked = _tracked(error);
+    final now = clock.now();
+    if (tracked) {
+      if (_references[error] case final known?
+          when now.difference(known.at) < _sameOccurrence) {
+        return known.reference;
+      }
+    }
     if (kDebugMode) debugPrint('hiwiski: $event: $error');
     final sink = _sink;
     if (sink == null || !sink.records(.error)) return null;
     final reference = _newReference();
-    if (_tracked(error)) _references[error] = reference;
+    if (tracked) _references[error] = (reference: reference, at: now);
     sink.add(
       LogEvent(
         kind: .error,
@@ -190,9 +209,20 @@ abstract final class AppLog {
     return reference;
   }
 
-  /// The reference of an error shown on screen: the one it was recorded under where
-  /// it happened, or a new entry now.
-  static String? referenceOf(Object error) => AppLog.error(_shown, error);
+  /// The reference of an error shown on screen: the one it was last recorded under
+  /// where it happened, or a new entry now. However long ago that was, as long as
+  /// the log keeps it: the screen asks again on every build, and an error shown for
+  /// a while keeps its reference. Older, its entry may be gone, and *Details* found
+  /// nothing — it is recorded anew.
+  static String? referenceOf(Object error) {
+    if (_tracked(error)) {
+      if (_references[error] case final known?
+          when clock.now().difference(known.at) < (_sink?.keeps ?? .zero)) {
+        return known.reference;
+      }
+    }
+    return AppLog.error(_shown, error);
+  }
 
   static const _shown = 'error shown';
 
@@ -213,6 +243,19 @@ abstract final class AppLog {
     for (int i = 0; i < _referenceLength; i++)
       _alphabet.codeUnitAt(_random.nextInt(_alphabet.length)),
   ]);
+}
+
+/// Events written from more than one place, with their fields: named once, they
+/// read the same in the log wherever they come from.
+abstract final class LogEvents {
+  /// Deleted from its row: written for good once the moment for "Undo" is over.
+  static const deleting = 'change.deleting';
+
+  /// "Undo" took a deletion back before it was written.
+  static const deletionUndone = 'change.undone';
+
+  static const entity = 'entity';
+  static const id = 'id';
 }
 
 /// What kind of address a server has, for the app log — never the address itself:

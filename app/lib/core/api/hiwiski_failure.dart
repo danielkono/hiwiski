@@ -237,6 +237,12 @@ class HiwiskiFailure implements Exception {
     );
   }
 
+  /// What [HiwiskiFailure.from] makes of an error from the server or the way to it;
+  /// `null` for one of the device. For a decision nobody is shown: for that one,
+  /// `from` notes a reference in the app log, as if it had been shown.
+  static HiwiskiFailure? ofServer(Object error) =>
+      error is HiwiskiFailure || error is DioException ? .from(error) : null;
+
   /// An error's body as JSON — read from bytes too: an endpoint that answers with
   /// bytes (an image, a backup) gets its error as bytes as well. Unread, its code was
   /// lost: a picture not uploaded yet looked like a server error, and was never asked

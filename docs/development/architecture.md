@@ -552,7 +552,20 @@ longer by chance, so a page's images do not come back all at once); an image tha
 no answer at all — a connection that broke off on the way — is asked for again the same
 way. Once those tries are over, each sync asks once more for the images still shown that
 gave up, a few times per image and each a moment apart (`MediaRepository.refreshFailed`);
-the wall tablet does so with each load of its board. A recipe's picture is uploaded at
+the wall tablet does so with each load of its board. An image the server answers as
+not found is remembered, in memory, and noted in the app log once (a warning). The
+server's answer says why: its file is gone (`media.image_not_found` with `file`), or
+there is no such image for this member, or not yet (with `id`). A lost file is not
+asked for again while it is shown, nor when its page is opened again: only once the
+sync finds the server restored (a new instance, `SyncStatus.restores`), an hour after
+it was last asked for, or at the next start of the app — asked anew with every sync
+and every return to the app, a server that had lost its files was sent hundreds of
+requests in minutes. One that was not there is asked for again besides when the
+server's list of images names it (`prefetchThumbnails`) and when the member's shares
+change (`MediaRepository.refreshMissing`). Each of these asks a moment apart, like
+the sync's own (`Query.refreshSoon`), and before it, so that an image is not asked
+for twice. `FailedProviders` leaves an image the server does not have to this; one
+that could not come it asks again like any other. A recipe's picture is uploaded at
 once instead, so that it is on the server before its field reaches the other devices.
 An import keeps it on the device like a text's images: the server takes a field naming
 an image that is not uploaded yet, and refuses only one that belongs to another item.

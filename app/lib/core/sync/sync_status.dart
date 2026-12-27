@@ -11,6 +11,7 @@ class SyncStatus {
     this.lastAttemptFailed = false,
     this.local = false,
     this.accessChanges = 0,
+    this.restores = 0,
   });
 
   /// Without a server: nothing syncs, nothing waits, nothing is
@@ -55,6 +56,11 @@ class SyncStatus {
   /// with it now.
   final int accessChanges;
 
+  /// How often this device has found the server restored from a backup since the
+  /// app started — a new instance. The files the server had lost may be back with
+  /// it: the pictures it could not send are asked for again.
+  final int restores;
+
   /// Whether the sync has given a first answer: a pull, being offline — or a sync
   /// that reached the server and failed. Without the last, a fresh install whose
   /// first sync got a 500 waited with no end.
@@ -72,6 +78,7 @@ class SyncStatus {
     bool? lastAttemptFailed,
     bool? local,
     int? accessChanges,
+    int? restores,
   }) => .new(
     online: online ?? this.online,
     syncing: syncing ?? this.syncing,
@@ -83,5 +90,6 @@ class SyncStatus {
     lastAttemptFailed: lastAttemptFailed ?? this.lastAttemptFailed,
     local: local ?? this.local,
     accessChanges: accessChanges ?? this.accessChanges,
+    restores: restores ?? this.restores,
   );
 }

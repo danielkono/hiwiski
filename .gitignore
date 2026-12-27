@@ -31,6 +31,9 @@ app/lib/core/l10n/generated/
 # --- Operations ---
 deploy/.env
 *.log
+# An app log exported from a device (Account -> Diagnostics -> App log): it names the
+# device and the family's item ids, and is saved wherever the exporter chose.
+hiwiski-app-log-*.jsonl
 
 # --- Tools ---
 .idea/

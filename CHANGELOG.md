@@ -121,8 +121,9 @@ docs/releasing.md).
   updated — the server's `HIWISKI_MIN_CLIENT_VERSION`, which the app did not check
   until now.
 - **An app log, for when something goes wrong.** *Account → Diagnostics → App log*
-  records on the device what the app does — errors, warnings, pages opened, changes
-  saved, syncs, requests to the server, the app's start and background runs — for as
+  records on the device what the app does — errors, warnings, every tap by the kind of
+  button, switch or row it hit, pages opened, changes saved and taken back, settings
+  changed, syncs, requests to the server, the app's start and background runs — for as
   long as chosen, from 15 minutes to 7 days, and only the kinds chosen. It is off until
   switched on, never holds what lists, pages or events say, names, passwords or the
   server's address, and leaves the device only when exported from its page. An error
@@ -160,6 +161,22 @@ docs/releasing.md).
 
 ### Fixed
 
+- **Deleting a task no longer takes the one below it out of sight.** Deleted from its
+  row in a task list, a task took the row that moved up into its place with it: that
+  task was still there, only no longer shown, until *Undo* brought both back or the
+  list was opened again. Nothing was deleted but the one task.
+- **A picture the server does not have is no longer asked for again and again.** When
+  the server has lost the file of a picture — its media folder lost or not restored
+  with the database, say — the app asked for it anew with every sync and every return
+  to the app, and wrote each answer into the app log as an error: hundreds of requests
+  within minutes. It now asks once, then again only after the server was restored
+  from a backup, an hour later, or when the app is started anew; a picture that was
+  not there yet, or not visible to the member, is asked for again once the server
+  lists it or the member's shares change. The app log notes each such picture once,
+  as a warning, with why the server did not have it; a picture whose connection broke
+  off is no longer written there as an error of the device.
+- **A shopping item just added moves like any other.** Picked up right after it was
+  added, or brought back with *Undo*, its row could show wrongly while it was held.
 - **The app no longer gets stuck on errors after it is opened.** Now and then, mostly
   offline, the app opened on a white page with three times "The server had a problem.
   Reference —" and nothing to do but force-quit it. The cause was on the device: when
