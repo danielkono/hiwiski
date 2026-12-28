@@ -38,3 +38,24 @@ List<T> writableFirst<T>(
   for (final item in items)
     if (!ownsItem(ownerOf(item), me) && mayWrite(levelOf(item))) item,
 ];
+
+/// Who sees an item besides its owner, at a glance.
+enum ShareReach {
+  /// Its owner alone: a lock.
+  private,
+
+  /// Single people — the member looking may be one of them.
+  people,
+
+  /// A group.
+  group,
+}
+
+/// Who sees an item besides its owner, from its share sheet. A page shared with
+/// single people showed the lock of a private one: to whoever it was shared with,
+/// it looked like their own private page.
+ShareReach reachOf(ShareSheet sheet) {
+  final others = sheet.entries.where((entry) => entry.source != .owner);
+  if (others.any((entry) => entry.subjectType == .group)) return .group;
+  return others.isEmpty ? .private : .people;
+}

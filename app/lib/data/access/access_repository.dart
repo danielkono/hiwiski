@@ -68,6 +68,11 @@ class AccessRepository {
     ),
   };
 
+  /// The sheet of [target] the server sent last, kept for offline — `null` if none
+  /// was ever fetched here. For a glance while the current one is still on its way.
+  ShareSheet? lastKnownSheet(ItemRef target) =>
+      _fixed == null ? _cached(target) : null;
+
   /// After a sync run: a sheet asked for before the server knew its item — just
   /// created here, still in the outbox — failed with "not found" and stayed that way:
   /// no "Add" in the info bar until the screen was opened again.
