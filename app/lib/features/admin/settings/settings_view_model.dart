@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
 import 'package:riverpod/experimental/mutation.dart';
@@ -51,9 +53,36 @@ class const SettingsState({
 Stream<InstanceSettings> _settings(Ref ref) =>
     ref.watch(adminRepositoryProvider).watchInstanceSettings();
 
+/// The backups, fetched again once the scheduled one is due: a page left open
+/// past it kept saying "next 02:00" at 02:08, without the backup just made.
 @riverpod
-Stream<BackupList> _backups(Ref ref) =>
-    ref.watch(adminRepositoryProvider).watchBackups();
+Stream<BackupList> _backups(Ref ref) {
+  final admin = ref.watch(adminRepositoryProvider);
+  Timer? due;
+  ref.onDispose(() => due?.cancel());
+  return admin.watchBackups().map((list) {
+    due?.cancel();
+    due = switch (list.status.nextDueAt) {
+      // A backup takes a moment; one long overdue is not coming by waiting.
+      final next? when clock.now().difference(next) < _overdue => Timer(
+        _later(next),
+        admin.refreshBackups,
+      ),
+      _ => null,
+    };
+    return list;
+  });
+}
+
+/// From when on a scheduled backup is asked after: a minute past it, at the
+/// earliest a minute from now.
+Duration _later(DateTime due) {
+  final wait = due.difference(clock.now()) + _afterDue;
+  return wait < _afterDue ? _afterDue : wait;
+}
+
+const _afterDue = Duration(minutes: 1);
+const _overdue = Duration(minutes: 10);
 
 @riverpod
 class SettingsViewModel extends _$SettingsViewModel {
