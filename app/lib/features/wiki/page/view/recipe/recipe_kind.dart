@@ -247,7 +247,7 @@ class RecipeDraft extends PageKindDraft {
     final source = _source.text.trim().isEmpty ? null : _source.text.trim();
     final ingredients = [
       for (final item in _ingredients)
-        if (item.label.trim().isNotEmpty) item,
+        if (!item.blank) item,
     ];
     String encoded(List<Ingredient> items) =>
         jsonEncode([for (final item in items) item.toJson()]);

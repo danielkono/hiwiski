@@ -232,6 +232,10 @@ docs/releasing.md).
   brought back the folder alone, and every subpage deleted with it had to be restored
   on its own. They now come back with it; a subpage deleted by itself earlier stays
   in the trash.
+- **A recipe keeps an ingredient row that has no name yet.** A row with only an amount
+  or a unit disappeared on saving, without a word. It now stays in the recipe, but
+  does not go on a shopping list. The three fields of a row now say which is amount,
+  unit and ingredient.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

@@ -25,11 +25,11 @@ class RecipeShoppingButton extends ConsumerWidget {
         icon: const Icon(HiwiskiSymbols.addShoppingCart),
         label: Text(l.recipeToShoppingList),
         onPressed: switch (state) {
-          final state? when state.scaledIngredients.isNotEmpty =>
+          final state? when state.shoppingIngredients.isNotEmpty =>
             () => showRecipeShoppingSheet(
               context,
               page: page,
-              ingredients: state.scaledIngredients,
+              ingredients: state.shoppingIngredients,
               servings: state.shownServings,
             ),
           _ => null,

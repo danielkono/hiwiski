@@ -56,9 +56,11 @@ class IngredientEditor extends StatelessWidget {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
+                  // Three bare boxes did not say which was which.
+                  decoration: InputDecoration(
                     isDense: true,
                     border: .none,
+                    hintText: l.recipeIngredientAmount,
                   ),
                   // Built anew rather than `copyWith`: an emptied field has to clear the
                   // amount, and `copyWith` would keep the old one.
@@ -74,9 +76,10 @@ class IngredientEditor extends StatelessWidget {
                 width: HiwiskiMetrics.shortFieldWidth,
                 child: TextFormField(
                   initialValue: ingredient.unit ?? '',
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
                     border: .none,
+                    hintText: l.recipeIngredientUnit,
                   ),
                   onChanged: (value) => onChanged(
                     _with(
@@ -89,9 +92,10 @@ class IngredientEditor extends StatelessWidget {
               Expanded(
                 child: TextFormField(
                   initialValue: ingredient.label,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
                     border: .none,
+                    hintText: l.recipeIngredientName,
                   ),
                   onChanged: (value) => onChanged(
                     ingredient.copyWith(label: value, uncertain: false),
