@@ -312,6 +312,11 @@ docs/releasing.md).
   unticked offline, then refused, stood three times under the same name in the
   list of changes that could not be applied, and the banner counted it three
   times. Both now go by item.
+- **A refused text can be copied before it is discarded.** The list of changes the
+  server refused showed only their names: a page's text refused after its writer
+  lost access went with "Discard all", unseen. The list now shows the text a
+  change carries — a page's content, a description, a note, a comment — with a
+  Copy button.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
