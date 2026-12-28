@@ -39,6 +39,19 @@ class HiwiskiApi {
         onRequest: (options, handler) =>
             unawaited(_authorize(options, handler)),
         onResponse: (response, handler) {
+          if (_cutShort(response)) {
+            // On to the error interceptors, this one's included, which records it.
+            handler.reject(
+              DioException(
+                requestOptions: response.requestOptions,
+                response: response,
+                type: .connectionError,
+                message: _cutShortMessage,
+              ),
+              true,
+            );
+            return;
+          }
           _record(
             response.requestOptions,
             status: response.statusCode,
@@ -58,6 +71,20 @@ class HiwiskiApi {
       ),
     );
   }
+
+  /// Whether [response] says it carries JSON and carries nothing: the connection
+  /// dropped after the headers. The generated client failed on the missing body —
+  /// recorded as a bug, shown as the server's error — where it was the way there,
+  /// and trying again was all it took. An answer without a body names no type.
+  static bool _cutShort(Response<Object?> response) =>
+      response.data == null &&
+      response.requestOptions.responseType == .json &&
+      (response.headers.value(Headers.contentTypeHeader) ?? '').contains(
+        _jsonType,
+      );
+
+  static const _jsonType = 'json';
+  static const _cutShortMessage = 'answer cut short';
 
   static const _correlationHeader = 'X-Correlation-Id';
   static const _startedKey = 'hiwiski.started';

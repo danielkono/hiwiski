@@ -202,6 +202,10 @@ docs/releasing.md).
   ("2026-12-27T20:33:05.123Z"); a recipe's ingredients showed as raw data. They now
   read as dates, times and "500 g flour". On a page's text, a description or a
   note, "Take mine anyway" now says that what the other person changed is lost.
+- **An answer cut off on its way counts as offline, not as a server error.** On a poor
+  connection that dropped mid-answer, the history, the trash or a sync said the
+  server had failed, and the app log recorded it as a bug. It now waits for the
+  connection like any other time it is offline.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
