@@ -1,5 +1,6 @@
 package de.danielkononov.hiwiski.identity.internal;
 
+import de.danielkononov.hiwiski.identity.FamilyChanged;
 import de.danielkononov.hiwiski.identity.GroupInfo;
 import de.danielkononov.hiwiski.identity.GroupMembersChanged;
 import de.danielkononov.hiwiski.identity.MemberInfo;
@@ -111,6 +112,7 @@ class MemberService implements Members {
         members.setGroups(id, joined);
         // A new member gets what was shared with their groups before they existed.
         events.publishEvent(new GroupMembersChanged(joined));
+        events.publishEvent(new FamilyChanged());
         return members.find(id).map(MemberService::toInfo).orElseThrow();
     }
 
@@ -143,6 +145,7 @@ class MemberService implements Members {
         // was created. A blank one showed them nameless in lists, share sheets and
         // invitation previews.
         members.updateProfile(id, displayName == null ? null : requireName(displayName), colorToken, themeMode);
+        events.publishEvent(new FamilyChanged());
         return members.find(id).map(MemberService::toInfo).orElseThrow();
     }
 
@@ -158,6 +161,7 @@ class MemberService implements Members {
             throw HiwiskiException.invalid("identity.avatar_invalid", "imageId", imageId);
         }
         members.setAvatar(id, imageId);
+        events.publishEvent(new FamilyChanged());
     }
 
     @Transactional
@@ -168,11 +172,13 @@ class MemberService implements Members {
         // Left and joined alike: one loses access, the other gains it.
         events.publishEvent(new GroupMembersChanged(
                 Stream.concat(before.stream(), groupIds.stream()).distinct().toList()));
+        events.publishEvent(new FamilyChanged());
     }
 
     @Transactional
     void setDisabled(UUID id, boolean disabled) {
         members.setDisabled(id, disabled);
+        events.publishEvent(new FamilyChanged());
     }
 
     @Transactional(readOnly = true)

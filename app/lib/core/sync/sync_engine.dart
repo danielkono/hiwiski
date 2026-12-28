@@ -36,6 +36,10 @@ abstract interface class SyncSession {
   /// event stream, or by a change it refused meanwhile.
   void restoreRunning({required bool running});
 
+  /// The family's members or groups changed on the server — said by the event
+  /// stream.
+  void familyChanged();
+
   /// Makes the local data the signed-in member's — cleared first if it belongs to
   /// someone else. Done before every sync writes into it.
   Future<void> claimLocalData();
@@ -1100,6 +1104,7 @@ class SyncEngine implements SyncTrigger {
             baseUrl: _api.baseUrl,
             ticket: ticket.ticket,
             onRestoring: (running) => _session.restoreRunning(running: running),
+            onFamily: () => _session.familyChanged(),
           )
           .listen(
             (seq) =>

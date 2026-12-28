@@ -3,6 +3,7 @@ import 'package:clock/clock.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show VoidCallback;
 
 import 'event_stream.dart';
 
@@ -22,6 +23,7 @@ class EventStreamImpl implements EventStream {
     required String baseUrl,
     required String ticket,
     void Function(bool running)? onRestoring,
+    VoidCallback? onFamily,
   }) {
     final controller = StreamController<int>();
 
@@ -78,6 +80,10 @@ class EventStreamImpl implements EventStream {
                       .trim();
                   if (event == EventStreamWire.restoringEvent) {
                     onRestoring?.call(data == EventStreamWire.restoringRunning);
+                    return;
+                  }
+                  if (event == EventStreamWire.familyEvent) {
+                    onFamily?.call();
                     return;
                   }
                   final seq = int.tryParse(data);
