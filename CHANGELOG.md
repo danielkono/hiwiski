@@ -173,6 +173,10 @@ docs/releasing.md).
   busy stretch filled that, the oldest entries went without a word, and the log
   reached back far less than the days chosen. The log now records that it was
   trimmed and up to when, and its entries page says so.
+- **A task assigned to someone opens for them, even in a list not shared with them.**
+  Search found it, but opening it said "This no longer exists", and "Back" led to an
+  empty page. Now the task opens with everything it has — ticking it off and comments
+  included — just without the name of its list, and "Back" leads to the lists.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
