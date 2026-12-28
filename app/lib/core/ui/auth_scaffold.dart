@@ -26,12 +26,25 @@ class AuthScaffold extends StatelessWidget {
   /// A line **above** the content, not instead of the content.
   final Widget? notice;
 
+  /// The arrow at the top — and Android's back: these screens are gone to, not
+  /// pushed, and with nothing to go back to the system's back closed the app where
+  /// the arrow led on.
   final VoidCallback? onBack;
   final String? title;
 
+  /// Android's back as the arrow, while nothing — a dialog — lies over the screen.
+  bool _back(BuildContext context) {
+    final back = onBack;
+    if (back == null || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return false;
+    }
+    back();
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final scaffold = Scaffold(
       body: SafeArea(
         child: Column(
           children: [
@@ -89,6 +102,15 @@ class AuthScaffold extends StatelessWidget {
           ],
         ),
       ),
+    );
+    // Only under a router that hands the system's back on — the app's always does.
+    if (onBack == null ||
+        Router.maybeOf(context)?.backButtonDispatcher == null) {
+      return scaffold;
+    }
+    return BackButtonListener(
+      onBackButtonPressed: () async => _back(context),
+      child: scaffold,
     );
   }
 }

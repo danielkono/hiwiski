@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **Android's back no longer closes the app on the way.** From the tasks to the
+  account and on to *Family*, back twice closed the app instead of going back. Where
+  nothing is left to go back to, back now goes to the start page, and leaves the app
+  from there. On the screens before sign-in it does what their arrow does.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
