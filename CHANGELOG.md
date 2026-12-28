@@ -161,6 +161,13 @@ docs/releasing.md).
 
 ### Fixed
 
+- **What someone may only read no longer offers writing.** A new event preselected a
+  calendar shared to read only, *Manage calendars* showed its edit button and
+  offered it for an import, *Add to shopping list* preselected a list to check off
+  only, and the wiki offered new subpages on pages shared to read — each refused
+  afterwards, a new subpage even with a wrong "no longer exists". Offline, a task
+  never opened before offered editing on a list to check off only. Only what the
+  member may write is offered now, their own calendars and lists first.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

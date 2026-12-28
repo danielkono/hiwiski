@@ -132,6 +132,7 @@ class _ManageCalendarsPage extends ConsumerWidget {
                           calendar: managed.calendar,
                           feeds: managed.feeds,
                           shareable: state.hasServer,
+                          editable: managed.editable,
                           deletable: managed.deletable,
                         ),
                     ],
@@ -261,11 +262,15 @@ class _CalendarTile extends ConsumerWidget {
     required this.calendar,
     required this.feeds,
     required this.shareable,
+    required this.editable,
     required this.deletable,
   });
 
   /// Whether it can be shared — not without a server; the row then edits it.
   final bool shareable;
+
+  /// Whether the reader may change it — otherwise there is no edit button.
+  final bool editable;
 
   /// Whether its sheet offers "Delete".
   final bool deletable;
@@ -282,16 +287,18 @@ class _CalendarTile extends ConsumerWidget {
     final muted = context.scheme.onSurfaceVariant;
 
     return InkWell(
-      onTap: shareable
-          ? () => showShareSheet(
-              context,
-              item: ItemRef(EntityTypes.calendar, calendar.id),
-            )
-          : () => showCalendarSheet(
-              context,
-              calendar: calendar,
-              deletable: deletable,
-            ),
+      onTap: switch ((shareable, editable)) {
+        (true, _) => () => showShareSheet(
+          context,
+          item: ItemRef(EntityTypes.calendar, calendar.id),
+        ),
+        (false, true) => () => showCalendarSheet(
+          context,
+          calendar: calendar,
+          deletable: deletable,
+        ),
+        (false, false) => null,
+      },
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           minHeight: HiwiskiMetrics.listRowHeightTall,
@@ -394,19 +401,20 @@ class _CalendarTile extends ConsumerWidget {
                     item: ItemRef(EntityTypes.calendar, calendar.id),
                   ),
                 ),
-              IconButton(
-                icon: Icon(
-                  HiwiskiSymbols.edit,
-                  size: HiwiskiMetrics.icon20,
-                  color: muted,
+              if (editable)
+                IconButton(
+                  icon: Icon(
+                    HiwiskiSymbols.edit,
+                    size: HiwiskiMetrics.icon20,
+                    color: muted,
+                  ),
+                  tooltip: l.actionEdit,
+                  onPressed: () => showCalendarSheet(
+                    context,
+                    calendar: calendar,
+                    deletable: deletable,
+                  ),
                 ),
-                tooltip: l.actionEdit,
-                onPressed: () => showCalendarSheet(
-                  context,
-                  calendar: calendar,
-                  deletable: deletable,
-                ),
-              ),
             ],
           ),
         ),
