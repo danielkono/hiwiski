@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **An import asks who its new tags are shared with.** Every new tag starts as its
+  creator's alone, and an import was no exception: the family saw the imported pages
+  without their tags and could not filter by them. The import sheet now has a "Share
+  new tags with" section; tags the member already had keep their sharing.
 - **Android's back no longer closes the app on the way.** From the tasks to the
   account and on to *Family*, back twice closed the app instead of going back. Where
   nothing is left to go back to, back now goes to the start page, and leaves the app

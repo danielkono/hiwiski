@@ -1320,6 +1320,8 @@
   "importMore": "{count, plural, =1{und 1 weitere} other{und {count} weitere}}",
   "importImageCount": "{count, plural, =1{1 Bild} other{{count} Bilder}}",
   "importTags": "Tags: {names}",
+  "importTagsShareTitle": "Neue Tags teilen mit",
+  "importTagsShareHint": "Der Import landet auf der obersten Ebene, die nur du siehst. Tags, die du schon hast, behalten ihre Freigabe.",
   "importSkippedTitle": "Nicht importiert",
   "importSkipUnsupported": "weder eine Markdown-Datei noch ein ZIP-Archiv",
   "importSkipBrokenArchive": "das Archiv lässt sich nicht öffnen",
