@@ -73,3 +73,20 @@ String? requiredAppVersion({required String? app, required String? minimum}) {
   if (appVersion == null || minimumVersion == null) return null;
   return appVersion < minimumVersion ? minimum : null;
 }
+
+/// The release that brought pinboards. Their elements and connections are kinds of
+/// item an older server does not know: it refused every one, and what was placed
+/// stayed on the device alone.
+const pinboardsSince = '2026.1.16';
+
+/// Whether a server of version [server] has what came with [since] — `true` where
+/// either version is unknown (a development build, a device without a server): an
+/// unknown version hides nothing.
+bool serverHas({required String? server, required String since}) {
+  final (serverVersion, sinceVersion) = (
+    ReleaseVersion.tryParse(server),
+    ReleaseVersion.tryParse(since),
+  );
+  if (serverVersion == null || sinceVersion == null) return true;
+  return !(serverVersion < sinceVersion);
+}

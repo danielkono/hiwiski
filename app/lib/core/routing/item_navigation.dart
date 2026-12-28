@@ -197,6 +197,7 @@ Future<void> openPinboard(
   BuildContext context, {
   required String pageId,
   required PinboardPreviewPlace? Function() from,
+  bool editing = false,
 }) {
   final opening = PinboardOpening();
   return Navigator.of(context, rootNavigator: true).push(
@@ -205,7 +206,7 @@ Future<void> openPinboard(
       transitionDuration: const Duration(milliseconds: 360),
       reverseTransitionDuration: const Duration(milliseconds: 300),
       pageBuilder: (context, _, _) =>
-          PinboardScreen(pageId: pageId, opening: opening),
+          PinboardScreen(pageId: pageId, opening: opening, editing: editing),
       transitionsBuilder: (context, animation, _, child) => _GrowFrom(
         from: from,
         opening: opening,

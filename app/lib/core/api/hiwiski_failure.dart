@@ -24,6 +24,7 @@ abstract final class FailureCodes {
   static const calendarFeedNotFound = 'calendar.feed_not_found';
   static const syncValueTooLarge = SyncLimits.valueTooLarge;
   static const syncEntityDeleted = 'sync.entity_deleted';
+  static const syncUnknownEntityType = 'sync.unknown_entity_type';
 
   static const archiveReadOnly = 'archive.read_only';
 
