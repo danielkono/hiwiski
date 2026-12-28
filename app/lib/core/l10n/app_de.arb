@@ -321,6 +321,7 @@
   "todoNoKey": "—",
   "syncStuck": "{count, plural, =1{1 Änderung konnte nicht übernommen werden} other{{count} Änderungen konnten nicht übernommen werden}}",
   "shareTitle": "Freigabe",
+  "shareOffline": "Wer es sieht, liegt nicht auf dem Gerät — dafür braucht es den Server.",
   "shareOwner": "Besitzer",
   "shareAssigned": "automatisch · zugewiesen",
   "shareInherited": "von {source} geerbt",

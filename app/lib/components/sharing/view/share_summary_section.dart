@@ -108,8 +108,9 @@ class _ShareSummaryBody extends StatelessWidget {
       // refusal, said "offline" too while the device was online.
       emptyLabel: switch (error) {
         null => ' ',
-        final error when HiwiskiFailure.from(error).isNetwork =>
-          l.historyOffline,
+        // Its own sentence: the history's, "the history is not on the device",
+        // stood under "Sharing".
+        final error when HiwiskiFailure.from(error).isNetwork => l.shareOffline,
         // Created here, not on the server yet: nothing to say until it is.
         final error when HiwiskiFailure.from(error).status == 404 => ' ',
         final error => failureText(context, HiwiskiFailure.from(error)),

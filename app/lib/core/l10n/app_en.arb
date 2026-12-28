@@ -526,6 +526,7 @@
     }
   },
   "shareTitle": "Sharing",
+  "shareOffline": "Who sees it is not on the device — it needs the server.",
   "shareOwner": "Owner",
   "shareAssigned": "automatic · assigned",
   "shareInherited": "inherited from {source}",
