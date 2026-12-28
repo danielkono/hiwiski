@@ -161,6 +161,12 @@ docs/releasing.md).
 
 ### Fixed
 
+- **Search keeps its results.** "Back" from a result led into the result's area
+  and the results were gone; "Back" from search led to the start page, wherever it
+  had been opened. Search now lies over the page it was opened from, and a result
+  over search. On a phone with the keyboard open, filters and notes filled the
+  screen so that no result could be seen, and the page overflowed; they now scroll
+  away with the results.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

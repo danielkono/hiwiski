@@ -159,7 +159,7 @@ class _NarrowHeader extends StatelessWidget {
                   IconButton(
                     icon: const Icon(HiwiskiSymbols.search),
                     tooltip: L.of(context).searchTitle,
-                    onPressed: () => const SearchRoute().go(context),
+                    onPressed: () => SearchRoute.open(context),
                   ),
                 ...header.trailing,
                 if (!header._isSubPage)
