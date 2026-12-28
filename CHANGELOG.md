@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **An event shows each of its details once.** Its page listed the reminder and
+  who is assigned in the text and again in the info area; while editing, calendar,
+  repeat, reminder and the assigned stood beside the fields that change them. They
+  are now in the info area only, and leave it while the fields are open.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
