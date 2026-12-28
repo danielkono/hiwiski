@@ -43,6 +43,14 @@ void main() {
     expect(olderServerVersion(app: '0.0.0', server: '2026.1.15'), isNull);
   });
 
+  test('what came with a release is had from it on, or where unknown', () {
+    expect(serverHas(server: '2026.1.15', since: '2026.1.16'), isFalse);
+    expect(serverHas(server: '2026.1.16-rc.1', since: '2026.1.16'), isTrue);
+    expect(serverHas(server: '2026.2.0', since: '2026.1.16'), isTrue);
+    expect(serverHas(server: null, since: '2026.1.16'), isTrue);
+    expect(serverHas(server: '0.0.0', since: '2026.1.16'), isTrue);
+  });
+
   test('the version an older app needs is named', () {
     expect(
       requiredAppVersion(app: '2026.1.16', minimum: '2026.2.0'),

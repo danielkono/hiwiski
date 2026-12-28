@@ -112,8 +112,10 @@ class _StuckList extends ConsumerWidget {
             // The label given at creation: "Take out the trash", not a UUID.
             // Whoever is supposed to copy it needs to know what.
             title: Text(syncItemLabel(l, entry.entityType, entry.label)),
+            // Without a code of its own it waits behind one refused before it; its
+            // type's code stood there.
             subtitle: Text(switch (entry.errorCode) {
-              null => entry.entityType,
+              null => l.stuckBlocked,
               final code => failureTextForCode(context, code),
             }, style: context.texts.bodySmall),
           ),

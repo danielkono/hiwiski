@@ -167,6 +167,58 @@ void main() {
     );
   });
 
+  // The empty pinboard's hint named the page's "Edit", which edits its title and
+  // text and placed nothing; only the full screen's pencil did.
+  testWidgets('an empty pinboard opens ready for its first element', (
+    tester,
+  ) async {
+    pageId = (await tester.runAsync(
+      () => container
+          .read(wikiRepositoryProvider)
+          .createPage(title: 'Silvester', kind: PageKinds.pinboard),
+    ))!;
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: HiwiskiTheme.light(),
+          localizationsDelegates: L.localizationsDelegates,
+          supportedLocales: L.supportedLocales,
+          locale: const Locale('en'),
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) =>
+                  switch (ref.watch(pageViewModelProvider(pageId)).value) {
+                    final state? => ListView(
+                      children: [
+                        PinboardPreviewCard(page: state.page, state: state),
+                      ],
+                    ),
+                    null => const SizedBox(),
+                  },
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+
+    await tester.tap(find.text('Place the first element'));
+    await settle(tester);
+
+    expect(find.byType(PinboardScreen), findsOneWidget);
+    expect(
+      find.text(
+        'Drag an element from the bar onto the canvas, or tap it to place it '
+        'in the middle',
+      ),
+      findsOneWidget,
+    );
+  });
+
   // Opened from its preview, the map is the same picture all the way: it starts where
   // the card shows it, at the card's size, and goes back there. The screen fitted
   // the map otherwise than the card and was only scaled to cover it — the map

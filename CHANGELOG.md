@@ -287,6 +287,12 @@ docs/releasing.md).
   changing one stayed in hidden fields of the page until it was reloaded, readable
   for anything else running in that page. They are now removed as soon as their form
   is left.
+- **A pinboard is offered only where the server can keep it.** Against a server
+  older than 2026.1.16 the app offered pinboards, and the server refused everything
+  placed on them with a raw code. *New page* now leaves them out there, and that
+  refusal reads as a sentence saying that the server needs an update. An empty
+  pinboard's card has a button that opens it ready for the first element; its hint
+  named the page's *Edit*, which places nothing.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

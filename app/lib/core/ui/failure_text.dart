@@ -47,6 +47,7 @@ String failureTextForCode(
     FailureCodes.accessNotShareable => l.errorAccessNotShareable,
     FailureCodes.calendarFeedNotFound => l.errorCalendarFeedNotFound,
     FailureCodes.syncEntityDeleted => l.errorSyncEntityDeleted,
+    FailureCodes.syncUnknownEntityType => l.errorSyncUnknownEntityType,
     FailureCodes.syncContainerNotFound => l.errorSyncContainerNotFound,
     FailureCodes.adminKeyPrefixTaken => l.errorAdminKeyPrefixTaken,
     FailureCodes.syncBoardGone => l.errorSyncBoardGone,

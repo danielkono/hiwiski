@@ -109,13 +109,14 @@ class _WikiAreaScreenState extends ConsumerState<WikiAreaScreen> {
   /// [kind] preselects one ("New recipe" in an empty collection).
   Future<void> _create(String? parentId, [String? kind]) async {
     final l = L.of(context);
-    final parent = parentId == null
-        ? null
-        : ref.read(wikiAreaViewModelProvider).value?.node(parentId);
-    // What may go here, as the kinds say themselves (`PageKindView.offeredAs`).
+    final area = ref.read(wikiAreaViewModelProvider).value;
+    final parent = parentId == null ? null : area?.node(parentId);
+    // What may go here, as the kinds say themselves (`PageKindView.offeredAs`) — and
+    // as the server can keep it.
     final kinds = {
       for (final kind in PageKindView.all)
-        if (kind.offeredAs(l, parent) case final label?)
+        if (kind.offeredAs(l, parent) case final label?
+            when kind.code != PageKinds.pinboard || (area?.pinboards ?? true))
           kind.code: (label: label, icon: kind.icon(parent)),
     };
     final result = await showDialog<(String, String)>(

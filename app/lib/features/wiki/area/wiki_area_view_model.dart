@@ -8,6 +8,7 @@ import '../../../app/stores.dart';
 import '../../../core/api/generated/export.dart' hide Mutation;
 import '../../../core/common/command.dart';
 import '../../../core/common/wire.dart';
+import '../../../domain/common/release_version.dart';
 import '../../../domain/common/item_ref.dart';
 import '../../../domain/tags/tag.dart';
 import '../../../domain/wiki/wiki_models.dart';
@@ -38,11 +39,16 @@ class WikiAreaState {
     this.expanded = const {},
     this.expandable = const {},
     this.canImport = true,
+    this.pinboards = true,
   });
 
   /// Whether recipes can be imported from an address — the server fetches them;
   /// without one the entry is left out.
   final bool canImport;
+
+  /// Whether a pinboard can be created: not on a server older than pinboards, which
+  /// refuses every element placed on one.
+  final bool pinboards;
 
   /// Which pages of the tree are expanded — remembered across leaving the wiki.
   final Set<String> expanded;
@@ -168,6 +174,14 @@ class WikiAreaViewModel extends _$WikiAreaViewModel {
     };
     return WikiAreaState(
       canImport: ref.watch(sessionProvider.select((s) => s.hasServer)),
+      pinboards: ref.watch(
+        sessionProvider.select(
+          (s) => serverHas(
+            server: s.handshake?.serverVersion,
+            since: pinboardsSince,
+          ),
+        ),
+      ),
       pages: pages,
       tree: tree,
       shown: shown,
