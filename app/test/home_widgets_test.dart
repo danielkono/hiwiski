@@ -257,6 +257,17 @@ void main() {
       '${setUp.path}?${setUp.query}',
       equals(const HomeWidgetsRoute(kind: 'kanban').location),
     );
+    // An event, as Android (encoded) and iOS (as it is) write it.
+    final event = Uri.parse(
+      const EventRoute(eventId: 'abc', at: '2026-12-28T22:00').location,
+    );
+    for (final link in [
+      'hiwiski://widget/calendar/event/abc?at=2026-12-28T22%3A00',
+      'hiwiski://widget/calendar/event/abc?at=2026-12-28T22:00',
+    ]) {
+      expect(Uri.parse(link).path, equals(event.path));
+      expect(Uri.parse(link).queryParameters, equals(event.queryParameters));
+    }
   });
 
   test(

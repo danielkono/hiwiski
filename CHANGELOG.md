@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **The upcoming-events widget opens the event you tap.** It opened the calendar,
+  where the event had to be found again; on an iPhone this works in the medium and
+  large widget, the small one opens the calendar. The widgets also show times as
+  the app does, on the 24-hour clock, rather than "10:00 PM" on a phone set to it.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

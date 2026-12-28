@@ -1,5 +1,6 @@
 package de.danielkononov.hiwiski.widgets
 
+import de.danielkononov.hiwiski.widgets.api.models.AgendaOccurrence
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -104,5 +105,29 @@ class WidgetSnapshotsTest {
             "hiwiski://widget/calendar",
             linkFor(HomeWidgetKind.AGENDA, WidgetView(WidgetView.State.CONTENT, KindConfig())),
         )
+    }
+
+    // A tap on an event opened the calendar, where it had to be found again.
+    @Test
+    fun aTapOnAnEventOpensThatOccurrence() {
+        val occurrence = AgendaOccurrence(
+            eventId = java.util.UUID.fromString("33333333-3333-3333-3333-333333333333"),
+            calendarId = java.util.UUID.fromString("44444444-4444-4444-4444-444444444444"),
+            title = "Swimming",
+            start = "2026-12-28T22:00",
+            end = "2026-12-28T23:00",
+            allDay = false,
+        )
+        assertEquals(
+            "hiwiski://widget/calendar/event/33333333-3333-3333-3333-333333333333?at=2026-12-28T22%3A00",
+            eventLinkFor(occurrence),
+        )
+    }
+
+    // After the phone's setting the widget showed "10:00 PM" beside the app's "22:00".
+    @Test
+    fun timesReadAsInTheApp() {
+        assertEquals("22:00", clock(java.time.LocalDateTime.of(2026, 12, 28, 22, 0)))
+        assertEquals("07:05", clock(java.time.LocalDateTime.of(2026, 12, 28, 7, 5)))
     }
 }
