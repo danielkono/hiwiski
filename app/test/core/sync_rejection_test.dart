@@ -114,8 +114,8 @@ void main() {
     );
   });
 
-  test('"Try again" on a refused change: the server answers with the same '
-      'rejection, which keeps it visible and rolls it back again', () async {
+  test('"Try again" sends a refused change under a new mutation id; refused '
+      'again, it stays visible and is rolled back again', () async {
     await container
         .read(wikiRepositoryProvider)
         .updatePage(await page(), tags: ['tag-1']);
@@ -123,12 +123,14 @@ void main() {
     await db.finishSnapshot(0);
     final outbox = container.read(outboxProvider);
 
+    final refused = (await db.select(db.outboxEntries).getSingle()).mutationId;
     await outbox.retryAll();
-    expect(
-      (await db.select(db.outboxEntries).getSingle()).state,
-      equals(OutboxStates.pending),
-    );
-    // The resend carries the same mutation id; the server replays its answer.
+    final resent = await db.select(db.outboxEntries).getSingle();
+    expect(resent.state, equals(OutboxStates.pending));
+    // A new mutation id: under the old one the server would only repeat its
+    // refusal, even once its reason is gone.
+    expect(resent.mutationId, isNot(equals(refused)));
+    // Refused again, for a reason that still holds.
     await reject('access.denied');
 
     final entry = (await db.select(db.outboxEntries).getSingle());
@@ -147,5 +149,52 @@ void main() {
 
     expect(await db.snapshotFrom, isNull);
     expect((await db.select(db.wikiPages).getSingle()).title, equals(''));
+  });
+
+  test('"Try again" keeps the order, and what waited for a refused entry waits '
+      'for its new id; an entry held on the device keeps its id', () async {
+    final created = DateTime(2026, 12, 27, 22, 10);
+    Future<void> add(
+      String id, {
+      required String state,
+      String? dependsOn,
+      String? code,
+      int second = 0,
+    }) => db
+        .into(db.outboxEntries)
+        .insert(
+          OutboxEntriesCompanion.insert(
+            mutationId: id,
+            entityType: 'TODO',
+            entityId: 'todo-$id',
+            op: 'upsert',
+            createdAt: created.add(Duration(seconds: second)),
+            state: Value(state),
+            dependsOn: Value(dependsOn),
+            errorCode: Value(code),
+          ),
+        );
+    await add('refused', state: 'rejected', code: 'archive.read_only');
+    await add('waiting', state: 'blocked', dependsOn: 'refused', second: 1);
+    await add('held', state: 'rejected', code: 'sync.value_too_large');
+    await add('later', state: 'pending', second: 2);
+
+    await container.read(outboxProvider).retryAll();
+
+    final pending = await container.read(outboxProvider).pending();
+    expect(
+      pending.map((entry) => entry.entityId),
+      orderedEquals([
+        'todo-refused',
+        'todo-held',
+        'todo-waiting',
+        'todo-later',
+      ]),
+    );
+    final retried = pending.first;
+    expect(retried.mutationId, isNot(equals('refused')));
+    expect(retried.errorCode, isNull);
+    expect(pending[1].mutationId, equals('held'));
+    expect(pending[2].dependsOn, equals(retried.mutationId));
   });
 }
