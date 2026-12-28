@@ -36,4 +36,6 @@ Only **this family's** archives restore here; another family's is refused — se
 
 **Devices that were offline, or saw more than the backup holds, lose nothing.** What a device had not sent yet goes to the server by itself. What it had sent and the restored server no longer has, it keeps aside and says so — *"After a backup was restored, 12 entries are only on this device"* — to bring back with one tap. After a lost server, that is the week between the backup and the loss, from the phones.
 
+**References keep their target.** An item brought back keeps its number — `#TD-405` written after the backup still leads to that task — and new items get numbers past every one handed out before. Restored on a new server, numbers start 1,000 past the archive's to keep room for what is brought back.
+
 Who may sign in is not taken from the archive: passwords, disabled members and signed-out devices stay as they are now. A phone signed out after the backup was made stays signed out, and a password changed since stays changed. Devices that are signed in stay signed in, however old the archive is. The same goes for the addresses of wall boards and calendar feeds that still exist, and for the backup password: a restore keeps the ones they have now.

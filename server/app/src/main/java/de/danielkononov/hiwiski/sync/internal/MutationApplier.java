@@ -9,6 +9,7 @@ import de.danielkononov.hiwiski.api.model.MutationStatus;
 import de.danielkononov.hiwiski.identity.CurrentUser;
 import de.danielkononov.hiwiski.platform.ChangeSequence;
 import de.danielkononov.hiwiski.platform.EntityKeys;
+import de.danielkononov.hiwiski.platform.KeyedEntityType;
 import de.danielkononov.hiwiski.sync.ChangeVisibility;
 import de.danielkononov.hiwiski.sync.SyncRegistry;
 import de.danielkononov.hiwiski.sync.SyncType;
@@ -19,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jooq.DSLContext;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -246,7 +248,9 @@ class MutationApplier {
 
         String entityKey = current != null
                 ? current.entityKey()
-                : type.keyType(incoming).map(entityKeys::next).orElse(null);
+                : type.keyType(incoming)
+                        .map(keyType -> issuedKey(type, keyType, mutation.getEntityKey()))
+                        .orElse(null);
 
         // Fields this member may not write drop out of the mutation -- the `check off`
         // level covers the status and nothing else.
@@ -403,6 +407,19 @@ class MutationApplier {
         result.setServerFields(serverValues);
         result.setBaseFields(baseValues);
         return result;
+    }
+
+    /**
+     * The readable key for an item the server sees for the first time: the one a device
+     * brings along for an item a restore lost, if that key may be given again and no
+     * item holds it -- otherwise the next one. Given again, the mentions written since
+     * the backup ({@code #TD-405}) lead to the item they meant.
+     */
+    private String issuedKey(SyncType type, KeyedEntityType keyType, @Nullable String claimed) {
+        if (claimed != null && entityKeys.claimable(keyType, claimed) && entities.keyFree(type, claimed)) {
+            return claimed;
+        }
+        return entityKeys.next(keyType);
     }
 
     private static MutationResult applied(Mutation mutation, long seq, String entityKey) {

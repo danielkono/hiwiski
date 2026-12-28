@@ -199,6 +199,13 @@ version, server version, family identity), as **one encrypted file**.
   back a revoked phone or an old password. A new instance identifier makes every device
   resync; devices keep aside what they had sent and the restored server no longer has,
   and offer to bring it back.
+- **Readable keys go on** (`KeyCounters`): each counter continues from the higher of the
+  archive's and the current value, and the numbers in between — issued after the backup,
+  so in the texts written since — may be claimed in `entity_key_claimable`. An item a
+  device brings back sends its old key with its creation (`Mutation.entityKey`) and gets
+  it again if it is in that range and no item holds it; anything else gets the next
+  key. A fresh server cannot know how far the lost one counted: its counters jump
+  `FRESH_GAP` (1000) ahead, and that gap may be claimed.
 - A running server restores only **its own family's** archives (`family.id`); another
   family's goes through the setup wizard of a fresh server.
 

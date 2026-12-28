@@ -190,6 +190,14 @@ Mutation:
       type: object
       additionalProperties: true
       description: Only the changed fields. Never whole objects.
+    entityKey:
+      type: string
+      description: |
+        The readable key the item had on this server before a restore -- sent with the
+        creation of an item the device brings back. The server gives it again if the
+        restore lost it (issued after the backup) and no item holds it: the mentions
+        written since lead to the item again. Otherwise the item gets the next key, as
+        any new one; on anything but a creation it is ignored.
 
 PushRequest:
   type: object

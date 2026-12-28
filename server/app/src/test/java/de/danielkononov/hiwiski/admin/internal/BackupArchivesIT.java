@@ -524,6 +524,65 @@ class BackupArchivesIT {
                 .isEqualTo("setup.backup_password_same");
     }
 
+    // --- Readable keys -------------------------------------------------------------------
+
+    /**
+     * The numbers issued after the backup are in the texts written since: after the
+     * restore, the counter does not hand them out again, and the items a device brings
+     * back get theirs again -- "#LST-3" leads to the list it meant.
+     */
+    @Test
+    void aRestoreKeepsTheKeysIssuedSinceTheBackup() {
+        var session = Family.setUp(rest);
+        var sync = new SyncClient(rest, session);
+        assertThat(created(sync, "Haushalt", null)).isEqualTo("LST-1");
+        var backup = backUp(session);
+        assertThat(created(sync, "Garten", null)).isEqualTo("LST-2");
+        assertThat(created(sync, "Urlaub", null)).isEqualTo("LST-3");
+
+        restore(session, backup).expectStatus().isOk();
+
+        assertThat(created(sync, "Neu", null)).as("a new list").isEqualTo("LST-4");
+        assertThat(created(sync, "Urlaub", "LST-3")).as("brought back").isEqualTo("LST-3");
+        assertThat(created(sync, "Garten", "LST-2")).as("brought back").isEqualTo("LST-2");
+        assertThat(created(sync, "Kopie", "LST-3")).as("taken already").isEqualTo("LST-5");
+        assertThat(created(sync, "Alt", "LST-1")).as("never lost").isEqualTo("LST-6");
+        assertThat(created(sync, "Weit", "LST-90")).as("never issued").isEqualTo("LST-7");
+        assertThat(created(sync, "Fremd", "TD-2")).as("another type's").isEqualTo("LST-8");
+    }
+
+    /**
+     * A fresh server does not know how far the lost one counted: its counters start a
+     * gap past the archive's, and what a device brings back from that gap keeps its key.
+     */
+    @Test
+    void aFreshServerKeepsAGapForTheKeysItCannotKnow() throws Exception {
+        var session = Family.setUp(rest);
+        var sync = new SyncClient(rest, session);
+        assertThat(created(sync, "Haushalt", null)).isEqualTo("LST-1");
+        byte[] archive = Files.readAllBytes(fileOf(backUp(session)));
+        new de.danielkononov.hiwiski.support.DatabaseCleaner().clean(db);
+        var upload = rest.post()
+                .uri("/api/v1/setup/uploads")
+                .header("X-Hiwiski-Setup-Code", Family.SETUP_CODE)
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(archive)
+                .exchange()
+                .expectStatus()
+                .isCreated()
+                .expectBody(Map.class)
+                .returnResult()
+                .getResponseBody();
+        setupCall("/api/v1/setup/uploads/" + upload.get("id") + "/restore", PASSWORD)
+                .expectStatus()
+                .isOk();
+        var anna = new SyncClient(rest, Family.login(rest, "anna", "geheim-genug", "Neues Handy"));
+
+        assertThat(created(anna, "Garten", "LST-2")).as("brought back").isEqualTo("LST-2");
+        assertThat(created(anna, "Neu", null)).as("a new list")
+                .isEqualTo("LST-" + (2 + KeyCounters.FRESH_GAP));
+    }
+
     // --- Schedule ------------------------------------------------------------------------
 
     /** Frequency, time and the number kept are settings; lowering the number deletes the oldest. */
@@ -603,6 +662,17 @@ class BackupArchivesIT {
     }
 
     // --- Helpers ---------------------------------------------------------------------------
+
+    /** The key a new list gets, brought back with {@code claimed} or as a new one. */
+    private static String created(SyncClient sync, String name, String claimed) {
+        Map<String, Object> mutation = SyncClient.mutation(LIST, UUID.randomUUID(), null, Map.of("name", name));
+        if (claimed != null) {
+            mutation.put("entityKey", claimed);
+        }
+        var result = sync.push(mutation).getFirst();
+        assertThat(result.get("status")).isEqualTo("applied");
+        return (String) result.get("entityKey");
+    }
 
     private Map<?, ?> backUp(Family.Session session) {
         return rest.post()

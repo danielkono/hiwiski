@@ -97,6 +97,9 @@ class StagingRestore {
 
     private final SetupGate setup;
 
+    /** The readable keys' counters: carried past what was issued since the backup. */
+    private final KeyCounters keyCounters;
+
     StagingRestore(
             DSLContext db,
             DataSource dataSource,
@@ -108,8 +111,10 @@ class StagingRestore {
             @Value("${hiwiski.media-path}") String mediaPath,
             SignInState signIns,
             List<RestoreCarryOver> carriedOver,
-            SetupGate setup) {
+            SetupGate setup,
+            KeyCounters keyCounters) {
         this.setup = setup;
+        this.keyCounters = keyCounters;
         this.db = db;
         this.dataSource = dataSource;
         this.json = json;
@@ -274,6 +279,7 @@ class StagingRestore {
         Map<String, Optional<String>> kept = new LinkedHashMap<>();
         KEPT_SETTINGS.forEach(key -> kept.put(key, settings.find(key)));
         Optional<String> ownFamily = settings.find(SettingKey.FAMILY_ID);
+        Map<String, Long> issued = keyCounters.capture();
 
         List<Table<?>> live = ArchiveTables.of(db, "public");
         Map<String, Table<?>> staged = ArchiveTables.of(db, STAGING).stream()
@@ -297,6 +303,7 @@ class StagingRestore {
         }
 
         signIns.carryOver(signedIn);
+        keyCounters.carryOver(issued, adoption != null);
         for (int i = 0; i < carriedOver.size(); i++) {
             carriedOver.get(i).carryOver(secrets.get(i));
         }
