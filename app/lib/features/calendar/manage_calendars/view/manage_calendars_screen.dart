@@ -108,7 +108,7 @@ class _ManageCalendarsPage extends ConsumerWidget {
                         if (state.hasServer)
                           OutlinedButton.icon(
                             icon: const Icon(
-                              HiwiskiSymbols.upload,
+                              HiwiskiSymbols.download,
                               size: HiwiskiMetrics.icon18,
                             ),
                             label: Text(l.calImportFile),

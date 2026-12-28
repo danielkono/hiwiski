@@ -49,7 +49,7 @@ class AppLogEntriesScreen extends ConsumerWidget {
         IconButton(
           key: AccountKeys.appLogExport,
           tooltip: l.appLogExport,
-          icon: const Icon(HiwiskiSymbols.download),
+          icon: const Icon(HiwiskiSymbols.upload),
           onPressed: exporting ? null : () => _export(ref),
         ),
       ],

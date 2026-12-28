@@ -44,7 +44,7 @@ class ImportButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     key: ImportKeys.open,
-    icon: const Icon(HiwiskiSymbols.upload),
+    icon: const Icon(HiwiskiSymbols.download),
     tooltip: L.of(context).importAction,
     onPressed: () => unawaited(_pick(context)),
   );

@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **The arrows of export and import are the other way round.** *Export* now shows the
+  arrow up, out of Hiwiski, and an import the arrow down, into it — on pages, lists,
+  calendars and the app log, as the recipe import already did. Until now the same arrow
+  down meant an export on a page and an import on a recipe folder.
 - **Archiving someone else's list asks first.** A member who may write to a list
   archived it with one tap, and it was gone from the lists of everyone who sees it,
   its owner included. Whoever archives a list that is not theirs is now asked, and
