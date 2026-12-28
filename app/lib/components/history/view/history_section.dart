@@ -114,6 +114,7 @@ class _HistoryBody extends StatelessWidget {
           _HistoryLine(
             row: row,
             isCreation: _isCreation(row, history, item),
+            isRestore: _isRestore(row, history),
             members: state.members,
             onOpenVersion: versionView == null
                 ? null
@@ -334,10 +335,14 @@ class _HistoryLine extends StatelessWidget {
     required this.members,
     required this.onOpenVersion,
     this.isCreation = false,
+    this.isRestore = false,
   });
 
   final HistoryRow row;
   final bool isCreation;
+
+  /// The change brought the item back from the trash ([isRestoreEntry]).
+  final bool isRestore;
 
   /// Whom the actor ids name.
   final List<Member> members;
@@ -360,7 +365,7 @@ class _HistoryLine extends StatelessWidget {
     final change = switch (entry) {
       HistoryEntry(op: .delete) => l.historyDeleted,
       _? when isCreation => l.historyCreated,
-      final entry? => historyChange(l, entry),
+      final entry? => historyChange(l, entry, restored: isRestore),
       // A version without its change: older than the log, or the losing side of a
       // conflict.
       null when revision?.kind == .conflict => l.historyConflictVersion,
@@ -441,6 +446,7 @@ class _EntriesBody extends StatelessWidget {
           _HistoryLine(
             row: row,
             isCreation: _isCreation(row, value, item),
+            isRestore: _isRestore(row, value),
             members: state.members,
             onOpenVersion: onOpenVersion,
           ),
@@ -471,6 +477,27 @@ bool _isCreation(HistoryRow row, History history, ItemRef item) =>
       null => false,
     };
 
+bool _isRestore(HistoryRow row, History history) => switch (row.entry) {
+  final entry? => isRestoreEntry(entry, history.entries),
+  null => false,
+};
+
+/// Whether [entry] brought its item back from the trash: a change right after the
+/// item's delete. The server sends such a change with every field — a device that
+/// saw the item go keeps only its tombstone and needs it whole again —, and the
+/// history listed them all as changed: "reopened, changed: Amount, Assigned, Column,
+/// Text, Due …" for a task nobody had touched. [entries] are newest first; in a
+/// list's history a task's change is measured among that task's.
+bool isRestoreEntry(HistoryEntry entry, List<HistoryEntry> entries) {
+  if (entry.op != .upsert) return false;
+  final at = entries.indexWhere((other) => other.seq == entry.seq);
+  if (at < 0) return false;
+  final before = entries
+      .skip(at + 1)
+      .firstWhereOrNull((other) => other.entryId == entry.entryId);
+  return before?.op == .delete;
+}
+
 /// Whether [entry] is the item's creation: the oldest entry, of an item created after
 /// what the history reaches back to. In a list's history an entry of one of its
 /// tasks is measured among that task's entries, by the task's id.
@@ -500,7 +527,11 @@ bool isCreationEntry(
 /// **Status and archive say which way they went, a card where it went.** As mere field
 /// names, checking off and opening again would both read "changed: Status", archiving
 /// and restoring both "changed: Archive", every move "changed: Column".
-String historyChange(L l, HistoryEntry entry) {
+///
+/// A change that brought the item back from the trash is "restored" alone: its
+/// fields are all of them, sent again, not changed ([isRestoreEntry]).
+String historyChange(L l, HistoryEntry entry, {bool restored = false}) {
+  if (restored) return l.historyRestored;
   final fields = entry.fields ?? const [];
   final archive = fields.contains(WireFields.archivedAt)
       ? switch (entry.archived) {
