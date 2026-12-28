@@ -316,12 +316,8 @@ docs/releasing.md).
   change carries — a page's content, a description, a note, a comment — with a
   Copy button.
 - **Reminders on Android come on time.** Android was free to deliver a reminder up to
-  an hour late, so one set for the start of an event could ring well into it. Where
-  the phone allows exact alarms, reminders now ring on the minute.
-
-  *Upgrade notes:* from Android 14 on, members allow this themselves, under
-  **Alarms & reminders** in the phone's settings for Hiwiski. Until then reminders
-  come as before.
+  an hour late, so one set for the start of an event could ring well into it.
+  Reminders now ring on the minute, with nothing to allow in the phone's settings.
 - **Something brought back from the trash reads "restored" in its history.** It read
   "opened again, changed: Amount, Assigned, Column, Text, Due …", every field of the
   item, although nobody had changed any of them.

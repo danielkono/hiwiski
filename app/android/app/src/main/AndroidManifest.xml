@@ -2,11 +2,15 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Reminders survive a reboot: the plugin reschedules them on BOOT_COMPLETED. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <!-- Reminders on time: without it Android spreads a reminder over a window of up
-         to an hour. Granted with the install up to Android 13; from Android 14 the
-         member turns it on ("Alarms & reminders"), and until then reminders stay
-         inexact (lib/core/platform/reminder_scheduler_io.dart). -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Reminders on time: without an exact alarm Android spreads a reminder over a
+         window of up to an hour (lib/core/platform/reminder_scheduler_io.dart).
+         USE_EXACT_ALARM is granted with the install from Android 13 on, for an app
+         that is a calendar; SCHEDULE_EXACT_ALARM, which from Android 14 the member
+         would have to allow by hand, is the way only below it. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32"/>
     <!-- Cleartext on the home network is a supported mode; the app warns about it.
          Allowed for every host, not only private ones: a network security config matches
          domain names, not address ranges, and the home server is often reached by its IP
