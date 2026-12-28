@@ -380,6 +380,10 @@ docs/releasing.md).
   so a tick refused while its list was archived stayed refused after the list was
   back, and the only way out was to discard it and tick again. The server now judges
   the change anew.
+- **"Undo" after archiving a list brings it back.** Archiving a list goes back to the
+  lists, and "Undo" there failed: the list stayed archived, and in the browser every
+  tap afterwards did nothing until the page was reloaded — losing what had not synced
+  yet. The same "Undo" for a wiki page failed once the page was left.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
