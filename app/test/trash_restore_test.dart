@@ -86,6 +86,20 @@ void main() {
     expect(admin.restores, equals([('t1', 'garden')]));
   });
 
+  // A double tap restored it twice; the second answered that it was not there.
+  testWidgets('a second tap restores nothing more', (tester) async {
+    final admin = await pump(tester, entry(restorable: true));
+
+    await tester.tap(find.text('Restore'));
+    await tester.tap(find.text('Restore'));
+    await tester.pumpAndSettle();
+    // The row stays until the list lets go of it: a tap now does nothing.
+    await tester.tap(find.text('Restore'));
+    await tester.pumpAndSettle();
+
+    expect(admin.restores, equals([('t1', null)]));
+  });
+
   testWidgets('closing the target sheet restores nothing', (tester) async {
     final admin = await pump(tester, entry(restorable: false));
 

@@ -67,6 +67,9 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       ref.read(categoriesViewModelProvider.notifier).allAisles;
 
   Future<void> _create() async {
+    // A second tap while it ran sent the name again, and the server answered that
+    // the category existed already.
+    if (ref.read(createCategoryMutation).isPending) return;
     final name = _newName.text.trim();
     if (name.isEmpty) return;
     if (builtInNameTaken(context, name, _aisles)) return;
