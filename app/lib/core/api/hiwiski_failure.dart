@@ -110,6 +110,13 @@ abstract final class FailureCodes {
   /// the server while the cause was on the phone.
   static const deviceError = 'device.error';
 
+  /// Set by the app, not the server: the item was created here and its creation is
+  /// still on its way, so what the server keeps about it — its share, its history,
+  /// its versions — is not there yet. Asked for anyway, every new item answered
+  /// "not found" in the moment after it was created, and the app log listed each of
+  /// those as an error.
+  static const syncNotOnServerYet = 'sync.not_on_server_yet';
+
   /// The request as a whole: unreadable or too many mutations (`400`), too large a
   /// body (`413`).
   static const requestInvalid = 'request.invalid';
@@ -161,6 +168,13 @@ class HiwiskiFailure implements Exception {
       correlationId = null,
       status = null;
 
+  /// The item was created here and the server does not have it yet.
+  const HiwiskiFailure.notOnServerYet()
+    : code = FailureCodes.syncNotOnServerYet,
+      params = const {},
+      correlationId = null,
+      status = null;
+
   /// What a proxy answers when the server behind it does not.
   static const _gatewayStatuses = {502, 503, 504};
 
@@ -178,6 +192,9 @@ class HiwiskiFailure implements Exception {
   final int? status;
 
   bool get isNetwork => code == FailureCodes.networkUnreachable;
+
+  /// The item is still being created here ([FailureCodes.syncNotOnServerYet]).
+  bool get isNotOnServerYet => code == FailureCodes.syncNotOnServerYet;
 
   bool get isUnauthorized => status == 401;
 

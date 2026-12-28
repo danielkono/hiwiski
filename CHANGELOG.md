@@ -264,6 +264,11 @@ docs/releasing.md).
   another day had been opened — from search, a link or the start page — "Event"
   in the list proposed that day, though the list marks none. The week and month
   views keep the day they show selected.
+- **A new item no longer fills the app log with errors.** Opened the moment it was
+  created, a page, list or event asked the server for its share, history and
+  versions before its creation had reached it, and each "not found" was logged as
+  an error — the largest group of errors in every log. The app now waits for the
+  next sync before asking.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

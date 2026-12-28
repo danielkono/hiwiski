@@ -10,6 +10,7 @@ import '../../domain/common/item_ref.dart';
 import '../query.dart';
 import '../../domain/access/offline_shares.dart';
 import '../../core/common/app_log.dart';
+import '../../core/sync/outbox.dart';
 
 /// Shares — over REST, and offline from what was seen last.
 ///
@@ -29,6 +30,7 @@ class AccessRepository {
     required this._settings,
     required this._sync,
     this._fixed,
+    this._outbox,
   });
 
   final HiwiskiApi _api;
@@ -40,6 +42,10 @@ class AccessRepository {
   /// tablet's board, which has no session to ask for share sheets and may tick off at
   /// most. `null`: the server's sheets.
   final Stream<AccessLevel?> Function(ItemRef target)? _fixed;
+
+  /// What is still being created here: its sheet is not asked for until the server
+  /// has the item.
+  final Outbox? _outbox;
 
   // Fetched whenever something shows it, not kept for the session: a share changed on
   // another device is what the server says next time, and a sheet kept from before
@@ -88,6 +94,9 @@ class AccessRepository {
       });
 
   Future<ShareSheet> shareSheet(ItemRef target) async {
+    if (await _outbox?.holdsCreation(target.id) ?? false) {
+      throw const HiwiskiFailure.notOnServerYet();
+    }
     try {
       final sheet = await HiwiskiApi.run(
         () => _api.access.getShares(itemType: target.type, itemId: target.id),

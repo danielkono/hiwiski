@@ -418,6 +418,7 @@
     }
   },
   "errorNetwork": "The server could not be reached.",
+  "errorNotOnServerYet": "It was just created here — this is possible once it has reached the server.",
   "errorDevice": "Something went wrong on this device. Try again, or restart the app.",
   "errorDeviceReference": "Something went wrong on this device. Reference {reference}. Try again, or restart the app.",
   "@errorDeviceReference": {

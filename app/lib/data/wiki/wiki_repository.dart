@@ -13,6 +13,8 @@ import '../../domain/wiki/comment.dart';
 import '../../domain/wiki/markdown_editing.dart';
 import '../../domain/wiki/wiki_page.dart';
 import '../../core/common/app_log.dart';
+import '../../core/sync/outbox.dart';
+import '../../core/api/hiwiski_failure.dart';
 
 /// Wiki pages and recipes — **always against the local database**.
 ///
@@ -549,6 +551,10 @@ class WikiRepository {
   // --- Over REST -----------------------------------------------------------------
 
   Future<List<Revision>> revisions(String pageId) async {
+    // A page still being created has no versions on the server yet.
+    if (await Outbox(_db).holdsCreation(pageId)) {
+      throw const HiwiskiFailure.notOnServerYet();
+    }
     final result = await HiwiskiApi.run(
       () => _api.wiki.listRevisions(pageId: pageId),
     );

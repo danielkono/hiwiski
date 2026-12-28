@@ -262,7 +262,10 @@ SearchRepository searchRepository(Ref ref) => .new(
 @Riverpod(keepAlive: true)
 HistoryRepository historyRepository(Ref ref) {
   ref.watch(sessionKeyProvider);
-  final repository = HistoryRepository(ref.watch(hiwiskiApiProvider));
+  final repository = HistoryRepository(
+    ref.watch(hiwiskiApiProvider),
+    outbox: ref.watch(outboxProvider),
+  );
   // The history is created on the server: fetched again after every sync.
   ref.listen(
     syncStatusProvider.select((status) => status.lastSyncedAt),
@@ -279,6 +282,7 @@ AccessRepository accessRepository(Ref ref) {
     pendingShares: ref.watch(pendingSharesProvider),
     settings: ref.watch(localSettingsProvider),
     sync: LazySync(ref),
+    outbox: ref.watch(outboxProvider),
   );
 }
 

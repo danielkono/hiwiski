@@ -47,6 +47,14 @@ final class FailedProviders extends ProviderObserver {
       return;
     }
     final entry = (context.container, context.provider);
+    // An item created here, asked for before its creation reached the server: not
+    // asked over the network at all, and no error — the server has it after the
+    // next sync, which asks again.
+    if (error is HiwiskiFailure && error.isNotOnServerYet) {
+      _refused.remove(entry);
+      _failed.add(entry);
+      return;
+    }
     if (error is HiwiskiFailure && _isRefusal(error)) {
       _failed.remove(entry);
       _refused.add(entry);

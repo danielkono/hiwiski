@@ -272,6 +272,7 @@
   "errorSetupCodeInvalid": "Der Einrichtungscode stimmt nicht. Nimm den vom letzten Start des Servers.",
   "errorServerGeneric": "Der Server hatte ein Problem. Kennung {correlationId}.",
   "errorNetwork": "Der Server war nicht erreichbar.",
+  "errorNotOnServerYet": "Gerade hier angelegt — das geht, sobald es den Server erreicht hat.",
   "errorDevice": "Auf diesem Gerät ist etwas schiefgegangen. Versuch es noch einmal oder starte die App neu.",
   "errorDeviceReference": "Auf diesem Gerät ist etwas schiefgegangen. Kennung {reference}. Versuch es noch einmal oder starte die App neu.",
   "actionDetails": "Details",
