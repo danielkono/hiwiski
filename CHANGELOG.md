@@ -140,10 +140,10 @@ docs/releasing.md).
   browser, is a new device and starts the same way. The dashboard stays one for all
   of its tablets.
 
-  *Upgrade notes:* update the server first: an older server refuses a device's start
-  page, and the app's start page then waits in its list of changes that could not
-  sync. An older app keeps showing the start page of before, which this version
-  leaves as it was.
+  *Upgrade notes:* against an older server the app keeps showing the member's one
+  start page of before; each device gets its own once the server is updated. An
+  older app keeps showing the start page of before, which this version leaves as it
+  was.
 - **Postgres 19.** The compose file sets up a new server with Postgres 19 instead of
   18; Hiwiski runs on both.
 
@@ -361,6 +361,13 @@ docs/releasing.md).
   now names the calendar, list or page and the level: *write · inherited from
   Family*. A refused change to a start page tile is named by the tile's kind
   instead of its code.
+- **An updated app no longer keeps the whole family syncing against an older
+  server.** With the app updated before the server — the stores often do that — a
+  phone, tablet or browser on the start page made a new start page several times a
+  second, which the older server refused; and every refusal sent every other device
+  of the family to sync, four times a second for as long as the page stayed open.
+  Against an older server the app now shows the start page of before. The server no
+  longer sends devices to sync for a change it refused or had already taken.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

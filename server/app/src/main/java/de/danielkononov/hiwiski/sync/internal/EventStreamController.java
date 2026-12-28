@@ -41,6 +41,7 @@ class EventStreamController {
 
     private final EventTickets tickets;
     private final ChangeSequence sequence;
+    private final ChangeLogRepository changeLog;
     private final RestoreInProgress restore;
 
     private final Map<UUID, SseEmitter> listeners = new ConcurrentHashMap<>();
@@ -52,9 +53,11 @@ class EventStreamController {
     private final Map<UUID, String> addresses = new ConcurrentHashMap<>();
     private final AtomicLong lastAnnounced = new AtomicLong(-1);
 
-    EventStreamController(EventTickets tickets, ChangeSequence sequence, RestoreInProgress restore) {
+    EventStreamController(
+            EventTickets tickets, ChangeSequence sequence, ChangeLogRepository changeLog, RestoreInProgress restore) {
         this.tickets = tickets;
         this.sequence = sequence;
+        this.changeLog = changeLog;
         this.restore = restore;
     }
 
@@ -96,20 +99,25 @@ class EventStreamController {
     /**
      * Batched over 250 ms.
      *
-     * <p>The tick reads the sequence number and sends only if it has changed. Hooking
-     * into the log would be more precise, but would need an event in the write
+     * <p>The tick reads the newest position in the log and sends only if it has changed.
+     * Hooking into the log would be more precise, but would need an event in the write
      * transaction -- and that is exactly what the log should not have.
+     *
+     * <p>The log, not the sequence counter: a refused or repeated mutation uses up a
+     * number and writes nothing. Announced, it sent every device of the family to pull
+     * for nothing -- four times a second for hours, while one device kept sending a
+     * change the server refused.
      */
     @Scheduled(fixedDelay = 250)
     void announce() {
         if (listeners.isEmpty()) {
             return;
         }
-        long current = sequence.current();
-        if (lastAnnounced.getAndSet(current) == current) {
+        long latest = changeLog.latest();
+        if (lastAnnounced.getAndSet(latest) == latest) {
             return;
         }
-        listeners.values().forEach(emitter -> send(emitter, current));
+        listeners.values().forEach(emitter -> send(emitter, latest));
     }
 
     /**
