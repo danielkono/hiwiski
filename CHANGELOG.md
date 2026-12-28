@@ -177,6 +177,11 @@ docs/releasing.md).
   Search found it, but opening it said "This no longer exists", and "Back" led to an
   empty page. Now the task opens with everything it has — ticking it off and comments
   included — just without the name of its list, and "Back" leads to the lists.
+- **The backup list is current.** It was fetched once and kept: a web app open
+  since the evening showed the evening's list after the night's backup, with the
+  next run in the past, and after a restore it lacked the backup made before it.
+  The list is now fetched whenever it is shown, and again once a scheduled
+  backup is due while it is open.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

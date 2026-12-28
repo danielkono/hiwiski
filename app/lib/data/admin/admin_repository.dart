@@ -30,13 +30,19 @@ class AdminRepository {
     (_) => instanceSettings(),
     keep: true,
   );
-  late final _backups = Query<String, BackupList>((_) => backups(), keep: true);
+  // The backups as well: kept, a tab open since the evening showed that list after
+  // the night's scheduled backup, with its "next" in the past, and after a restore
+  // without the backup made before it.
+  late final _backups = Query<String, BackupList>((_) => backups());
 
   Stream<TrashList> watchTrash() => _localTrash?.watch() ?? _trash.watch('');
 
   Stream<InstanceSettings> watchInstanceSettings() => _settings.watch('');
 
   Stream<BackupList> watchBackups() => _backups.watch('');
+
+  /// Fetches the backups again for whoever shows them.
+  void refreshBackups() => _backups.refresh();
 
   /// The entries, and how long the trash keeps them.
   Future<TrashList> trash() =>
