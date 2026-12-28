@@ -503,17 +503,24 @@ class _NewPageDialogState extends State<_NewPageDialog> {
         children: [
           Text(l.wikiNewKind, style: context.tokens.text.sectionLabel),
           const SizedBox(height: HiwiskiMetrics.space8),
-          SegmentedButton<String>(
+          // Chips, each as wide as its words, wrapping to a second row where the
+          // dialog is narrow: in thirds of a phone's dialog the labels broke into
+          // letters — "Reze/ptsa/mmlu/ng".
+          Wrap(
             key: WikiKeys.newPageKind,
-            segments: [
+            spacing: HiwiskiMetrics.space8,
+            runSpacing: HiwiskiMetrics.space8,
+            children: [
               for (final MapEntry(:key, value: (:label, :icon))
                   in widget.kinds.entries)
-                ButtonSegment(value: key, label: Text(label), icon: Icon(icon)),
+                ChoiceChip(
+                  avatar: Icon(icon),
+                  label: Text(label),
+                  selected: _kind == key,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() => _kind = key),
+                ),
             ],
-            selected: {_kind},
-            showSelectedIcon: false,
-            onSelectionChanged: (value) =>
-                setState(() => _kind = value.firstOrNull ?? _kind),
           ),
           const SizedBox(height: HiwiskiMetrics.space16),
           TextField(
@@ -530,8 +537,15 @@ class _NewPageDialogState extends State<_NewPageDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l.actionCancel),
         ),
-        // "Create" for something new, "Save" for a change.
-        FilledButton(onPressed: _done, child: Text(l.actionCreate)),
+        // "Create" for something new, "Save" for a change. Without a title there
+        // is nothing to create, as in "New list".
+        ListenableBuilder(
+          listenable: _controller,
+          builder: (context, _) => FilledButton(
+            onPressed: _controller.text.trim().isEmpty ? null : _done,
+            child: Text(l.actionCreate),
+          ),
+        ),
       ],
     );
   }

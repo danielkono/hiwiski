@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -696,85 +697,112 @@ class _ColumnView extends StatelessWidget {
       onLeave: (_) => board._leave(column),
       onAcceptWithDetails: (details) =>
           board._drop(column, cards, details.data, details.offset),
-      builder: (context, candidates, rejected) => AnimatedContainer(
-        key: TodoKeys.kanbanColumn(column.id),
-        duration: const Duration(milliseconds: 150),
+      builder: (context, candidates, rejected) => _ScrollsWhenShort(
         height: height,
-        decoration: BoxDecoration(
-          color: candidates.isNotEmpty
-              ? scheme.surfaceContainer
-              : scheme.surfaceContainerLow,
-          borderRadius: const .all(.circular(HiwiskiMetrics.radiusCard)),
-          border: .fromBorderSide(
-            BorderSide(
-              color: candidates.isNotEmpty ? accent : scheme.outlineVariant,
+        child: AnimatedContainer(
+          key: TodoKeys.kanbanColumn(column.id),
+          duration: const Duration(milliseconds: 150),
+          height: math.max(height, HiwiskiMetrics.kanbanColumnMinHeight),
+          decoration: BoxDecoration(
+            color: candidates.isNotEmpty
+                ? scheme.surfaceContainer
+                : scheme.surfaceContainerLow,
+            borderRadius: const .all(.circular(HiwiskiMetrics.radiusCard)),
+            border: .fromBorderSide(
+              BorderSide(
+                color: candidates.isNotEmpty ? accent : scheme.outlineVariant,
+              ),
             ),
           ),
-        ),
-        clipBehavior: .antiAlias,
-        child: Column(
-          crossAxisAlignment: .stretch,
-          children: [
-            Container(height: HiwiskiMetrics.barHeight, color: accent),
-            Padding(
-              padding: const .fromLTRB(
-                HiwiskiMetrics.space12,
-                HiwiskiMetrics.space10,
-                HiwiskiMetrics.space12,
-                HiwiskiMetrics.space8,
-              ),
-              child: Row(
-                children: [
-                  if (column.done) ...[
-                    Icon(
-                      HiwiskiSymbols.checkCircle,
-                      size: HiwiskiMetrics.icon18,
-                      color: accent,
-                    ),
-                    const SizedBox(width: HiwiskiMetrics.space6),
-                  ],
-                  Expanded(
-                    child: Text(
-                      column.name,
-                      overflow: .ellipsis,
-                      style: context.texts.titleSmall,
-                    ),
-                  ),
-                  Text('${cards.length}', style: context.tokens.text.entityKey),
-                ],
-              ),
-            ),
-            Expanded(
-              child: items.isEmpty
-                  ? Center(
+          clipBehavior: .antiAlias,
+          child: Column(
+            crossAxisAlignment: .stretch,
+            children: [
+              Container(height: HiwiskiMetrics.barHeight, color: accent),
+              Padding(
+                padding: const .fromLTRB(
+                  HiwiskiMetrics.space12,
+                  HiwiskiMetrics.space10,
+                  HiwiskiMetrics.space12,
+                  HiwiskiMetrics.space8,
+                ),
+                child: Row(
+                  children: [
+                    if (column.done) ...[
+                      Icon(
+                        HiwiskiSymbols.checkCircle,
+                        size: HiwiskiMetrics.icon18,
+                        color: accent,
+                      ),
+                      const SizedBox(width: HiwiskiMetrics.space6),
+                    ],
+                    Expanded(
                       child: Text(
-                        l.kanbanEmptyColumn,
-                        style: context.texts.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
+                        column.name,
+                        overflow: .ellipsis,
+                        style: context.texts.titleSmall,
                       ),
-                    )
-                  : ListView(
-                      padding: const .symmetric(
-                        horizontal: HiwiskiMetrics.space8,
-                      ),
-                      children: items,
                     ),
-            ),
-            // Nothing is added straight into the done column: a new card is work to do.
-            if (board.widget.writable && !board.widget.preview && !column.done)
-              _AddCard(
-                list: board.widget.list,
-                column: column,
-                onAdding: () => board._newCard.expect([
-                  for (final card in board.widget.cards) card.id,
-                ]),
+                    Text(
+                      '${cards.length}',
+                      style: context.tokens.text.entityKey,
+                    ),
+                  ],
+                ),
               ),
-          ],
+              Expanded(
+                child: items.isEmpty
+                    ? Center(
+                        child: Text(
+                          l.kanbanEmptyColumn,
+                          style: context.texts.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    : ListView(
+                        padding: const .symmetric(
+                          horizontal: HiwiskiMetrics.space8,
+                        ),
+                        children: items,
+                      ),
+              ),
+              // Nothing is added straight into the done column: a new card is work to do.
+              if (board.widget.writable &&
+                  !board.widget.preview &&
+                  !column.done)
+                _AddCard(
+                  list: board.widget.list,
+                  column: column,
+                  onAdding: () => board._newCard.expect([
+                    for (final card in board.widget.cards) card.id,
+                  ]),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// A column in [height] — or, where that is less than a column needs, the column at
+/// its least height, scrolling within [height]: with the keyboard open the board
+/// keeps a few lines, and the column's own parts overflowed it.
+class _ScrollsWhenShort extends StatelessWidget {
+  const _ScrollsWhenShort({required this.height, required this.child});
+
+  final double height;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      height >= HiwiskiMetrics.kanbanColumnMinHeight
+      ? child
+      : SizedBox(
+          height: math.max(height, 0),
+          child: SingleChildScrollView(child: child),
+        );
 }
 
 /// The gap that opens where a dragged card would land.

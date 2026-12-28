@@ -161,6 +161,12 @@ docs/releasing.md).
 
 ### Fixed
 
+- **Phones keep words whole and fields readable.** In "New page" the kinds broke
+  into letters ("Reze/ptsa/mmlu/ng"); they are now chips that wrap, and "Create"
+  waits for a title. A title beside "Cancel" and "Save" broke mid-word; it now
+  steps down a size first. A Kanban board edited with the keyboard open showed
+  "overflowed" stripes over "Add card"; its columns scroll instead. An
+  ingredient's unit field was too narrow for "Kugeln".
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

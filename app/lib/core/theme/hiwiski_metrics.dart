@@ -246,6 +246,10 @@ class HiwiskiMetrics {
   /// A short number field: an interval, an amount.
   static const double shortFieldWidth = 64;
 
+  /// An ingredient's unit: "Packungen", "Esslöffel". In a number field's width,
+  /// "Kugeln" showed as "geln".
+  static const double unitFieldWidth = 104;
+
   /// A label column in front of a value: an amount, a size, a field name.
   static const double labelColumnWidth = 80;
 
@@ -305,6 +309,11 @@ class HiwiskiMetrics {
   // --- Board, lists, wiki ------------------------------------------------------
   /// A column of the kanban board.
   static const double kanbanColumnWidth = 280;
+
+  /// The least height of a kanban column: its bar, its name, one card and "Add
+  /// card". Below it the column scrolls — with the keyboard open over an edited
+  /// board, "Add card" overflowed the column.
+  static const double kanbanColumnMinHeight = 176;
 
   /// How close to the left or right edge a held card moves the kanban board.
   static const double kanbanEdgeZone = 48;
