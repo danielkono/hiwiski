@@ -402,6 +402,7 @@
   "errorIdentityInvitationNotFound": "This code has expired or has already been used.",
   "errorIdentityDeviceNotFound": "That device is already gone.",
   "errorIdentityGroupDefault": "Every new member joins this group, so it stays.",
+  "errorTrashItemNotFound": "That is no longer in the trash — restored or deleted for good meanwhile.",
   "errorSetupAlreadyCompleted": "This server is already set up.",
   "errorSetupTimezoneInvalid": "Unknown time zone.",
   "errorSetupCodeInvalid": "That setup code is not right. Use the one from the server's latest start.",

@@ -132,6 +132,9 @@ abstract final class FailureCodes {
   static const trashContainerGone = 'trash.container_gone';
   static const trashItemNotFound = 'trash.item_not_found';
 
+  /// A server-side change to an item that is not there (any more).
+  static const syncEntityNotFound = 'sync.entity_not_found';
+
   /// The prefix of every access error: whatever the reason, the item is gone for
   /// this reader.
   static const accessPrefix = 'access.';

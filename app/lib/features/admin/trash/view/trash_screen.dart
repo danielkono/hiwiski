@@ -67,7 +67,13 @@ class _TrashPage extends StatelessWidget {
           : ListView(
               padding: padding,
               children: [
-                for (final entry in trash.entries) _TrashRow(entry: entry),
+                // Keyed by the item: a row's state — busy, restored — belongs to
+                // it, not to whichever row takes its place when it goes.
+                for (final entry in trash.entries)
+                  _TrashRow(
+                    key: ValueKey((entry.itemType, entry.itemId)),
+                    entry: entry,
+                  ),
                 const SizedBox(height: HiwiskiMetrics.space16),
                 Text(
                   // From the trash itself: the instance settings are for
@@ -85,7 +91,7 @@ class _TrashPage extends StatelessWidget {
 }
 
 class _TrashRow extends ConsumerStatefulWidget {
-  const _TrashRow({required this.entry});
+  const _TrashRow({super.key, required this.entry});
 
   final TrashEntry entry;
 
@@ -95,6 +101,9 @@ class _TrashRow extends ConsumerStatefulWidget {
 
 class _TrashRowState extends ConsumerState<_TrashRow> {
   bool _busy = false;
+
+  /// Restored: the row stays until the list lets go of it, and takes no tap.
+  bool _restored = false;
 
   TrashEntry get entry => widget.entry;
 
@@ -166,13 +175,17 @@ class _TrashRowState extends ConsumerState<_TrashRow> {
         ],
       ),
       trailing: TextButton(
-        onPressed: _busy || !_canRestore ? null : _restore,
+        onPressed: _busy || _restored || !_canRestore ? null : _restore,
         child: Text(l.trashRestore),
       ),
     );
   }
 
   Future<void> _restore() async {
+    // A second tap — before the button was drawn disabled, or after the restore and
+    // before the list let go of the row — restored it again, and the server answered
+    // that it was not there.
+    if (_busy || _restored) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -194,6 +207,7 @@ class _TrashRowState extends ConsumerState<_TrashRow> {
           await ref
               .read(trashViewModelProvider.notifier)
               .restore(entry, targetContainerId: target);
+          _restored = true;
           return;
         } on HiwiskiFailure catch (failure) {
           if (gone ||

@@ -263,6 +263,7 @@
   "errorIdentityInvitationNotFound": "Dieser Code ist abgelaufen oder schon benutzt.",
   "errorIdentityDeviceNotFound": "Dieses Gerät gibt es nicht mehr.",
   "errorIdentityGroupDefault": "Jedes neue Mitglied kommt in diese Gruppe, deshalb bleibt sie.",
+  "errorTrashItemNotFound": "Das ist nicht mehr im Papierkorb — inzwischen wiederhergestellt oder endgültig gelöscht.",
   "errorSetupAlreadyCompleted": "Dieser Server ist schon eingerichtet.",
   "errorSetupTimezoneInvalid": "Unbekannte Zeitzone.",
   "errorSetupCodeInvalid": "Der Einrichtungscode stimmt nicht. Nimm den vom letzten Start des Servers.",

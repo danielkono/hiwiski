@@ -210,6 +210,12 @@ docs/releasing.md).
   discarded, were gone from the list but stayed on the device — a pinboard element an
   older server refused stayed on the pinboard, seen only there. A new item discarded
   is now removed, and a change discarded makes way for what the server has.
+- **A double click acts once.** In the browser with the accessibility on — as with a
+  screen reader — a double click on a dialog's button ran it twice: a calendar, a
+  list or a page was created twice, and the second close left the app blank. A
+  double tap on *Restore* in the trash restored twice and showed a raw code, and one
+  on a new category said the category existed already. The second click now goes
+  nowhere, and the two codes read as sentences.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

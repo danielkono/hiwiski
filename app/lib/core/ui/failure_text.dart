@@ -73,6 +73,8 @@ String failureTextForCode(
       l.errorIdentityInvitationNotFound,
     FailureCodes.identityDeviceNotFound => l.errorIdentityDeviceNotFound,
     FailureCodes.identityGroupDefault => l.errorIdentityGroupDefault,
+    FailureCodes.trashItemNotFound => l.errorTrashItemNotFound,
+    FailureCodes.syncEntityNotFound => l.stateGone,
     FailureCodes.setupAlreadyCompleted => l.errorSetupAlreadyCompleted,
     FailureCodes.setupTimezoneInvalid => l.errorSetupTimezoneInvalid,
     FailureCodes.setupCodeInvalid => l.errorSetupCodeInvalid,
