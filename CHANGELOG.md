@@ -324,6 +324,9 @@ docs/releasing.md).
   *Upgrade notes:* from Android 14 on, members allow this themselves, under
   **Alarms & reminders** in the phone's settings for Hiwiski. Until then reminders
   come as before.
+- **Something brought back from the trash reads "restored" in its history.** It read
+  "opened again, changed: Amount, Assigned, Column, Text, Due …", every field of the
+  item, although nobody had changed any of them.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
