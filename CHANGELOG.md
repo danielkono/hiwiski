@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **"My devices" shows when each device last synced as it is now.** The list was
+  fetched once per sign-in and kept, so the device in use read "Synced · 3 hours
+  ago" while it synced every few seconds. It is now fetched each time it is opened
+  and after every sync.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

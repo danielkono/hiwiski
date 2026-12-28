@@ -13,7 +13,17 @@ class DeviceRepository {
     keep: true,
   );
 
-  Stream<List<Device>> watchDevices() => _devices.watch('');
+  /// The list while it is shown — the one from last time at once, offline too, and
+  /// fetched anew each time it is shown. Kept for the session and never asked
+  /// again, it said "synced 3 hours ago" for the device in use, and for every other
+  /// device what was true when the list was first opened.
+  Stream<List<Device>> watchDevices() {
+    _devices.refresh();
+    return _devices.watch('');
+  }
+
+  /// After every sync: the devices' last contact and waiting changes have moved on.
+  void refresh() => _devices.refresh();
 
   Future<List<Device>> devices() async =>
       (await HiwiskiApi.run(() => _api.devices.listDevices())).devices;
