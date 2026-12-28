@@ -126,7 +126,9 @@ class _Paragraphs {
   /// The room between two blocks, as a page leaves it.
   double get _gap => sheet.blockSpacing ?? HiwiskiMetrics.space8;
 
-  /// Soft line breaks inside a paragraph join its lines, as in Markdown.
+  /// A line break inside a paragraph, with the spaces around it. It stays a line
+  /// break, as on a page ([LinkedMarkdown]) and in the field the note was written in;
+  /// Markdown would join the lines with a space.
   static final _softBreak = RegExp(r' ?\n *');
 
   /// The line break a code block ends with: no empty line after it.
@@ -354,7 +356,10 @@ class _Paragraphs {
 
   Iterable<InlineSpan> _span(md.Node node, TextStyle style) sync* {
     if (node is md.Text) {
-      yield TextSpan(text: node.text.replaceAll(_softBreak, ' '), style: style);
+      yield TextSpan(
+        text: node.text.replaceAll(_softBreak, '\n'),
+        style: style,
+      );
       return;
     }
     if (node is! md.Element) return;

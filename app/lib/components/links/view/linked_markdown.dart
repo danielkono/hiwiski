@@ -77,6 +77,10 @@ class LinkedMarkdown extends ConsumerWidget {
       // any linked item parsed the page again and cleared a selection in progress.
       key: ValueKey(shownTargetsOf(index, data)),
       data: data,
+      // A line break typed inside a paragraph stays one, as the field it was written
+      // in shows it. Markdown joins such lines with a space: lines typed one under
+      // the other ran together into one paragraph once saved.
+      softLineBreak: true,
       styleSheet: total == 0 ? styleSheet : _withTaskColumn(context),
       checkboxBuilder: onToggleTask == null || total == 0
           ? null
