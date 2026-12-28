@@ -272,11 +272,24 @@ class WikiSyncTypes {
             /**
              * A pinboard's elements and connections come back with their page. They have
              * no entry of their own in the trash, and the page came back empty without
-             * them. Subpages do have one each and are restored on their own.
+             * them.
+             *
+             * <p>So do the subpages deleted with it, each in turn with its own: a folder
+             * restored from the trash came back alone, and its sixty subpages had to be
+             * restored one by one. A subpage deleted on its own before the folder stays
+             * in the trash -- it went by itself, and it comes back the same way.
              */
             @Override
             public List<Ref> alsoRestored(UUID entityId, java.time.OffsetDateTime deletedAt) {
-                return pinboards.deletedWith(entityId, deletedAt);
+                var subpages = db.select(WIKI_PAGE.ID)
+                        .from(WIKI_PAGE)
+                        .where(WIKI_PAGE.PARENT_ID.eq(entityId))
+                        .and(WIKI_PAGE.DELETED_AT.ge(deletedAt))
+                        .fetch(WIKI_PAGE.ID)
+                        .stream()
+                        .map(id -> new Ref(PAGE_TYPE, id));
+                return java.util.stream.Stream.concat(subpages, pinboards.deletedWith(entityId, deletedAt).stream())
+                        .toList();
             }
         };
     }
