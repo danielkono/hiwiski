@@ -233,7 +233,11 @@ class _WikiTreeState extends State<WikiTree> {
     final rows = _visible(widget.nodes, 0);
     final onDrop = widget.onDrop;
     return ListView(
-      padding: const .symmetric(vertical: HiwiskiMetrics.space8),
+      // Room at the end: the "New page" button stands over the tree's foot.
+      padding: const .only(
+        top: HiwiskiMetrics.space8,
+        bottom: HiwiskiMetrics.fabClearance,
+      ),
       children: [
         for (final _Shown(:node, :depth) in rows)
           Builder(

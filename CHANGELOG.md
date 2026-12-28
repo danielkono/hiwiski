@@ -269,6 +269,11 @@ docs/releasing.md).
   versions before its creation had reached it, and each "not found" was logged as
   an error — the largest group of errors in every log. The app now waits for the
   next sync before asking.
+- **"New page" no longer covers the open page.** On a tablet or a computer the
+  wiki's floating button stood over the page beside the tree: over its info
+  column, the comment field's Send button, a recipe's "Add to shopping list".
+  With a page open it now stands at the foot of the tree, and the tree's last
+  pages scroll clear of it.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
