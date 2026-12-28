@@ -176,3 +176,68 @@ Agenda:
         $ref: '../components/errors.yaml#/responses/BadRequest'
       '401':
         $ref: '../components/errors.yaml#/responses/Unauthorized'
+
+CalendarLinks:
+  get:
+    tags: [calendar]
+    operationId: listCalendarLinks
+    summary: The other members' calendar links that publish this calendar
+    description: |
+      For the calendar's owner: whose calendar links (ICS addresses) take this calendar
+      along, while its owner lets members publish it (`publishable`). The owner's own
+      links are not listed -- they are among the owner's synced feeds. A calendar the
+      reader does not see answers like a missing one; one they see but do not own is
+      refused.
+    parameters:
+      - name: calendarId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '200':
+        description: The links, newest first
+        content:
+          application/json:
+            schema:
+              $ref: '../components/calendar.yaml#/CalendarLinks'
+      '401':
+        $ref: '../components/errors.yaml#/responses/Unauthorized'
+      '403':
+        $ref: '../components/errors.yaml#/responses/Forbidden'
+      '404':
+        $ref: '../components/errors.yaml#/responses/NotFound'
+
+CalendarLink:
+  delete:
+    tags: [calendar]
+    operationId: removeCalendarFromLink
+    summary: Take this calendar out of another member's calendar link
+    description: |
+      For the calendar's owner: the link stops carrying this calendar at once, and its
+      maker's devices learn of it with the next sync. The link itself stays, with
+      whatever else it publishes. A link that does not carry the calendar answers like a
+      missing one.
+    parameters:
+      - name: calendarId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: feedId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '204':
+        description: Taken out
+      '401':
+        $ref: '../components/errors.yaml#/responses/Unauthorized'
+      '403':
+        $ref: '../components/errors.yaml#/responses/Forbidden'
+      '404':
+        $ref: '../components/errors.yaml#/responses/NotFound'

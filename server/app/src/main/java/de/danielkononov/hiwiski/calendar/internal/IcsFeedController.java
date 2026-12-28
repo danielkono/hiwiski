@@ -84,9 +84,14 @@ class IcsFeedController {
                         .where(EVENT.CALENDAR_ID.in(calendars))
                         .and(EVENT.DELETED_AT.isNull())
                         .and(CALENDAR.DELETED_AT.isNull())
-                        // The link's owner shares their own calendars -- the selection on
-                        // creation is the share check.
-                        .and(CALENDAR.OWNER_ID.eq(feed.getOwnerId()))
+                        // The link's owner shares their own calendars, and those of others
+                        // whose owner lets members publish them -- while the link's owner
+                        // sees them. Revoked, or the share gone, the calendar is left out at
+                        // once.
+                        .and(CALENDAR.OWNER_ID.eq(feed.getOwnerId())
+                                .or(CALENDAR.PUBLISHABLE.isTrue()
+                                        .and(visibility.itemVisibleTo(
+                                                feed.getOwnerId(), CalendarSyncTypes.CALENDAR_TYPE, CALENDAR.ID))))
                         // And per event: an event someone gave a share of its own that
                         // leaves the owner out is not theirs to publish.
                         .and(visibility.itemVisibleTo(feed.getOwnerId(), CalendarSyncTypes.EVENT_TYPE, EVENT.ID))

@@ -4,6 +4,13 @@ import 'package:flutter/widgets.dart';
 abstract final class CalendarKeys {
   static const calendarDefaultReminder = ValueKey('calendar-default-reminder');
   static const calendarName = ValueKey('calendar-name');
+  static const calendarPublishable = ValueKey('calendar-publishable');
+  static const _publishedRemove = 'calendar-published-remove-';
+  static ValueKey<String> publishedRemove(String feedId) =>
+      .new('$_publishedRemove$feedId');
+  static const _feedChoice = 'calendar-feed-choice-';
+  static ValueKey<String> feedChoice(String calendarId) =>
+      .new('$_feedChoice$calendarId');
   static const calendarPinnedStrip = ValueKey('calendar-pinned-strip');
   static const eventLocation = ValueKey('event-location');
   static const eventNote = ValueKey('event-note');

@@ -48,6 +48,13 @@ typedef ManagedCalendar = ({
   bool deletable,
 });
 
+/// A calendar as "Create link" offers it: chosen freely, or greyed out because only
+/// its owner may publish it — [onlyBy] names them (`''` when the family list does not).
+typedef FeedChoice = ({Calendar calendar, String? onlyBy});
+
+/// Another member's calendar link that publishes a calendar of the reader's.
+typedef PublishingLink = ({String feedId, String name, String madeBy});
+
 /// "Manage calendars": the family's calendars, the subscriptions, the
 /// ICS links, how the calendar shows all-day events.
 @immutable
@@ -57,6 +64,11 @@ class const ManageCalendarsState({
 
   /// Every calendar, the subscribed ones included.
   required final List<Calendar> all,
+
+  /// Every calendar as "Create link" offers it. A link serves the calendars of its
+  /// maker, and those of others whose owner lets members publish them; offered
+  /// anyway, such a calendar delivered nothing, without a word.
+  final List<FeedChoice> feedChoices = const [],
   required final List<CalendarSubscription> subscriptions,
 
   /// The ids of the subscriptions the reader may remove: their own, or one in a
@@ -85,6 +97,10 @@ Stream<List<CalendarSubscription>> _subscriptions(Ref ref) =>
 Stream<List<CalendarFeed>> _feeds(Ref ref) =>
     ref.watch(calendarRepositoryProvider).watchFeeds();
 
+@riverpod
+Stream<List<Member>> _members(Ref ref) =>
+    ref.watch(familyRepositoryProvider).watchMembers();
+
 /// The share sheet of a calendar someone else owns: what the member may do there.
 @riverpod
 Stream<ShareSheet> _shares(Ref ref, String calendarId) => ref
@@ -108,6 +124,12 @@ class ManageCalendarsViewModel extends _$ManageCalendarsViewModel {
     final all = await calendars;
     final feeds = await feedList;
     final subscribed = await subscriptions;
+    // Names only: not waited for — offline the family list may never come.
+    final names = {
+      for (final member
+          in ref.watch(_membersProvider).value ?? const <Member>[])
+        member.id: member.displayName,
+    };
     return ManageCalendarsState(
       hasServer: ref.watch(sessionProvider.select((s) => s.hasServer)),
       calendars: [
@@ -132,6 +154,15 @@ class ManageCalendarsViewModel extends _$ManageCalendarsViewModel {
             ),
       ],
       all: all,
+      feedChoices: [
+        for (final calendar in all)
+          (
+            calendar: calendar,
+            onlyBy: ownsItem(calendar.ownerId, me) || calendar.publishable
+                ? null
+                : names[calendar.ownerId] ?? '',
+          ),
+      ],
       subscriptions: subscribed,
       removableSubscriptions: {
         for (final subscription in subscribed)
@@ -184,6 +215,7 @@ class ManageCalendarsViewModel extends _$ManageCalendarsViewModel {
     String? colorToken,
     List<String>? tags,
     Change<int?>? defaultReminderMinutes,
+    bool? publishable,
   }) => ref
       .read(calendarRepositoryProvider)
       .updateCalendar(
@@ -192,6 +224,7 @@ class ManageCalendarsViewModel extends _$ManageCalendarsViewModel {
         colorToken: colorToken,
         tags: tags,
         defaultReminderMinutes: defaultReminderMinutes,
+        publishable: publishable,
       );
 
   @command
@@ -255,4 +288,36 @@ class CalendarPreviewViewModel extends _$CalendarPreviewViewModel {
   Future<SubscriptionPreview> build({String? url, String? ics}) => ref
       .watch(calendarRepositoryProvider)
       .previewSubscription(url: url, ics: ics);
+}
+
+/// For a calendar's owner: the other members' links that publish it, and taking it
+/// out of one. From the server — the links are their makers' and synced to them only.
+@riverpod
+class CalendarLinksViewModel extends _$CalendarLinksViewModel {
+  @override
+  Future<List<PublishingLink>> build(String calendarId) async {
+    final members = ref.watch(_membersProvider.future);
+    final links = await ref
+        .watch(calendarRepositoryProvider)
+        .calendarLinks(calendarId);
+    final names = {
+      for (final member in await members) member.id: member.displayName,
+    };
+    return [
+      for (final link in links)
+        (
+          feedId: link.feedId,
+          name: link.name,
+          madeBy: names[link.ownerId] ?? '',
+        ),
+    ];
+  }
+
+  /// Takes the calendar out of [feedId]; the list is asked for again.
+  Future<void> remove(String feedId) async {
+    await ref
+        .read(calendarRepositoryProvider)
+        .removeCalendarFromLink(calendarId: calendarId, feedId: feedId);
+    ref.invalidateSelf();
+  }
 }

@@ -262,6 +262,10 @@ class Calendars extends Table with SyncedItem {
   /// Minutes before the start, for every event without a reminder of its own — applied
   /// when scheduling and showing, never copied onto the events. `null`: no default.
   IntColumn get defaultReminderMinutes => integer().nullable()();
+
+  /// Whether members who see it may put it into a calendar link of their own — set by
+  /// its owner only.
+  BoolColumn get publishable => boolean().withDefault(const Constant(false))();
 }
 
 /// An event — with **three time forms side by side**, not in one shared column.

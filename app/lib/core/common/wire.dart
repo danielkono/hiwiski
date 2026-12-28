@@ -96,6 +96,7 @@ abstract final class WireFields {
   static const attendees = 'attendees';
   static const reminderMinutes = 'reminderMinutes';
   static const defaultReminderMinutes = 'defaultReminderMinutes';
+  static const publishable = 'publishable';
   static const url = 'url';
   static const targetKind = 'targetKind';
   static const targetListId = 'targetListId';
