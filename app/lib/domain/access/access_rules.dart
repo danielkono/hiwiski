@@ -59,3 +59,55 @@ ShareReach reachOf(ShareSheet sheet) {
   if (others.any((entry) => entry.subjectType == .group)) return .group;
   return others.isEmpty ? .private : .people;
 }
+
+/// Who would come to see a page moved under a new parent, by the sheets of both —
+/// `null` when that cannot be told.
+///
+/// A page with a share of its own keeps it and inherits nothing: moved, it is seen as
+/// before. One without takes on its new parent's: whoever sees the parent — its owner
+/// included — sees the page then too. A private diary moved under the family's page
+/// was shown to the family without a word.
+///
+/// Without the page's sheet — offline, or still being created here — only a parent
+/// that nobody but [me] sees tells for sure that nobody gains.
+List<ShareEntry>? gainedByMove({
+  required ShareSheet? page,
+  required ShareSheet? parent,
+  required String? me,
+}) {
+  if (page != null && page.entries.any((entry) => entry.source == .direct)) {
+    return const [];
+  }
+  if (parent == null) return null;
+  final others = [
+    for (final entry in parent.entries)
+      if (!(entry.subjectType == .member && entry.subjectId == me)) entry,
+  ];
+  if (page == null) return others.isEmpty ? const [] : null;
+  bool seen(ShareEntry entry) => page.entries.any(
+    (now) =>
+        now.subjectType == entry.subjectType &&
+        now.subjectId == entry.subjectId,
+  );
+  return [
+    for (final entry in others)
+      if (!seen(entry)) entry,
+  ];
+}
+
+/// The names of [entries] — `null` when one of them has none here: better a question
+/// without names than one that leaves someone out.
+List<String>? namesOf(
+  List<ShareEntry> entries, {
+  required Map<String, String> members,
+  required Map<String, String> groups,
+}) {
+  final names = [
+    for (final entry in entries)
+      ?switch (entry.subjectType) {
+        .group => groups[entry.subjectId],
+        _ => members[entry.subjectId],
+      },
+  ];
+  return names.length == entries.length ? names : null;
+}

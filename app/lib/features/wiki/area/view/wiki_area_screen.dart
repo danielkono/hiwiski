@@ -27,6 +27,7 @@ import '../../../../domain/wiki/page_moves.dart';
 import '../../page/view/page_kind.dart';
 import '../../page/view/page_screen.dart';
 import '../../recipe_import/view/recipe_import_sheet.dart';
+import '../../view/move_question.dart';
 import '../../view/wiki_keys.dart';
 import '../wiki_area_view_model.dart';
 import 'wiki_tree.dart';
@@ -166,16 +167,30 @@ class _WikiAreaScreenState extends ConsumerState<WikiAreaScreen> {
     }
   }
 
-  /// A page dropped in the tree; a drop the member's level does not allow says so.
+  /// A page dropped in the tree; a drop the member's level does not allow says so,
+  /// and one that would show the page to someone new asks first.
   Future<void> _drop(String id, String targetId, DropZone zone) async {
     final messenger = ScaffoldMessenger.of(context);
     final notAllowed = L.of(context).wikiMoveNotAllowed;
-    final outcome = await dropPageMutation.run(
+    Future<DropResult> drop({bool shown = false}) => dropPageMutation.run(
       ref,
-      (tsx) =>
-          tsx.get(wikiAreaViewModelProvider.notifier).drop(id, targetId, zone),
+      (tsx) => tsx
+          .get(wikiAreaViewModelProvider.notifier)
+          .drop(id, targetId, zone, shown: shown),
     );
-    if (outcome == .notAllowed) {
+    DropResult result = await drop();
+    if (result case (outcome: DropOutcome.wouldShow, viewers: final viewers?)) {
+      final page = ref.read(wikiAreaViewModelProvider).value?.pageById(id);
+      if (!mounted) return;
+      final agreed = await confirmMoveShows(
+        context,
+        page: page?.title ?? '',
+        viewers: viewers,
+      );
+      if (!agreed || !mounted) return;
+      result = await drop(shown: true);
+    }
+    if (result.outcome == .notAllowed) {
       messenger.showSnackBar(SnackBar(content: Text(notAllowed)));
     }
   }

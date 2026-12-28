@@ -1,8 +1,22 @@
+import 'package:meta/meta.dart';
+
 import 'wiki_models.dart';
 import 'wiki_page.dart';
 
 /// Where a page dropped on another row of the tree lands: before it, inside it as its last subpage, or after it.
 enum DropZone { before, inside, after }
+
+/// Who a move would show a page to that does not see it now — the move waits for the
+/// member's answer. A private page moved under a shared one takes on its sharing, and
+/// a diary was shown to the family without a word.
+@immutable
+final class const NewViewers({
+  /// The title of the page it would go under.
+  required final String under,
+
+  /// Who would see it, by name; `null` when that cannot be told — a sheet not known.
+  required final List<String>? names,
+});
 
 /// The distance between two sibling positions after a renumbering.
 const pagePositionStep = 1024;

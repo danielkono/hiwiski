@@ -833,6 +833,13 @@
   "wikiDeleteBody": "The page and all its subpages go to the trash.",
   "wikiMoveTo": "Where to?",
   "wikiMoveRoot": "Top level",
+  "wikiMoveShowsTitle": "Show “{page}” to more people?",
+  "@wikiMoveShowsTitle": {"placeholders": {"page": {"type": "String"}}},
+  "wikiMoveShowsBody": "Under “{parent}” it takes on that page's sharing: {names} will see it as well.",
+  "@wikiMoveShowsBody": {"placeholders": {"parent": {"type": "String"}, "names": {"type": "String"}}},
+  "wikiMoveShowsBodyUnknown": "Under “{parent}” it takes on that page's sharing: whoever sees “{parent}” will see it as well.",
+  "@wikiMoveShowsBodyUnknown": {"placeholders": {"parent": {"type": "String"}}},
+  "wikiMoveShowsConfirm": "Move",
   "wikiComments": "Comments · {count}",
   "@wikiComments": {
     "placeholders": {

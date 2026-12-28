@@ -325,6 +325,8 @@ who sees the item already. So *write* cannot share.
 
 **A share of its own replaces the inherited one**, for the item and everything below it.
 A page without its own shares that moves to another branch takes on that branch's.
+The app asks before such a move shows the page to anyone who does not see it yet, and
+names them (`app/lib/features/wiki/new_viewers.dart`).
 
 ### `effective_access`
 
