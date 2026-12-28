@@ -308,6 +308,10 @@ docs/releasing.md).
   Members who may only check off can tick off a series too. Tasks ticked off before
   this update are still done: untick them once, and they are due on their first open
   date.
+- **A refused item is listed and counted once.** An entry added, ticked and
+  unticked offline, then refused, stood three times under the same name in the
+  list of changes that could not be applied, and the banner counted it three
+  times. Both now go by item.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

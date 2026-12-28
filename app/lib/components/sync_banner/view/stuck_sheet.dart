@@ -102,7 +102,7 @@ class _StuckList extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: HiwiskiMetrics.space16),
-        for (final entry in stuck)
+        for (final entry in stuckByItem(stuck))
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(

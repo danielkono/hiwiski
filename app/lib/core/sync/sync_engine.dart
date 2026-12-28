@@ -1282,7 +1282,12 @@ class SyncEngine implements SyncTrigger {
             ))
             .get();
     final conflicts = await _db.select(_db.conflicts).get();
-    state = state.copyWith(stuck: stuck.length, conflicts: conflicts.length);
+    // Items, not mutations: a task added, ticked and unticked offline was refused
+    // three times and counted three times — as the list counts it ([stuckByItem]).
+    final items = {
+      for (final entry in stuck) (entry.entityType, entry.entityId),
+    };
+    state = state.copyWith(stuck: items.length, conflicts: conflicts.length);
   }
 }
 

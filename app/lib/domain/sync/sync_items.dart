@@ -124,6 +124,50 @@ class OutboxChange {
   ]);
 }
 
+/// The stuck changes one per item, in the order the items first appear.
+///
+/// A task added, ticked and unticked offline, then refused, stood in the list three
+/// times under the same name. The one shown is the item's latest change, carrying
+/// the fields of all of them as they were merged, its latest name and reason.
+List<OutboxChange> stuckByItem(List<OutboxChange> changes) {
+  final byItem = <(String, String), List<OutboxChange>>{};
+  for (final change in changes) {
+    byItem
+        .putIfAbsent((change.entityType, change.entityId), () => [])
+        .add(change);
+  }
+  return [
+    for (final item in byItem.values)
+      ...switch (item) {
+        [final first, ..., final last] => [_merged(item, first, last)],
+        _ => item,
+      },
+  ];
+}
+
+OutboxChange _merged(
+  List<OutboxChange> item,
+  OutboxChange first,
+  OutboxChange last,
+) => .new(
+  mutationId: last.mutationId,
+  entityType: last.entityType,
+  entityId: last.entityId,
+  containerType: last.containerType,
+  containerId: last.containerId,
+  op: last.op,
+  fields: jsonEncode({
+    for (final change in item) ...decodeChangeFields(change.fields),
+  }),
+  baseVersion: first.baseVersion,
+  dependsOn: first.dependsOn,
+  state: last.state,
+  errorCode: item.map((change) => change.errorCode).nonNulls.lastOrNull,
+  attempts: last.attempts,
+  createdAt: first.createdAt,
+  label: item.map((change) => change.label).nonNulls.lastOrNull,
+);
+
 /// What sits in `fields` of a stuck change — for the list of rejected changes.
 Map<String, dynamic> decodeChangeFields(String json) =>
     jsonDecode(json) as Map<String, dynamic>;
