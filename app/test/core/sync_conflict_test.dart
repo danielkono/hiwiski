@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:hiwiski/core/api/generated/export.dart';
 import 'package:hiwiski/core/db/hiwiski_database.dart';
+import 'package:hiwiski/core/sync/sync_engine.dart';
 import 'package:hiwiski/app/data_providers.dart';
 import 'package:hiwiski/core/storage/local_settings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -86,6 +87,43 @@ void main() {
           ),
         );
   }
+
+  test('the same value on both sides is no conflict to show', () async {
+    await container
+        .read(wikiRepositoryProvider)
+        .updatePage(await page(), title: 'Router setup', content: 'Mine');
+    final entry = (await db.select(db.outboxEntries).get()).single;
+
+    // An older server reports both fields; the other device chose the same title.
+    await container
+        .read(syncEngineProvider)
+        .applyResult(
+          MutationResult(
+            mutationId: entry.mutationId,
+            status: .conflict,
+            entityId: 'page',
+            version: 5,
+            conflictFields: const ['title', 'content'],
+            serverFields: const {'title': 'Router setup', 'content': 'Theirs'},
+          ),
+        );
+
+    final conflicts = await db.select(db.conflicts).get();
+    expect(
+      conflicts.map((conflict) => conflict.field),
+      orderedEquals(['content']),
+    );
+  });
+
+  test('values compare as JSON: a number by its value, a map in any order', () {
+    expect(SyncEngine.sameWireValue(4096, 4096.0), isTrue);
+    expect(
+      SyncEngine.sameWireValue({'x': 0, 'y': 1}, {'y': 1.0, 'x': 0}),
+      isTrue,
+    );
+    expect(SyncEngine.sameWireValue(['a', 'b'], ['b', 'a']), isFalse);
+    expect(SyncEngine.sameWireValue('DONE', 'OPEN'), isFalse);
+  });
 
   test('after a conflict the server state is stored locally', () async {
     await conflictOnContent();
