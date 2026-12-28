@@ -113,6 +113,62 @@ void main() {
     },
   );
 
+  // A task brought back before its list was refused as not allowed — the server had
+  // no list to put it in — and let go then, it was gone.
+  test('one brought back alone brings what it lies in along', () async {
+    await list('l2', 'Baumarkt', 2);
+    await todo('t2', 'Schrauben', 1, list: 'l2');
+    await todo('t4', 'Dübel', 1, list: 'l2');
+    await restoreWith(() async {});
+
+    await left.restore(keys: {(EntityTypes.todo, 't2')});
+
+    final queued = await Outbox(db).pending(limit: 10);
+    expect([for (final entry in queued) entry.entityId], equals(['l2', 't2']));
+    expect(queued.last.dependsOn, equals(queued.first.mutationId));
+    expect(
+      [for (final row in await left.watch().first) row.entityId],
+      equals(['t4']),
+      reason: 'the rest of the list still waits',
+    );
+  });
+
+  test('a list deleted here is not brought back for a task in it', () async {
+    await list('l2', 'Baumarkt', 2);
+    await todo('t2', 'Schrauben', 1, list: 'l2');
+    await const TodoListCodec().markDeleted(db, 'l2', 3);
+    await restoreWith(() => list('l2', 'Baumarkt', 1));
+
+    await left.restore(keys: {(EntityTypes.todo, 't2')});
+
+    final queued = await Outbox(db).pending(limit: 10);
+    expect([for (final entry in queued) entry.entityId], equals(['t2']));
+  });
+
+  test('each says what it lies in', () async {
+    await list('l1', 'Wocheneinkauf', 3);
+    await todo('t1', 'Obst', 5);
+    await list('l2', 'Baumarkt', 2);
+    await todo('t2', 'Schrauben', 1, list: 'l2');
+    await restoreWith(() async {
+      await list('l1', 'Wocheneinkauf', 3);
+      await todo('t1', 'Obst', 4);
+    });
+
+    final rows = await left.watch().first;
+    expect(
+      await left.placesOf(rows),
+      equals({'t1': 'Wocheneinkauf', 't2': 'Baumarkt'}),
+      reason: 'from the device, or from the copy left behind with it',
+    );
+    final screws = SyncRepository.leftBehindOf(
+      rows.firstWhere((row) => row.entityId == 't2'),
+      place: 'Baumarkt',
+    );
+    expect(screws.ownerId, equals('anna'));
+    expect(screws.place, equals('Baumarkt'));
+  });
+
   test('a deletion the restore undid is done again', () async {
     await todo('t1', 'Alt', 3);
     await const TodoCodec().markDeleted(db, 't1', 4);

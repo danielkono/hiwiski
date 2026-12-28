@@ -161,6 +161,12 @@ docs/releasing.md).
 
 ### Fixed
 
+- **What a restore left on a phone can be told apart and found.** After a backup was
+  restored, *Only on this device* listed up to two hundred bare names. Each entry now
+  says what it is, where it lies and whose it is; the member's own come first, and a
+  long list can be searched. Bringing back a task whose list was left behind too now
+  brings the list along: brought back alone, the task was refused, and let go then,
+  it was gone.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
