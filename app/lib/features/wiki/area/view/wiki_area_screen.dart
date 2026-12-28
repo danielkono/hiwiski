@@ -274,6 +274,23 @@ class _WikiAreaScreenState extends ConsumerState<WikiAreaScreen> {
     // On the phone a page is a screen of its own, and the filter bar steps aside.
     final pageOpen = compact && selected != null;
 
+    // Beside an open page the button stands in the tree's column, which it adds
+    // to. At the window's bottom right it lay over the page: its info column, the
+    // comment field's buttons, a recipe's "Add to shopping list". Put away with the
+    // tree, it leaves the page the room, as on the phone.
+    final besidePage = !compact && selected != null;
+    Widget newPage() => ListenableBuilder(
+      listenable: _pageActions,
+      builder: (context, _) => _pageActions.editing
+          ? const SizedBox.shrink()
+          : FloatingActionButton.extended(
+              key: WikiKeys.newPage,
+              onPressed: () => _create(null, PageKinds.page),
+              icon: const Icon(HiwiskiSymbols.add),
+              label: Text(l.wikiNewPage),
+            ),
+    );
+
     // The open page's own header: title, number, the pages above it as links, and
     // "Edit" — as a list has it. On the phone it is the screen's header; beside the
     // tree it stands under the area's, which keeps saying "Wiki" as the tasks' area
@@ -356,11 +373,25 @@ class _WikiAreaScreenState extends ConsumerState<WikiAreaScreen> {
                     ),
                   ),
                   Expanded(
-                    child: Padding(
-                      padding: const .only(
-                        left: HiwiskiMetrics.space32 - HiwiskiMetrics.space4,
-                      ),
-                      child: tree_,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: Padding(
+                            padding: const .only(
+                              left:
+                                  HiwiskiMetrics.space32 -
+                                  HiwiskiMetrics.space4,
+                            ),
+                            child: tree_,
+                          ),
+                        ),
+                        if (besidePage)
+                          PositionedDirectional(
+                            end: HiwiskiMetrics.space8,
+                            bottom: HiwiskiMetrics.space16,
+                            child: newPage(),
+                          ),
+                      ],
                     ),
                   ),
                 ],
@@ -443,17 +474,9 @@ class _WikiAreaScreenState extends ConsumerState<WikiAreaScreen> {
       // it. If the slot itself were filled or emptied, the Scaffold would scale the
       // button in or out, and also rotate it, because it cannot tell that the widget
       // in the slot is a labelled button.
-      floatingActionButton: ListenableBuilder(
-        listenable: _pageActions,
-        builder: (context, _) => state.empty || pageOpen || _pageActions.editing
-            ? const SizedBox.shrink()
-            : FloatingActionButton.extended(
-                key: WikiKeys.newPage,
-                onPressed: () => _create(null, PageKinds.page),
-                icon: const Icon(HiwiskiSymbols.add),
-                label: Text(l.wikiNewPage),
-              ),
-      ),
+      floatingActionButton: state.empty || pageOpen || besidePage
+          ? const SizedBox.shrink()
+          : newPage(),
     );
   }
 }

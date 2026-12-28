@@ -88,4 +88,59 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(Duration.zero);
   });
+
+  // At the window's bottom right, beside the tree, the button lay over the page:
+  // its info column, the comment field's buttons, a recipe's "Add to shopping list".
+  testWidgets('beside an open page the button stands over the tree', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final settings = await LocalSettings.open();
+    final db = HiwiskiDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      retry: noRetry,
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        localSettingsProvider.overrideWithValue(settings),
+        deviceTimeZoneProvider.overrideWithValue('Europe/Berlin'),
+        sessionAt(signedInAnna),
+      ],
+    );
+    addTearDown(container.dispose);
+    final id = await tester.runAsync(
+      () => container
+          .read(wikiRepositoryProvider)
+          .createPage(title: 'Packing list'),
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: HiwiskiTheme.light(),
+          localizationsDelegates: L.localizationsDelegates,
+          supportedLocales: L.supportedLocales,
+          locale: const Locale('en'),
+          home: WikiAreaScreen(initialPageId: id),
+        ),
+      ),
+    );
+    final button = find.byKey(WikiKeys.newPage);
+    for (int i = 0; i < 100 && button.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+    expect(button, findsOneWidget);
+    final divider = tester.getRect(find.byType(VerticalDivider).first);
+    expect(tester.getRect(button).right, lessThan(divider.left));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
 }
