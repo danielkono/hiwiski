@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -8,6 +10,7 @@ import 'package:intl/intl.dart';
 import '../../../core/api/generated/export.dart' hide Mutation;
 import '../../../core/api/hiwiski_failure.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
+import '../../../core/routing/routes.dart';
 import '../../../core/theme/hiwiski_metrics.dart';
 import '../../../core/theme/hiwiski_symbols.dart';
 import '../../../core/theme/hiwiski_tokens.dart';
@@ -425,7 +428,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       onBack: switch ((_way, _step, fromLocal)) {
         (.choose, _, true) =>
           () => ref.read(setupViewModelProvider.notifier).backToLocal(),
-        (.choose, _, false) => null,
+        // Back to the address — in the browser the server is the page itself.
+        (.choose, _, false) =>
+          kIsWeb ? null : () => const ServerAddressRoute().go(context),
         // Restoring: there is no way back from it.
         (.restore, final step, _) when step == _restoreSteps - 1 => null,
         (_, 0, _) => () => setState(() {

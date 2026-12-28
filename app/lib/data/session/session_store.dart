@@ -475,18 +475,33 @@ class SessionStore extends Store<SessionState> {
   /// under the same id, and everything that names it stays valid.
   Future<void> runSetup(SetupRequest request) async {
     final local = connectingFromLocal ? _repository.localMember : null;
-    await _adopt(
-      () => _repository.runSetup(
-        local == null
-            ? request
-            : request.copyWith(admin: request.admin.copyWith(id: local.id)),
+    await _beforeSetUp(
+      () => _adopt(
+        () => _repository.runSetup(
+          local == null
+              ? request
+              : request.copyWith(admin: request.admin.copyWith(id: local.id)),
+        ),
       ),
     );
   }
 
+  /// A wizard's call on a server someone else set up meanwhile, from another
+  /// device: the handshake is asked again, and the app goes on to the sign-in. The
+  /// wizard stayed open with no way back, and running it to the end only said the
+  /// server was set up already.
+  Future<T> _beforeSetUp<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on HiwiskiFailure catch (failure) {
+      if (failure.code == FailureCodes.setupAlreadyCompleted) await refresh();
+      rethrow;
+    }
+  }
+
   /// The setup code alone, before the wizard's steps.
   Future<void> checkSetupCode(String setupCode) =>
-      _repository.checkSetupCode(setupCode);
+      _beforeSetUp(() => _repository.checkSetupCode(setupCode));
 
   /// Restoring an archive in place of the setup. Nobody is signed in by it: the
   /// members come from the archive, and the handshake after leads to the sign-in.
@@ -495,25 +510,31 @@ class SessionStore extends Store<SessionState> {
     Stream<List<int>> bytes,
     int length, {
     void Function(double done)? onProgress,
-  }) => _repository.uploadSetupBackup(
-    setupCode,
-    bytes,
-    length,
-    onProgress: onProgress,
+  }) => _beforeSetUp(
+    () => _repository.uploadSetupBackup(
+      setupCode,
+      bytes,
+      length,
+      onProgress: onProgress,
+    ),
   );
 
   Future<BackupPreview> inspectSetupBackup(
     String? setupCode,
     String id,
     String password,
-  ) => _repository.inspectSetupBackup(setupCode, id, password);
+  ) => _beforeSetUp(
+    () => _repository.inspectSetupBackup(setupCode, id, password),
+  );
 
   Future<void> restoreSetupBackup(
     String? setupCode,
     String id,
     String password,
   ) async {
-    await _repository.restoreSetupBackup(setupCode, id, password);
+    await _beforeSetUp(
+      () => _repository.restoreSetupBackup(setupCode, id, password),
+    );
     await refresh();
   }
 

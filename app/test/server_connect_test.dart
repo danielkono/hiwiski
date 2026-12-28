@@ -96,6 +96,17 @@ void main() {
     expect(at(), equals(const SetupRoute().location));
   });
 
+  // A server found not set up may be the wrong one: the wizard had no way back.
+  testWidgets('from the wizard, back leads to the address', (tester) async {
+    final at = await start(tester, _Server(setUp: false));
+    await connect(tester);
+
+    await tester.tap(find.byTooltip('Back'));
+    await settle(tester);
+
+    expect(at(), equals(const ServerAddressRoute().location));
+  });
+
   testWidgets('where no server answers, the address stays with the error', (
     tester,
   ) async {

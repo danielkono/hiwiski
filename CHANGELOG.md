@@ -161,6 +161,11 @@ docs/releasing.md).
 
 ### Fixed
 
+- **The setup wizard has a way out.** An app that reached a server before its setup
+  stayed in the wizard: there was no way back to the server address, and once the
+  setup had been done from another device, finishing it only said the server was
+  set up already. Back now leads to the address, and a server set up meanwhile
+  takes the app on to the sign-in.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
