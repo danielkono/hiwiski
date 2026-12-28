@@ -344,6 +344,10 @@ docs/releasing.md).
 - **The server's log opens at its newest line.** Settings › Show log opened at
   the oldest line, the server's start-up, and what had just happened was a long
   scroll away.
+- **A running app shows the server's new version after an update.** After the server
+  was updated, apps left open kept showing the old version — under *About Hiwiski*
+  and in the note that the server is older than the app — until they were started
+  again. They now ask once the server is back.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

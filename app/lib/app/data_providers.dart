@@ -193,4 +193,8 @@ class _SessionForSync implements SyncSession {
   // change — a new member, a new name, someone moved to "Parents".
   @override
   void familyChanged() => _ref.read(familyRepositoryProvider).refresh();
+
+  @override
+  void serverReached() =>
+      unawaited(_ref.read(sessionStoreProvider).refreshHandshake());
 }
