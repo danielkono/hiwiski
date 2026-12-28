@@ -161,6 +161,9 @@ docs/releasing.md).
 
 ### Fixed
 
+- **Joining asks for the invitation once.** Right after joining, the app looked
+  the code up again, now used up: every new member's device left a "not found"
+  for its own invitation in the server's log and the browser's console.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
