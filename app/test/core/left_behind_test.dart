@@ -113,6 +113,69 @@ void main() {
     },
   );
 
+  // A task brought back before its list was refused as not allowed, and stayed so.
+  test('a task brought back alone brings its list along', () async {
+    await list('l2', 'Sleepover', 2);
+    await todo('t2', 'Movie list', 1, list: 'l2');
+    await restoreWith(() async {});
+
+    await left.restore(keys: {(EntityTypes.todo, 't2')});
+
+    final queued = await Outbox(db).pending(limit: 10);
+    expect([for (final entry in queued) entry.entityId], equals(['l2', 't2']));
+    expect(queued.last.dependsOn, equals(queued.first.mutationId));
+    expect(await left.watch().first, isEmpty);
+  });
+
+  group('a comment', () {
+    Future<void> comment(String on) => const CommentCodec().upsert(
+      db,
+      id: 'c1',
+      ownerId: 'anna',
+      version: 1,
+      containerId: null,
+      entityKey: null,
+      fields: {
+        WireFields.itemType: EntityTypes.todo,
+        WireFields.itemId: on,
+        WireFields.body: 'Mirror shines!',
+      },
+    );
+
+    // The server checks on the carrier who may comment, as for a new comment:
+    // without it, a member who may only tick a card off was refused their own.
+    test('goes out on what it is on', () async {
+      await list('l1', 'Chores', 3);
+      await todo('t1', 'Mirror', 2);
+      await comment('t1');
+      await restoreWith(() async {
+        await list('l1', 'Chores', 3);
+        await todo('t1', 'Mirror', 2);
+      });
+
+      await left.restore(keys: {(EntityTypes.comment, 'c1')});
+
+      final queued = await Outbox(db).pending(limit: 10);
+      expect(queued.single.containerType, equals(EntityTypes.todo));
+      expect(queued.single.containerId, equals('t1'));
+    });
+
+    test('brings the card it is on along', () async {
+      await list('l1', 'Chores', 3);
+      await todo('t1', 'Mirror', 2);
+      await comment('t1');
+      await restoreWith(() => list('l1', 'Chores', 3));
+
+      await left.restore(keys: {(EntityTypes.comment, 'c1')});
+
+      final queued = await Outbox(db).pending(limit: 10);
+      expect([
+        for (final entry in queued) entry.entityId,
+      ], equals(['t1', 'c1']));
+      expect(queued.last.dependsOn, equals(queued.first.mutationId));
+    });
+  });
+
   test('a deletion the restore undid is done again', () async {
     await todo('t1', 'Alt', 3);
     await const TodoCodec().markDeleted(db, 't1', 4);

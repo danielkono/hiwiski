@@ -111,83 +111,71 @@ class LeftBehind {
   /// first, a page after its parent page; a change to something the server has newer
   /// meanwhile is a conflict like any other.
   ///
-  /// A pinboard's connection brings back with it its elements left behind too: the
-  /// server refuses a connection to an element it does not have, and brought back
-  /// alone, it was refused for good.
-  Future<void> restore({
-    Set<(String, String)>? keys,
-  }) => _db.transaction(() async {
-    final settled = await (_db.select(
-      _db.leftBehindItems,
-    )..where((row) => row.settled.equals(true))).get();
-    final wanted = keys == null
-        ? null
-        : {
-            ...keys,
-            for (final row in settled)
-              if (row.entityType == EntityTypes.pinboardEdge &&
-                  keys.contains((row.entityType, row.entityId)))
-                for (final end in _endsOf(row)) (EntityTypes.pinboardNode, end),
-          };
-    final rows = [
-      for (final row in settled)
-        if (wanted == null || wanted.contains((row.entityType, row.entityId)))
-          row,
-    ];
-    final ordered = _ordered(rows);
-    // One second apart, ending now: the outbox goes out by `createdAt`, in whole
-    // seconds — so the containers do go first (as in LocalTakeover).
-    final start = clock.now().subtract(Duration(seconds: ordered.length));
-    final queued = <String, String>{};
-    for (final (index, left) in ordered.indexed) {
-      final codec = _codec(left.entityType);
-      if (codec == null) continue;
-      final serverVersion = await codec.localVersion(_db, left.entityId);
-      final fields = (jsonDecode(left.fields) as Map).cast<String, dynamic>();
-      if (left.deleted) {
-        if (serverVersion != null) {
-          await codec.markDeleted(_db, left.entityId, serverVersion);
+  /// Each brings back with it what it needs that is left behind too
+  /// ([_withWhatTheyNeed]).
+  Future<void> restore({Set<(String, String)>? keys}) => _db.transaction(
+    () async {
+      final settled = await (_db.select(
+        _db.leftBehindItems,
+      )..where((row) => row.settled.equals(true))).get();
+      final wanted = keys == null ? null : _withWhatTheyNeed(keys, settled);
+      final rows = [
+        for (final row in settled)
+          if (wanted == null || wanted.contains((row.entityType, row.entityId)))
+            row,
+      ];
+      final ordered = _ordered(rows);
+      // One second apart, ending now: the outbox goes out by `createdAt`, in whole
+      // seconds — so the containers do go first (as in LocalTakeover).
+      final start = clock.now().subtract(Duration(seconds: ordered.length));
+      final queued = <String, String>{};
+      for (final (index, left) in ordered.indexed) {
+        final codec = _codec(left.entityType);
+        if (codec == null) continue;
+        final serverVersion = await codec.localVersion(_db, left.entityId);
+        final fields = (jsonDecode(left.fields) as Map).cast<String, dynamic>();
+        if (left.deleted) {
+          if (serverVersion != null) {
+            await codec.markDeleted(_db, left.entityId, serverVersion);
+          }
+        } else {
+          await codec.upsert(
+            _db,
+            id: left.entityId,
+            ownerId: left.ownerId,
+            version: serverVersion ?? 0,
+            containerId: left.containerId,
+            entityKey: left.entityKey,
+            fields: fields,
+          );
         }
-      } else {
-        await codec.upsert(
-          _db,
-          id: left.entityId,
-          ownerId: left.ownerId,
-          version: serverVersion ?? 0,
-          containerId: left.containerId,
-          entityKey: left.entityKey,
-          fields: fields,
-        );
-      }
-      if (!left.deleted || serverVersion != null) {
-        final mutationId = newId();
-        queued[left.entityId] = mutationId;
-        await _db
-            .into(_db.outboxEntries)
-            .insert(
-              OutboxRow(
-                mutationId: mutationId,
-                entityType: left.entityType,
-                entityId: left.entityId,
-                containerType: _containerType(
-                  left.entityType,
-                  left.containerId,
+        if (!left.deleted || serverVersion != null) {
+          final mutationId = newId();
+          queued[left.entityId] = mutationId;
+          await _db
+              .into(_db.outboxEntries)
+              .insert(
+                OutboxRow(
+                  mutationId: mutationId,
+                  entityType: left.entityType,
+                  entityId: left.entityId,
+                  containerType: _carrierOf(left).type,
+                  containerId: _carrierOf(left).id,
+                  op: left.deleted ? SyncOps.delete : SyncOps.upsert,
+                  fields: left.deleted ? '{}' : left.fields,
+                  baseVersion: serverVersion,
+                  dependsOn: _after(left, queued),
+                  state: OutboxStates.pending,
+                  attempts: 0,
+                  createdAt: start.add(Duration(seconds: index)),
+                  label: left.label.isEmpty ? null : left.label,
                 ),
-                containerId: left.containerId,
-                op: left.deleted ? SyncOps.delete : SyncOps.upsert,
-                fields: left.deleted ? '{}' : left.fields,
-                baseVersion: serverVersion,
-                dependsOn: _after(left, queued),
-                state: OutboxStates.pending,
-                attempts: 0,
-                createdAt: start.add(Duration(seconds: index)),
-                label: left.label.isEmpty ? null : left.label,
-              ),
-            );
+              );
+        }
+        await _forget(left);
       }
-      await _forget(left);
-    }
-  });
+    },
+  );
 
   /// Lets [keys] go — every one if `null`.
   Future<void> discard({Set<(String, String)>? keys}) =>
@@ -207,6 +195,62 @@ class LeftBehind {
           ))
           .go();
 
+  /// [keys], and what they need that is left behind too, up the chain: a task its
+  /// list, a page its parent, a comment what it is on, a connection its elements.
+  /// Brought back alone, the server refused them, and for good: a task in a list
+  /// it does not have is not allowed.
+  static Set<(String, String)> _withWhatTheyNeed(
+    Set<(String, String)> keys,
+    List<LeftBehindRow> settled,
+  ) {
+    // A deletion brought back along would take away what the item needs.
+    final present = {
+      for (final row in settled)
+        if (!row.deleted) row.entityId: row,
+    };
+    final wanted = {...keys};
+    final open = [
+      for (final row in settled)
+        if (!row.deleted && keys.contains((row.entityType, row.entityId))) row,
+    ];
+    while (open.isNotEmpty) {
+      final row = open.removeLast();
+      for (final id in _needs(row)) {
+        final needed = present[id];
+        if (needed != null &&
+            wanted.add((needed.entityType, needed.entityId))) {
+          open.add(needed);
+        }
+      }
+    }
+    return wanted;
+  }
+
+  /// The ids [row] cannot be on the server without.
+  static Set<String> _needs(LeftBehindRow row) => {
+    ?_carrierOf(row).id,
+    if (row.entityType == EntityTypes.pinboardEdge) ..._endsOf(row),
+  };
+
+  /// What [row] lies in or is on, as the push names it: a comment's carrier —
+  /// where the server checks who may comment, as for a new one — or else the
+  /// container.
+  static ({String? type, String? id}) _carrierOf(LeftBehindRow row) =>
+      switch ((row.entityType, jsonDecode(row.fields))) {
+        (
+          EntityTypes.comment,
+          {
+            WireFields.itemType: final String type,
+            WireFields.itemId: final String id,
+          },
+        ) =>
+          (type: type, id: id),
+        _ => (
+          type: _containerType(row.entityType, row.containerId),
+          id: row.containerId,
+        ),
+      };
+
   /// The elements a connection's copy joins.
   static Set<String> _endsOf(LeftBehindRow row) => switch (jsonDecode(
     row.fields,
@@ -225,7 +269,7 @@ class LeftBehind {
       final end = queued.keys.where(ends.contains).lastOrNull;
       if (end != null) return queued[end];
     }
-    return left.containerId == null ? null : queued[left.containerId];
+    return queued[_carrierOf(left).id];
   }
 
   EntityCodec? _codec(String type) =>
