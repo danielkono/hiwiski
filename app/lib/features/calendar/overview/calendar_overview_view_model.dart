@@ -57,6 +57,13 @@ class CalendarOverviewState {
 
   final CalendarViewMode mode;
   final DateTime selectedDay;
+
+  /// The day a new event lands on: the one selected where the view shows it, and
+  /// otherwise today. The list starts today and marks no day, while the selected
+  /// one stays from elsewhere — an event of tomorrow opened from search — and a new
+  /// event at ten in the evening was set for the next day.
+  DateTime? get newEventDay => mode == .list ? null : selectedDay;
+
   final Set<String> hidden;
 
   /// All-day events in a strip of their own: over the list those of today, below the
