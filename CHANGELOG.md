@@ -353,6 +353,9 @@ docs/releasing.md).
   setup had been done from another device, finishing it only said the server was
   set up already. Back now leads to the address, and a server set up meanwhile
   takes the app on to the sign-in.
+- **Offline, "Sharing" no longer speaks of the history.** Under "Sharing" stood "The
+  history is not on the device"; it now says that who sees the item needs the
+  server.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
