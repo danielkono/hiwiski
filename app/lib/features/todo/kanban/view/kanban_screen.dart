@@ -113,6 +113,7 @@ class _KanbanPageState extends ConsumerState<_KanbanPage> {
       writable: state.writable,
       mayChange: state.mayChange,
       mayDelete: state.mayDelete,
+      owner: state.owner,
       onArchive: () =>
           ref.read(kanbanViewModelProvider(listId).notifier).archive(list),
       onRestore: () => container
