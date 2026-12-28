@@ -87,6 +87,9 @@ class _ShoppingPageState extends ConsumerState<_ShoppingPage> {
 
   @override
   Widget build(BuildContext context) {
+    // "Undo" after archiving comes once the list is closed, and this page's ref
+    // with it: it goes through the container, which outlives the page.
+    final container = ProviderScope.containerOf(context, listen: false);
     final l = L.of(context);
     final listId = widget.listId;
     final state = widget.state;
@@ -150,8 +153,9 @@ class _ShoppingPageState extends ConsumerState<_ShoppingPage> {
         mayDelete: state.mayDelete,
         onArchive: () =>
             ref.read(shoppingViewModelProvider(listId).notifier).archive(list),
-        onRestore: () =>
-            ref.read(shoppingViewModelProvider(listId).notifier).restore(list),
+        onRestore: () => container
+            .read(shoppingViewModelProvider(listId).notifier)
+            .restore(list),
         onDelete: () =>
             ref.read(shoppingViewModelProvider(listId).notifier).delete(list),
         extra: [

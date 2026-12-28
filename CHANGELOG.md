@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **"Undo" after archiving a list brings it back.** Archiving a list goes back to the
+  lists, and "Undo" there failed: the list stayed archived, and in the browser every
+  tap afterwards did nothing until the page was reloaded — losing what had not synced
+  yet. The same "Undo" for a wiki page failed once the page was left.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
