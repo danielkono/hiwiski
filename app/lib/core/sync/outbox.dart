@@ -360,10 +360,17 @@ class Outbox {
         ),
       );
 
-  /// "Discard" — the user has seen the list and decided.
-  Future<void> discardStuck() => (_db.delete(
-    _db.outboxEntries,
-  )..where((entry) => entry.state.isIn(_stuck))).go();
+  /// "Discard" — the user has seen the list and decided. Returns what was given up,
+  /// for the sync to take it back on the device as well (`SyncEngine.discardStuck`).
+  Future<List<OutboxRow>> discardStuck() => _db.transaction(() async {
+    final stuck = await (_db.select(
+      _db.outboxEntries,
+    )..where((entry) => entry.state.isIn(_stuck))).get();
+    await (_db.delete(
+      _db.outboxEntries,
+    )..where((entry) => entry.state.isIn(_stuck))).go();
+    return stuck;
+  });
 
   /// The last still-open mutation for this item — the new one hangs off it.
   Future<String?> lastPendingFor(String entityId) async {

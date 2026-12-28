@@ -124,11 +124,9 @@ class SyncRepository {
       ? null
       : {for (final item in items) (item.entityType, item.entityId)};
 
-  /// Gives the stuck changes up — and the message disappears at once.
-  Future<void> discardStuck() async {
-    await _outbox.discardStuck();
-    await _engine.refreshCounts();
-  }
+  /// Gives the stuck changes up, on this device too — and the message disappears at
+  /// once.
+  Future<void> discardStuck() => _engine.discardStuck();
 }
 
 extension on SyncConflict {

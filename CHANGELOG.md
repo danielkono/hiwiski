@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **"Discard all" removes what it discards.** Changes that could not sync, once
+  discarded, were gone from the list but stayed on the device — a pinboard element an
+  older server refused stayed on the pinboard, seen only there. A new item discarded
+  is now removed, and a change discarded makes way for what the server has.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
