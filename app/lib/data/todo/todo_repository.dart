@@ -9,7 +9,9 @@ import '../../core/db/hiwiski_database.dart';
 import '../../core/common/ids.dart';
 import '../../core/sync/local_writes.dart';
 import '../../domain/common/change.dart';
+import '../../domain/common/calendar_days.dart';
 import '../../domain/todo/kanban.dart';
+import '../../domain/todo/series.dart';
 import '../../domain/todo/todo_items.dart';
 import '../../domain/todo/todo_models.dart';
 import '../../core/common/app_log.dart';
@@ -106,29 +108,61 @@ class TodoRepository {
   /// Done items sit at the bottom and are struck through — unless
   /// [doneLast] is off (Account → Customize), then they keep their place.
   Stream<List<Todo>> watchTodos(String listId, {bool doneLast = true}) =>
-      (_db.select(_db.todos)
-            ..where((row) => row.listId.equals(listId) & row.deletedAt.isNull())
-            // Done items to the bottom. `desc` on the status, because
-            // 'OPEN' sorts alphabetically after 'DONE' -- ascending, checked-off items would sit
-            // at the top, and the list would reshuffle itself under your finger when checking off.
-            ..orderBy([
-              if (doneLast) (row) => OrderingTerm.desc(row.status),
-              (row) => OrderingTerm.asc(row.position),
-              (row) => OrderingTerm.asc(row.title),
-            ]))
-          .watch()
-          .map((rows) => [for (final row in rows) row.toDomain()]);
+      _withSeries(
+        _db.select(_db.todos)
+          ..where((row) => row.listId.equals(listId) & row.deletedAt.isNull())
+          // Done items to the bottom. `desc` on the status, because
+          // 'OPEN' sorts alphabetically after 'DONE' -- ascending, checked-off items would sit
+          // at the top, and the list would reshuffle itself under your finger when checking off.
+          ..orderBy([
+            if (doneLast) (row) => OrderingTerm.desc(row.status),
+            (row) => OrderingTerm.asc(row.position),
+            (row) => OrderingTerm.asc(row.title),
+          ]),
+      );
 
   Stream<Todo?> watchTodo(String todoId) =>
-      (_db.select(_db.todos)..where((row) => row.id.equals(todoId)))
-          .watchSingleOrNull()
-          .map((row) => row?.toDomain());
+      _withSeries(_db.select(_db.todos)..where((row) => row.id.equals(todoId)))
+          .map((todos) => todos.firstOrNull);
 
   /// Every task that is not deleted, across all lists — for the link index.
-  Stream<List<Todo>> watchAllTodos() =>
-      (_db.select(_db.todos)..where((row) => row.deletedAt.isNull()))
-          .watch()
-          .map((rows) => [for (final row in rows) row.toDomain()]);
+  Stream<List<Todo>> watchAllTodos() => _withSeries(
+    _db.select(_db.todos)..where((row) => row.deletedAt.isNull()),
+  );
+
+  /// The tasks of [query], a series with the day it is due now ([Todo.due]).
+  ///
+  /// The occurrences are joined in, so a tick — a new occurrence, the task row
+  /// unchanged — brings the task anew with its next date.
+  Stream<List<Todo>> _withSeries(
+    SimpleSelectStatement<$TodosTable, TodoRow> query,
+  ) => query
+      .join([
+        leftOuterJoin(
+          _db.todoOccurrences,
+          _db.todoOccurrences.todoId.equalsExp(_db.todos.id) &
+              _db.todoOccurrences.deletedAt.isNull() &
+              _db.todos.rrule.isNotNull(),
+        ),
+      ])
+      .watch()
+      .map((rows) {
+        final todos = <String, TodoRow>{};
+        final settled = <String, Set<DateTime>>{};
+        for (final row in rows) {
+          final todo = row.readTable(_db.todos);
+          todos.putIfAbsent(todo.id, () => todo);
+          if (row.readTableOrNull(_db.todoOccurrences) case final occurrence?) {
+            settled
+                .putIfAbsent(todo.id, () => {})
+                .add(startOfDay(occurrence.occurrenceDate));
+          }
+        }
+        return [
+          for (final todo in todos.values)
+            todo.toDomain(settled: settled[todo.id] ?? const {}),
+        ];
+      });
 
   /// Every list that is not deleted, archived ones included — for the link index.
   Stream<List<TodoList>> watchAllLists() =>
@@ -286,6 +320,11 @@ class TodoRepository {
   /// On a board the card moves with it: into the done column, or back to the first
   /// column.
   Future<void> setStatus(Todo todo, bool done) async {
+    if (done &&
+        todo.status != TodoStatuses.done &&
+        Series.repeats(todo.rrule)) {
+      return _tickOccurrence(todo);
+    }
     final status = done ? TodoStatuses.done : TodoStatuses.open;
     await _writes.run((write) async {
       final columns = await _boardColumns(todo.listId);
@@ -305,6 +344,91 @@ class TodoRepository {
         containerId: todo.listId,
         label: todo.title,
       );
+    });
+  }
+
+  /// Ticks off the occurrence a series is due on: recorded as an occurrence of its
+  /// own, the task stays open and is due on the next one — and is done only when
+  /// there is none. Only the occurrence goes out, so a member who may only check off
+  /// can tick a series too.
+  ///
+  /// Its id comes from the task and the day: two devices ticking off the same day
+  /// offline write the same occurrence, where two ids would collide on the server's
+  /// one row per task and day.
+  Future<void> _tickOccurrence(Todo todo) async {
+    final day = todo.due;
+    if (day == null) return;
+    await _writes.run((write) async {
+      final id = occurrenceId(todo.id, day);
+      final existing = await (_db.select(
+        _db.todoOccurrences,
+      )..where((row) => row.id.equals(id))).getSingleOrNull();
+      final fields = <String, dynamic>{
+        WireFields.occurrenceDate: _dateOnly(day),
+        WireFields.skipped: false,
+      };
+      if (existing == null) {
+        await write.create(
+          _db.todoOccurrences,
+          TodoOccurrenceRow(
+            id: id,
+            ownerId: _ownerId,
+            version: 0,
+            todoId: todo.id,
+            occurrenceDate: day,
+            doneAt: clock.now(),
+            doneBy: _ownerId,
+            skipped: false,
+          ),
+          fields: fields,
+          containerType: EntityTypes.todo,
+          containerId: todo.id,
+          after: todo.id,
+          label: todo.title,
+        );
+      } else if (existing.deletedAt != null || existing.skipped) {
+        await write.change(
+          _db.todoOccurrences,
+          TodoOccurrencesCompanion(
+            id: Value(id),
+            deletedAt: const Value(null),
+            skipped: const Value(false),
+            doneAt: Value(clock.now()),
+            doneBy: Value(_ownerId),
+          ),
+          id: id,
+          version: existing.version,
+          fields: fields,
+          containerType: EntityTypes.todo,
+          containerId: todo.id,
+          label: todo.title,
+        );
+      }
+      final settled = {
+        for (final row
+            in await (_db.select(_db.todoOccurrences)..where(
+                  (row) => row.todoId.equals(todo.id) & row.deletedAt.isNull(),
+                ))
+                .get())
+          startOfDay(row.occurrenceDate),
+      };
+      final start = todo.dueDate;
+      final rrule = todo.rrule;
+      if (start == null || rrule == null) return;
+      if (Series.firstOpen(rrule: rrule, start: start, settled: settled) ==
+          null) {
+        // The last occurrence: the series is done.
+        await write.change(
+          _db.todos,
+          const TodosCompanion(status: Value(TodoStatuses.done)),
+          id: todo.id,
+          version: todo.version,
+          fields: {WireFields.status: TodoStatuses.done},
+          containerType: EntityTypes.todoList,
+          containerId: todo.listId,
+          label: todo.title,
+        );
+      }
     });
   }
 
@@ -836,7 +960,8 @@ extension on TodoListRow {
 }
 
 extension on TodoRow {
-  Todo toDomain() => .new(
+  /// [settled] are the days of the series ticked off or skipped.
+  Todo toDomain({Set<DateTime> settled = const {}}) => .new(
     id: id,
     ownerId: ownerId,
     version: version,
@@ -856,6 +981,14 @@ extension on TodoRow {
     amount: amount,
     unit: unit,
     productId: productId,
+    seriesDue: switch ((rrule, dueDate)) {
+      (final rule?, final start?) when Series.repeats(rule) => Series.firstOpen(
+        rrule: rule,
+        start: start,
+        settled: settled,
+      ),
+      _ => null,
+    },
   );
 }
 

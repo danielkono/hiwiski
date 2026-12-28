@@ -118,7 +118,7 @@ ListSummary listSnapshot({
           done: todo.status == TodoStatuses.done,
           amount: todo.amount,
           unit: todo.unit,
-          dueDate: todo.dueDate,
+          dueDate: todo.due,
           dueTime: todo.dueTime,
         ),
     ],

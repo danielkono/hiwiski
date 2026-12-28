@@ -300,6 +300,14 @@ docs/releasing.md).
   afterwards, a new subpage even with a wrong "no longer exists". Offline, a task
   never opened before offered editing on a list to check off only. Only what the
   member may write is offered now, their own calendars and lists first.
+- **A recurring task goes on after it is ticked off.** Ticking off "Take out the bins,
+  every Monday" set the whole task done: the series ended with its first tick, and no
+  next date appeared. Now the day is recorded as done — it shows under *Series* in the
+  task — and the task stays open, due on its next date, in the list, the calendar and
+  the home screen widgets; only the last date of a series that ends sets it done.
+  Members who may only check off can tick off a series too. Tasks ticked off before
+  this update are still done: untick them once, and they are due on their first open
+  date.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

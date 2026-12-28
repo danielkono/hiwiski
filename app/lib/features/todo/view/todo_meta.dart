@@ -14,7 +14,7 @@ String todoMeta(BuildContext context, Todo todo, Map<String, Member> members) {
   final l = L.of(context);
   final locale = Localizations.localeOf(context).toString();
   final parts = <String>[];
-  if (todo.dueDate case final due?) {
+  if (todo.due case final due?) {
     final today = clock.now();
     final isToday =
         due.year == today.year &&
