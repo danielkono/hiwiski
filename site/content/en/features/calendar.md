@@ -62,6 +62,8 @@ Grandma needs no account: she subscribes to an address in her own calendar.
 3. Copy the address and set it up on grandma's phone as a calendar subscription.
 4. You can revoke the link at any time.
 
+A calendar someone else shares with you goes into your link only if its owner allows it: in the calendar's settings, **Members may share it as a link**. Otherwise it is greyed out under **Create link**. The owner sees there whose links hold the calendar and can take it out of each.
+
 {{< scene name="ics-link" height=440 >}}Own ICS links.{{< /scene >}}
 
 *Note:* grandma's phone has to be able to reach the server for this.

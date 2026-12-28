@@ -36,6 +36,14 @@ abstract interface class SyncSession {
   /// event stream, or by a change it refused meanwhile.
   void restoreRunning({required bool running});
 
+  /// The family's members or groups changed on the server — said by the event
+  /// stream.
+  void familyChanged();
+
+  /// The event stream is about to connect: the server answered. After an update it
+  /// may be another version than the one the app started with.
+  void serverReached();
+
   /// Makes the local data the signed-in member's — cleared first if it belongs to
   /// someone else. Done before every sync writes into it.
   Future<void> claimLocalData();
@@ -532,6 +540,18 @@ class SyncEngine implements SyncTrigger {
       (failure.code == FailureCodes.requestInvalid ||
           failure.code == FailureCodes.requestTooLarge);
 
+  /// The readable key an item had on the server before a restore lost it — sent with
+  /// its creation, so the server gives it again and a mention written since the backup
+  /// (`#TD-405`) leads to it, not to whichever item the number went to next. Only an
+  /// item brought back has one here before it was created: keys come from the server.
+  Future<String?> _formerKey(OutboxRow entry) async {
+    if (entry.op != SyncOps.upsert || entry.baseVersion != null) return null;
+    final codec = _codecs
+        .where((candidate) => candidate.entityType == entry.entityType)
+        .firstOrNull;
+    return (await codec?.stored(_db, entry.entityId))?.entityKey;
+  }
+
   /// How many runs a parked entry waits for its board before it is given up.
   static const _parkedRuns = 20;
 
@@ -575,6 +595,7 @@ class SyncEngine implements SyncTrigger {
             containerId: entry.containerId,
             baseVersion: entry.baseVersion,
             fields: jsonDecode(entry.fields) as Map<String, dynamic>,
+            entityKey: await _formerKey(entry),
           ),
       ];
 
@@ -728,7 +749,12 @@ class SyncEngine implements SyncTrigger {
         ? const {}
         : jsonDecode(entry.fields) as Map<String, dynamic>;
 
+    final server = result.serverFields ?? const {};
     for (final field in fields) {
+      // An older server reports a field someone else changed even when both sides
+      // set the same value: no conflict to show — ticking off the same task, or
+      // moving a card to the same column, raised one between two equal values.
+      if (sameWireValue(mine[field], server[field])) continue;
       await _db
           .into(_db.conflicts)
           .insertOnConflictUpdate(
@@ -738,7 +764,7 @@ class SyncEngine implements SyncTrigger {
               entityId: result.entityId?.toString() ?? '',
               field: field,
               mine: jsonEncode(mine[field]),
-              theirs: jsonEncode((result.serverFields ?? const {})[field]),
+              theirs: jsonEncode(server[field]),
               base: switch (result.baseFields) {
                 final Map<String, dynamic> base when base.containsKey(field) =>
                   jsonEncode(base[field]),
@@ -749,6 +775,25 @@ class SyncEngine implements SyncTrigger {
           );
     }
   }
+
+  /// Whether two wire values are the same: a number by its value, a map whatever its
+  /// order.
+  @visibleForTesting
+  static bool sameWireValue(Object? a, Object? b) => switch ((a, b)) {
+    (final num x, final num y) => x == y,
+    (final Map<Object?, Object?> x, final Map<Object?, Object?> y) =>
+      x.length == y.length &&
+          x.entries.every(
+            (entry) =>
+                y.containsKey(entry.key) &&
+                sameWireValue(entry.value, y[entry.key]),
+          ),
+    (final List<Object?> x, final List<Object?> y) =>
+      x.length == y.length &&
+          [for (int i = 0; i < x.length; i++) sameWireValue(x[i], y[i])]
+              .every((same) => same),
+    _ => a == b,
+  };
 
   /// Sets the discarded fields locally to the server state.
   ///
@@ -1093,6 +1138,8 @@ class SyncEngine implements SyncTrigger {
     try {
       final ticket = await HiwiskiApi.run(() => _api.sync.createEventTicket());
       if (generation != _signalGeneration) return;
+      // A server update restarts the server, and the stream comes here again.
+      _session.serverReached();
       final stream = EventStream();
       _events = stream;
       _signal = stream
@@ -1100,6 +1147,7 @@ class SyncEngine implements SyncTrigger {
             baseUrl: _api.baseUrl,
             ticket: ticket.ticket,
             onRestoring: (running) => _session.restoreRunning(running: running),
+            onFamily: () => _session.familyChanged(),
           )
           .listen(
             (seq) =>
@@ -1223,6 +1271,20 @@ class SyncEngine implements SyncTrigger {
     await _refreshCounts();
   }
 
+  /// "Discard all": the stuck changes are given up — on this device too, as the
+  /// list promises. Only the outbox entries went before: what the server never took
+  /// stayed on the device, a pinboard element said to be gone among them. A new item
+  /// is removed; a change or a deletion is undone by the snapshot that follows, which
+  /// writes the server's state over every visible item.
+  Future<void> discardStuck() async {
+    for (final entry in await _outbox.discardStuck()) {
+      await _rollBack(entry);
+    }
+    await _refreshCounts();
+    // The sync reports its own failures: banner, retry.
+    syncNow().ignore();
+  }
+
   /// Recounts the stuck entries and conflicts.
   ///
   /// Public, because the list of rejected entries asks for it: whoever discards there
@@ -1239,7 +1301,12 @@ class SyncEngine implements SyncTrigger {
             ))
             .get();
     final conflicts = await _db.select(_db.conflicts).get();
-    state = state.copyWith(stuck: stuck.length, conflicts: conflicts.length);
+    // Items, not mutations: a task added, ticked and unticked offline was refused
+    // three times and counted three times — as the list counts it ([stuckByItem]).
+    final items = {
+      for (final entry in stuck) (entry.entityType, entry.entityId),
+    };
+    state = state.copyWith(stuck: items.length, conflicts: conflicts.length);
   }
 }
 

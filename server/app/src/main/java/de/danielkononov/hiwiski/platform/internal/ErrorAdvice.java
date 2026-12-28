@@ -14,6 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /**
@@ -71,6 +72,18 @@ class ErrorAdvice {
     @ExceptionHandler(AsyncRequestNotUsableException.class)
     void onClientGone(AsyncRequestNotUsableException exception) {
         log.debug("client gone: {}", exception.getMessage());
+    }
+
+    /**
+     * An event stream ran out its time — every one does, and the app opens the next.
+     *
+     * <p>Not an error, and no body: the answer is an event stream, which an error body
+     * cannot be written into. Left to {@link #onUnexpected}, the attempt failed as well,
+     * and each stream's end was logged as a failure and answered 500.
+     */
+    @ExceptionHandler(AsyncRequestTimeoutException.class)
+    void onStreamTimeout(AsyncRequestTimeoutException exception) {
+        log.debug("stream timed out");
     }
 
     /**

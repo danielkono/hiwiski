@@ -140,10 +140,10 @@ docs/releasing.md).
   browser, is a new device and starts the same way. The dashboard stays one for all
   of its tablets.
 
-  *Upgrade notes:* update the server first: an older server refuses a device's start
-  page, and the app's start page then waits in its list of changes that could not
-  sync. An older app keeps showing the start page of before, which this version
-  leaves as it was.
+  *Upgrade notes:* against an older server the app keeps showing the member's one
+  start page of before; each device gets its own once the server is updated. An
+  older app keeps showing the start page of before, which this version leaves as it
+  was.
 - **Postgres 19.** The compose file sets up a new server with Postgres 19 instead of
   18; Hiwiski runs on both.
 
@@ -161,6 +161,267 @@ docs/releasing.md).
 
 ### Fixed
 
+- **The arrows of export and import are the other way round.** *Export* now shows the
+  arrow up, out of Hiwiski, and an import the arrow down, into it — on pages, lists,
+  calendars and the app log, as the recipe import already did. Until now the same arrow
+  down meant an export on a page and an import on a recipe folder.
+- **Archiving someone else's list asks first.** A member who may write to a list
+  archived it with one tap, and it was gone from the lists of everyone who sees it,
+  its owner included. Whoever archives a list that is not theirs is now asked, and
+  told whose list it is.
+- **Moving a page says who will see it.** A private page moved under a shared one
+  takes on that page's sharing — a diary moved under the family's page was shown to
+  the whole family without a word. When a move would show a page to anyone who does
+  not see it yet, the app now asks first and names them.
+- **An import asks who its new tags are shared with.** Every new tag starts as its
+  creator's alone, and an import was no exception: the family saw the imported pages
+  without their tags and could not filter by them. The import sheet now has a "Share
+  new tags with" section; tags the member already had keep their sharing.
+- **Short references keep their target after a restore.** A restore set the counters
+  for `#TD-…`, `#LST-…` and the other short references back to the backup, and handed
+  the numbers issued since to new items: a `#TD-405` written after the backup led to a
+  different task. The counters now go on past every number handed out, and a task,
+  list, event or page brought back after the restore gets its old number again. On a
+  new server, numbers start 1,000 past the archive's to keep room for what the devices
+  bring back.
+- **A shared calendar goes into a calendar link only with its owner's say.** "Create
+  link" offered every calendar a member sees, but a link only ever delivered its
+  maker's own calendars: a shared one chosen for it stayed empty, without a word. A
+  calendar's owner can now allow it under **Members may share it as a link**; then
+  whoever sees the calendar may put it into a link of their own, and the owner sees
+  whose links hold it and can take it out of each. Switched off, it leaves those
+  links at once. A calendar its owner keeps to the family is greyed out under
+  **Create link**, with who may share it.
+- **Android's back no longer closes the app on the way.** From the tasks to the
+  account and on to *Family*, back twice closed the app instead of going back. Where
+  nothing is left to go back to, back now goes to the start page, and leaves the app
+  from there. On the screens before sign-in it does what their arrow does.
+- **The upcoming-events widget opens the event you tap.** It opened the calendar,
+  where the event had to be found again; on an iPhone this works in the medium and
+  large widget, the small one opens the calendar. The widgets also show times as
+  the app does, on the 24-hour clock, rather than "10:00 PM" on a phone set to it.
+- **The app log says when it ran out of room.** It keeps at most 10 MB; when a
+  busy stretch filled that, the oldest entries went without a word, and the log
+  reached back far less than the days chosen. The log now records that it was
+  trimmed and up to when, and its entries page says so.
+- **A task assigned to someone opens for them, even in a list not shared with them.**
+  Search found it, but opening it said "This no longer exists", and "Back" led to an
+  empty page. Now the task opens with everything it has — ticking it off and comments
+  included — just without the name of its list, and "Back" leads to the lists.
+- **The backup list is current.** It was fetched once and kept: a web app open
+  since the evening showed the evening's list after the night's backup, with the
+  next run in the past, and after a restore it lacked the backup made before it.
+  The list is now fetched whenever it is shown, and again once a scheduled
+  backup is due while it is open.
+- **Bringing back after a restore brings back what an item needs.** After a
+  server was restored from a backup, bringing back a task before its list was
+  refused as "not allowed", and stayed refused; a comment brought back by a
+  member who may only tick the card off was refused too, although a new one
+  went through. A task now brings its list along, a page its parent page, a
+  comment the card it is on, and a comment goes out on its card like a new one.
+- **Bringing back after a restore sends only what differs.** An item the
+  restored server still had, only older, was brought back with every field, and
+  its history read "changed: Amount, Assigned, Column, Text, Due …" when one of
+  them had changed. Now only the fields that differ go out, and an item that
+  differs in nothing is not sent at all.
+- **Shopping list categories go by what a thing is.** An entry went to the
+  category of any product name found inside it: "Salzstangen" (pretzel sticks)
+  landed under spices for its "Salz", "Milchreis" under dairy. A product name now
+  counts where it ends a word, as in "Hafermilch" or "Bio passierte Tomaten".
+- **Conflicts read plainly.** Dates and times in a conflict — when a list was
+  archived, when an event begins — showed as the server stores them
+  ("2026-12-27T20:33:05.123Z"); a recipe's ingredients showed as raw data. They now
+  read as dates, times and "500 g flour". On a page's text, a description or a
+  note, "Take mine anyway" now says that what the other person changed is lost.
+- **An answer cut off on its way counts as offline, not as a server error.** On a poor
+  connection that dropped mid-answer, the history, the trash or a sync said the
+  server had failed, and the app log recorded it as a bug. It now waits for the
+  connection like any other time it is offline.
+- **"Discard all" removes what it discards.** Changes that could not sync, once
+  discarded, were gone from the list but stayed on the device — a pinboard element an
+  older server refused stayed on the pinboard, seen only there. A new item discarded
+  is now removed, and a change discarded makes way for what the server has.
+- **A double click acts once.** In the browser with the accessibility on — as with a
+  screen reader — a double click on a dialog's button ran it twice: a calendar, a
+  list or a page was created twice, and the second close left the app blank. A
+  double tap on *Restore* in the trash restored twice and showed a raw code, and one
+  on a new category said the category existed already. The second click now goes
+  nowhere, and the two codes read as sentences.
+- **An event shows each of its details once.** Its page listed the reminder and
+  who is assigned in the text and again in the info area; while editing, calendar,
+  repeat, reminder and the assigned stood beside the fields that change them. They
+  are now in the info area only, and leave it while the fields are open.
+- **The server log no longer shows an error each time an app's live connection
+  ends.** Every live connection ends after half an hour, and the app opens the next.
+  Each end was logged as an unhandled failure; it now passes quietly.
+- **Members and groups update on every device right away.** A member who joined, was
+  renamed or moved to another group showed up on the other phones, tablets and
+  browsers only after the app was started again — someone added to "Parents" did not
+  even see themselves there. Now every device shows the change within seconds. Needs
+  the server of this version; against an older one it stays as before.
+- **A page restored from the trash brings its subpages back.** Restoring a folder
+  brought back the folder alone, and every subpage deleted with it had to be restored
+  on its own. They now come back with it; a subpage deleted by itself earlier stays
+  in the trash.
+- **A recipe keeps an ingredient row that has no name yet.** A row with only an amount
+  or a unit disappeared on saving, without a word. It now stays in the recipe, but
+  does not go on a shopping list. The three fields of a row now say which is amount,
+  unit and ingredient.
+- **Phones keep words whole and fields readable.** In "New page" the kinds broke
+  into letters ("Reze/ptsa/mmlu/ng"); they are now chips that wrap, and "Create"
+  waits for a title. A title beside "Cancel" and "Save" broke mid-word; it now
+  steps down a size first. A Kanban board edited with the keyboard open showed
+  "overflowed" stripes over "Add card"; its columns scroll instead. An
+  ingredient's unit field was too narrow for "Kugeln".
+- **What a restore left on a phone can be told apart and found.** After a backup was
+  restored, *Only on this device* listed up to two hundred bare names. Each entry now
+  says what it is, where it lies and whose it is; the member's own come first, and a
+  long list can be searched.
+- **Lines typed one under the other stay that way.** A single line break in a page,
+  a description or a pinboard note was shown as a space once saved, and the lines
+  ran together into one paragraph. It now stays a line break, as in the editor.
+- **A wiki page with a recipe folder among its pages stays a page.** Any recipe
+  below made the whole branch a recipe folder: an imported family wiki of
+  household and school pages showed "45 recipes" and offered a recipe where a
+  page belongs. A page now counts as a recipe folder only when it holds nothing
+  but recipes.
+- **"My devices" shows when each device last synced as it is now.** The list was
+  fetched once per sign-in and kept, so the device in use read "Synced · 3 hours
+  ago" while it synced every few seconds. It is now fetched each time it is opened
+  and after every sync.
+- **A new event from the calendar's list starts today.** After an event of
+  another day had been opened — from search, a link or the start page — "Event"
+  in the list proposed that day, though the list marks none. The week and month
+  views keep the day they show selected.
+- **A new item no longer fills the app log with errors.** Opened the moment it was
+  created, a page, list or event asked the server for its share, history and
+  versions before its creation had reached it, and each "not found" was logged as
+  an error — the largest group of errors in every log. The app now waits for the
+  next sync before asking.
+- **"New page" no longer covers the open page.** On a tablet or a computer the
+  wiki's floating button stood over the page beside the tree: over its info
+  column, the comment field's Send button, a recipe's "Add to shopping list".
+  With a page open it now stands at the foot of the tree, and the tree's last
+  pages scroll clear of it.
+- **No conflict when both sides chose the same.** Two people who ticked off the same
+  task, moved a card to the same column or set the same value while one was offline
+  were shown a conflict between two equal values — "Status", "Column", "Placement" —,
+  one card restored offline raised eleven of them. A value the item holds already
+  now goes through without one.
+- **No "Free up storage" in the browser.** The web app keeps nothing on the
+  device and says so; the button below that sentence did nothing visible. It is
+  now offered only where the app keeps images.
+- **Passwords no longer stay in the browser's page.** In the browser, the passwords
+  typed during setup — the administrator's and the backup's —, at sign-in or when
+  changing one stayed in hidden fields of the page until it was reloaded, readable
+  for anything else running in that page. They are now removed as soon as their form
+  is left.
+- **A pinboard is offered only where the server can keep it.** Against a server
+  older than 2026.1.16 the app offered pinboards, and the server refused everything
+  placed on them with a raw code. *New page* now leaves them out there, and that
+  refusal reads as a sentence saying that the server needs an update. An empty
+  pinboard's card has a button that opens it ready for the first element; its hint
+  named the page's *Edit*, which places nothing.
+- **What someone may only read no longer offers writing.** A new event preselected a
+  calendar shared to read only, *Manage calendars* showed its edit button and
+  offered it for an import, *Add to shopping list* preselected a list to check off
+  only, and the wiki offered new subpages on pages shared to read — each refused
+  afterwards, a new subpage even with a wrong "no longer exists". Offline, a task
+  never opened before offered editing on a list to check off only. Only what the
+  member may write is offered now, their own calendars and lists first.
+- **A recurring task goes on after it is ticked off.** Ticking off "Take out the bins,
+  every Monday" set the whole task done: the series ended with its first tick, and no
+  next date appeared. Now the day is recorded as done — it shows under *Series* in the
+  task — and the task stays open, due on its next date, in the list, the calendar and
+  the home screen widgets; only the last date of a series that ends sets it done.
+  Members who may only check off can tick off a series too. Tasks ticked off before
+  this update are still done: untick them once, and they are due on their first open
+  date.
+- **A refused item is listed and counted once.** An entry added, ticked and
+  unticked offline, then refused, stood three times under the same name in the
+  list of changes that could not be applied, and the banner counted it three
+  times. Both now go by item.
+- **A refused text can be copied before it is discarded.** The list of changes the
+  server refused showed only their names: a page's text refused after its writer
+  lost access went with "Discard all", unseen. The list now shows the text a
+  change carries — a page's content, a description, a note, a comment — with a
+  Copy button.
+- **Reminders on Android come on time.** Android was free to deliver a reminder up to
+  an hour late, so one set for the start of an event could ring well into it.
+  Reminders now ring on the minute, with nothing to allow in the phone's settings.
+- **Something brought back from the trash reads "restored" in its history.** It read
+  "opened again, changed: Amount, Assigned, Column, Text, Due …", every field of the
+  item, although nobody had changed any of them.
+- **Screen readers read what was hidden from them.** In the browser the one-time
+  password after a reset, the invitation code, the server's log, the app's log
+  entries, a page's earlier version and the texts of a conflict were each an
+  empty, disabled text box; they are now read out, and can still be selected and
+  copied. A list's card on the task overview was announced as a progress bar and
+  is now a button. The amount, unit and product of a recipe's ingredient are named,
+  and say so in the empty field. In the start page's and a dashboard's settings,
+  the pinboard menu is left out while there is no pinboard to choose.
+- **Search keeps its results.** "Back" from a result led into the result's area
+  and the results were gone; "Back" from search led to the start page, wherever it
+  had been opened. Search now lies over the page it was opened from, and a result
+  over search. On a phone with the keyboard open, filters and notes filled the
+  screen so that no result could be seen, and the page overflowed; they now scroll
+  away with the results.
+- **The server's log opens at its newest line.** Settings › Show log opened at
+  the oldest line, the server's start-up, and what had just happened was a long
+  scroll away.
+- **A running app shows the server's new version after an update.** After the server
+  was updated, apps left open kept showing the old version — under *About Hiwiski*
+  and in the note that the server is older than the app — until they were started
+  again. They now ask once the server is back.
+- **The setup wizard has a way out.** An app that reached a server before its setup
+  stayed in the wizard: there was no way back to the server address, and once the
+  setup had been done from another device, finishing it only said the server was
+  set up already. Back now leads to the address, and a server set up meanwhile
+  takes the app on to the sign-in.
+- **Offline, "Sharing" no longer speaks of the history.** Under "Sharing" stood "The
+  history is not on the device"; it now says that who sees the item needs the
+  server.
+- **An inherited share names where it comes from.** The share sheet read "inherited
+  from CALENDAR" or "from WIKI_PAGE", and in the sheet itself without the level. It
+  now names the calendar, list or page and the level: *write · inherited from
+  Family*. A refused change to a start page tile is named by the tile's kind
+  instead of its code.
+- **An updated app no longer keeps the whole family syncing against an older
+  server.** With the app updated before the server — the stores often do that — a
+  phone, tablet or browser on the start page made a new start page several times a
+  second, which the older server refused; and every refusal sent every other device
+  of the family to sync, four times a second for as long as the page stayed open.
+  Against an older server the app now shows the start page of before. The server no
+  longer sends devices to sync for a change it refused or had already taken.
+- **An event's time pickers say which time they set.** The time field opens the
+  start's picker and then the end's, both titled "Select time": the second
+  looked like the first opened again. They are now titled "Start time" and "End
+  time", the date pickers "Start date" and "End date".
+- **Page titles in the wiki's tree take a second line.** Deep in the tree on a
+  tablet, a title had room for a few letters: sixty imported pages all read
+  "Anleitun…". A long title now wraps onto a second line before it is cut; a
+  single word too wide for the column is cut rather than broken in two.
+- **"Try again" on a change the server refused tries it again.** Before, the server
+  was only asked whether it still remembered its answer, and gave the same refusal —
+  so a tick refused while its list was archived stayed refused after the list was
+  back, and the only way out was to discard it and tick again. The server now judges
+  the change anew.
+- **"Undo" after archiving a list brings it back.** Archiving a list goes back to the
+  lists, and "Undo" there failed: the list stayed archived, and in the browser every
+  tap afterwards did nothing until the page was reloaded — losing what had not synced
+  yet. The same "Undo" for a wiki page failed once the page was left.
+- **Joining asks for the invitation once.** Right after joining, the app looked
+  the code up again, now used up: every new member's device left a "not found"
+  for its own invitation in the server's log and the browser's console.
+- **The week overview no longer breaks titles into letters.** Several events at the
+  same time in a narrow day each kept a sliver, and their titles read "R a", "S a".
+  A block too narrow for a word now shows only its calendar's color; a tap still
+  opens it, and a screen reader still names it.
+- **The wiki's locks stay, and mean private.** On a slow or hanging connection
+  every lock and group symbol in the wiki list was gone until the server answered,
+  so a private diary looked like any other page; the list now shows what the
+  server said last until it answers. A page shared with single people showed the
+  lock of a private page, to them as well; it now shows a person.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

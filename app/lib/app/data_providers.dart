@@ -15,6 +15,7 @@ import '../core/sync/outbox.dart';
 import '../core/sync/pending_shares.dart';
 import '../core/sync/sync_engine.dart';
 import '../domain/session/session_state.dart';
+import 'repositories.dart';
 import 'stores.dart';
 import 'background_sync.dart';
 import 'leave_guard.dart';
@@ -187,4 +188,13 @@ class _SessionForSync implements SyncSession {
     // Begun: waits at once. Ended: the handshake says so, and the watch stops.
     running ? store.beginRestore() : unawaited(store.checkRestore());
   }
+
+  // Members and groups come over REST: fetched again, every list of them shows the
+  // change — a new member, a new name, someone moved to "Parents".
+  @override
+  void familyChanged() => _ref.read(familyRepositoryProvider).refresh();
+
+  @override
+  void serverReached() =>
+      unawaited(_ref.read(sessionStoreProvider).refreshHandshake());
 }

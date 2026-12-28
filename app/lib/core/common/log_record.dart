@@ -41,6 +41,11 @@ abstract final class LogFormat {
   static const referenceKey = 'ref';
   static const errorKey = 'error';
 
+  /// Written when the size cap took the oldest entries, before their reach was
+  /// up; [trimmedUntilKey] is the time of the newest entry taken.
+  static const trimmedEvent = 'log.trimmed';
+  static const trimmedUntilKey = 'until';
+
   /// The keys of an [error].
   static const errorTypeKey = 'type';
   static const errorMessageKey = 'message';

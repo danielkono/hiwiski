@@ -5,8 +5,10 @@ import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/theme/hiwiski_metrics.dart';
 import '../../../../core/theme/hiwiski_symbols.dart';
 import '../../../../core/ui/hiwiski_sheet.dart';
+import '../../../../domain/wiki/page_moves.dart';
 import '../../../../domain/wiki/wiki_models.dart';
 import '../../../../domain/wiki/wiki_page.dart';
+import '../../view/move_question.dart';
 import '../page_view_model.dart';
 
 /// "Move" — attach the branch somewhere else.
@@ -75,14 +77,29 @@ class _MoveBody extends ConsumerWidget {
     ];
   }
 
+  /// Moves the page — after asking, when it would show it to someone who does not
+  /// see it now. Cancelled, the sheet stays open for another place.
   Future<void> _move(
     BuildContext context,
     WidgetRef ref,
     String? parentId,
   ) async {
-    await ref
-        .read(pageViewModelProvider(page.id).notifier)
-        .move(page, parentId);
+    Future<NewViewers?> move({bool shown = false}) => movePageMutation.run(
+      ref,
+      (tsx) => tsx
+          .get(pageViewModelProvider(page.id).notifier)
+          .move(page, parentId, shown: shown),
+    );
+    if (await move() case final viewers?) {
+      if (!context.mounted) return;
+      final agreed = await confirmMoveShows(
+        context,
+        page: page.title,
+        viewers: viewers,
+      );
+      if (!agreed || !context.mounted) return;
+      await move(shown: true);
+    }
     if (context.mounted) Navigator.of(context).pop();
   }
 }

@@ -29,7 +29,7 @@ class InfoExportButton extends StatelessWidget {
     onPressed: () => unawaited(
       showExportSheet(context, item: item, drawPinboard: drawPinboard),
     ),
-    icon: const Icon(HiwiskiSymbols.download, size: HiwiskiMetrics.icon18),
+    icon: const Icon(HiwiskiSymbols.upload, size: HiwiskiMetrics.icon18),
     label: Text(L.of(context).exportAction),
     style: TextButton.styleFrom(padding: EdgeInsets.zero),
   );

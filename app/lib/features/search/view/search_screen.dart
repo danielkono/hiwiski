@@ -59,8 +59,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget build(BuildContext context) {
     final header = PageHeader(
       title: L.of(context).searchTitle,
-      // Search is opened via `go` and therefore does not sit on a stack —
-      // `pop` would have nothing to go back to. So it goes to the start.
+      // Back to the page it was opened over; reached by its address — a reload
+      // in the browser — there is none below it, and it goes to the start.
       onBack: () => Navigator.of(context).canPop()
           ? Navigator.of(context).pop()
           : const HomeRoute().go(context),
@@ -140,117 +140,148 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: padding.add(
-                      const .symmetric(vertical: HiwiskiMetrics.space8),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: .stretch,
-                      children: [
-                        Wrap(
-                          spacing: HiwiskiMetrics.space8,
-                          runSpacing: HiwiskiMetrics.space8,
-                          children: [
-                            for (final type in SearchType.values)
-                              FilterPill(
-                                label: _label(l, type),
-                                selected: state.types.contains(type),
-                                onTap: () => ref
-                                    .read(searchViewModelProvider.notifier)
-                                    .toggleType(type),
-                              ),
-                            FilterPill(
-                              key: SearchKeys.searchIncludeArchive,
-                              label: l.searchIncludeArchive,
-                              selected: state.includeArchived,
-                              onTap: () => ref
-                                  .read(searchViewModelProvider.notifier)
-                                  .toggleArchived(),
+                  // Filters, notes and results scroll as one below the field. As
+                  // rows of their own above the results, with the keyboard open and
+                  // the app's banners above, they filled the screen: not one result
+                  // could be seen, and the page overflowed.
+                  Expanded(
+                    child: CustomScrollView(
+                      keyboardDismissBehavior: .onDrag,
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: padding.add(
+                              const .symmetric(vertical: HiwiskiMetrics.space8),
                             ),
-                          ],
+                            child: Column(
+                              crossAxisAlignment: .stretch,
+                              children: [
+                                Wrap(
+                                  spacing: HiwiskiMetrics.space8,
+                                  runSpacing: HiwiskiMetrics.space8,
+                                  children: [
+                                    for (final type in SearchType.values)
+                                      FilterPill(
+                                        label: _label(l, type),
+                                        selected: state.types.contains(type),
+                                        onTap: () => ref
+                                            .read(
+                                              searchViewModelProvider.notifier,
+                                            )
+                                            .toggleType(type),
+                                      ),
+                                    FilterPill(
+                                      key: SearchKeys.searchIncludeArchive,
+                                      label: l.searchIncludeArchive,
+                                      selected: state.includeArchived,
+                                      onTap: () => ref
+                                          .read(
+                                            searchViewModelProvider.notifier,
+                                          )
+                                          .toggleArchived(),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: HiwiskiMetrics.space8),
+                                TagFilterBar(
+                                  tags: state.tags,
+                                  selected: state.tagFilter,
+                                  onToggle: (id) => ref
+                                      .read(searchViewModelProvider.notifier)
+                                      .toggleTag(id),
+                                  onClear: () => ref
+                                      .read(searchViewModelProvider.notifier)
+                                      .clearTags(),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        const SizedBox(height: HiwiskiMetrics.space8),
-                        TagFilterBar(
-                          tags: state.tags,
-                          selected: state.tagFilter,
-                          onToggle: (id) => ref
-                              .read(searchViewModelProvider.notifier)
-                              .toggleTag(id),
-                          onClear: () => ref
-                              .read(searchViewModelProvider.notifier)
-                              .clearTags(),
-                        ),
+                        // **Offline** the client searches what is on the device — with an
+                        // honest note saying so.
+                        if (outcome != null && outcome.offline)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: padding,
+                              child: NoticeBar(
+                                icon: HiwiskiSymbols.cloudOff,
+                                text: l.searchOffline,
+                                background:
+                                    context.scheme.surfaceContainerHighest,
+                                foreground: context.scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        if (state.failure case final failure?)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: padding,
+                              child: NoticeBar.error(
+                                context,
+                                text: failureText(context, failure),
+                                onRetry: () => ref
+                                    .read(searchViewModelProvider.notifier)
+                                    .retry(),
+                              ),
+                            ),
+                          ),
+                        switch (outcome) {
+                          null when state.failure != null =>
+                            const SliverToBoxAdapter(),
+                          null => SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: EmptyState.inList(
+                              icon: HiwiskiSymbols.search,
+                              message: l.searchStart,
+                            ),
+                          ),
+                          final found when state.nothing => SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: EmptyState.inList(
+                              icon: HiwiskiSymbols.search,
+                              // Offline, an empty result means "not found here", not
+                              // "does not exist".
+                              message: found.offline
+                                  ? l.searchNothingHere
+                                  : l.searchNothing,
+                            ),
+                          ),
+                          final found => SliverPadding(
+                            padding: padding.add(
+                              const .only(bottom: HiwiskiMetrics.space32),
+                            ),
+                            sliver: SliverList.list(
+                              children: [
+                                // **An entered number jumps straight there.**
+                                if (found.jumpTo case final jump?)
+                                  Card(
+                                    color: context.scheme.primaryContainer,
+                                    child: ListTile(
+                                      leading: const Icon(
+                                        HiwiskiSymbols.arrowForward,
+                                      ),
+                                      title: Text(
+                                        l.searchJumpTo(
+                                          jump.entityKey ?? jump.title,
+                                        ),
+                                      ),
+                                      subtitle: Text(jump.title),
+                                      onTap: () => _open(jump),
+                                    ),
+                                  ),
+                                for (final hit in state.hits)
+                                  _Hit(
+                                    hit: hit,
+                                    term: state.term,
+                                    recipe: state.recipes.contains(hit.itemId),
+                                    onTap: () => _open(hit),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        },
                       ],
                     ),
-                  ),
-                  // **Offline** the client searches what is on the device — with an
-                  // honest note saying so.
-                  if (outcome != null && outcome.offline)
-                    Padding(
-                      padding: padding,
-                      child: NoticeBar(
-                        icon: HiwiskiSymbols.cloudOff,
-                        text: l.searchOffline,
-                        background: context.scheme.surfaceContainerHighest,
-                        foreground: context.scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  if (state.failure case final failure?)
-                    Padding(
-                      padding: padding,
-                      child: NoticeBar.error(
-                        context,
-                        text: failureText(context, failure),
-                        onRetry: () =>
-                            ref.read(searchViewModelProvider.notifier).retry(),
-                      ),
-                    ),
-                  Expanded(
-                    child: switch (outcome) {
-                      null when state.failure != null =>
-                        const SizedBox.shrink(),
-                      null => EmptyState(
-                        icon: HiwiskiSymbols.search,
-                        message: l.searchStart,
-                      ),
-                      final found when state.nothing => EmptyState(
-                        icon: HiwiskiSymbols.search,
-                        // Offline, an empty result means "not found here", not
-                        // "does not exist".
-                        message: found.offline
-                            ? l.searchNothingHere
-                            : l.searchNothing,
-                      ),
-                      final found => ListView(
-                        padding: padding.add(
-                          const .only(bottom: HiwiskiMetrics.space32),
-                        ),
-                        children: [
-                          // **An entered number jumps straight there.**
-                          if (found.jumpTo case final jump?)
-                            Card(
-                              color: context.scheme.primaryContainer,
-                              child: ListTile(
-                                leading: const Icon(
-                                  HiwiskiSymbols.arrowForward,
-                                ),
-                                title: Text(
-                                  l.searchJumpTo(jump.entityKey ?? jump.title),
-                                ),
-                                subtitle: Text(jump.title),
-                                onTap: () => _open(jump),
-                              ),
-                            ),
-                          for (final hit in state.hits)
-                            _Hit(
-                              hit: hit,
-                              term: state.term,
-                              recipe: state.recipes.contains(hit.itemId),
-                              onTap: () => _open(hit),
-                            ),
-                        ],
-                      ),
-                    },
                   ),
                 ],
               ),
@@ -264,8 +295,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   /// `TD-14` jumps straight there — and the same rule
   /// applies to a reference chip. That is why it lives in one place, in `core/routing`.
   void _open(SearchHitView hit) {
-    // Navigation: nothing to wait for and nothing that fails.
-    openItem(context, ref, itemType: hit.itemType, itemId: hit.itemId).ignore();
+    // On top of the results, so that "Back" returns to them. Navigation: nothing
+    // to wait for and nothing that fails.
+    openItem(
+      context,
+      ref,
+      itemType: hit.itemType,
+      itemId: hit.itemId,
+      push: true,
+    ).ignore();
   }
 }
 

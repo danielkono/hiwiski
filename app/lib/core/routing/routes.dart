@@ -237,8 +237,20 @@ class TodoDetailRoute extends HiwiskiRouteData with $TodoDetailRoute {
       TodoDetailScreen(todoId: todoId);
 }
 
-class SearchRoute extends HiwiskiRootRouteData with $SearchRoute {
+/// Search lies on top of the page it was opened from: "Back" returns there, and from
+/// a result back to the results. Opened in place of the page, "Back" from search led
+/// to the start, and from a result into the result's area — the results were gone.
+class SearchRoute extends HiwiskiRouteData with $SearchRoute {
   const SearchRoute();
+
+  /// Opens search over the current page — not a second time over itself.
+  static void open(BuildContext context) {
+    final router = GoRouter.of(context);
+    const search = SearchRoute();
+    if (router.state.uri.path == search.location) return;
+    // The pushed route answers nothing here.
+    search.push<void>(context).ignore();
+  }
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>

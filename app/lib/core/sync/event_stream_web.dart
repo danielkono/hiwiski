@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show VoidCallback;
 import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
@@ -17,6 +18,7 @@ class EventStreamImpl implements EventStream {
     required String baseUrl,
     required String ticket,
     void Function(bool running)? onRestoring,
+    VoidCallback? onFamily,
   }) {
     final controller = StreamController<int>();
     final source = web.EventSource(
@@ -32,6 +34,10 @@ class EventStreamImpl implements EventStream {
         );
         if (seq != null) controller.add(seq);
       }).toJS,
+    );
+    source.addEventListener(
+      EventStreamWire.familyEvent,
+      ((web.Event event) => onFamily?.call()).toJS,
     );
     source.addEventListener(
       EventStreamWire.restoringEvent,

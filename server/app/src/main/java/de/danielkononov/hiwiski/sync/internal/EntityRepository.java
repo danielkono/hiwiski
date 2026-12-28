@@ -91,6 +91,17 @@ class EntityRepository {
         return record == null ? Optional.empty() : Optional.of(toSnapshot(type, record));
     }
 
+    /**
+     * Whether no item of this type's table holds the readable key -- a deleted one
+     * neither: the key is unique over all of them, and a mention of it may still lead
+     * to the trash.
+     */
+    boolean keyFree(SyncType type, String key) {
+        return type.keyColumn()
+                .map(column -> !db.fetchExists(db.selectOne().from(type.table()).where(column.eq(key))))
+                .orElse(false);
+    }
+
     /** When the item was deleted -- empty while it lives or if there is none. */
     Optional<OffsetDateTime> deletedAt(SyncType type, UUID entityId) {
         return Optional.ofNullable(db.select(deletedAt(type))
@@ -260,7 +271,7 @@ class EntityRepository {
                     || ownChange.test(lastChanged);
             if (mayWrite) {
                 accepted.put(field.name(), incoming.get(field.name()));
-            } else {
+            } else if (!holdsAlready(field, incoming.get(field.name()), current)) {
                 rejected.add(field.name());
             }
         }
@@ -275,11 +286,57 @@ class EntityRepository {
                     || ownChange.test(lastChanged);
             if (mayWrite) {
                 accepted.put(property.name(), incoming.get(property.name()));
-            } else {
+            } else if (!sameValue(incoming.get(property.name()), current.fields().get(property.name()))) {
                 rejected.add(property.name());
             }
         }
         return new UpsertResult(accepted, rejected);
+    }
+
+    /**
+     * Whether the field holds [incoming] already: then nothing collided, although
+     * someone else changed it since the device's base. Two devices that tick off the
+     * same task, or move a card to the same column, were shown a conflict between two
+     * equal values -- one card restored offline raised eleven. Compared as written and
+     * read back, so that a date or a number spelled differently counts as the same.
+     */
+    @SuppressWarnings("unchecked")
+    private static boolean holdsAlready(SyncField<?> field, Object incoming, Snapshot current) {
+        var typed = (SyncField<Object>) field;
+        try {
+            return sameValue(typed.encode().apply(typed.decode().apply(incoming)), current.fields().get(field.name()));
+        } catch (RuntimeException unreadable) {
+            // A value the field cannot take is not the one it holds.
+            return false;
+        }
+    }
+
+    /** Equal as JSON values: a number by its value, a map whatever its order. */
+    static boolean sameValue(Object a, Object b) {
+        if (a instanceof Number x && b instanceof Number y) {
+            return new java.math.BigDecimal(x.toString()).compareTo(new java.math.BigDecimal(y.toString())) == 0;
+        }
+        if (a instanceof Map<?, ?> x && b instanceof Map<?, ?> y) {
+            return x.size() == y.size()
+                    && x.entrySet().stream()
+                            .allMatch(entry -> y.containsKey(entry.getKey())
+                                    && sameValue(entry.getValue(), y.get(entry.getKey())));
+        }
+        if (a instanceof List<?> x && b instanceof List<?> y) {
+            if (x.size() != y.size()) {
+                return false;
+            }
+            for (int i = 0; i < x.size(); i++) {
+                if (!sameValue(x.get(i), y.get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (a instanceof Object[] x && b instanceof Object[] y) {
+            return sameValue(java.util.Arrays.asList(x), java.util.Arrays.asList(y));
+        }
+        return java.util.Objects.equals(a, b);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

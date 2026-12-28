@@ -2,6 +2,7 @@ package de.danielkononov.hiwiski.todo.internal;
 
 import static de.danielkononov.hiwiski.db.generated.Tables.TODO;
 import static de.danielkononov.hiwiski.db.generated.Tables.TODO_LIST;
+import static de.danielkononov.hiwiski.db.generated.Tables.TODO_OCCURRENCE;
 
 import de.danielkononov.hiwiski.api.model.ListSummary;
 import de.danielkononov.hiwiski.api.model.ListSummaryColumn;
@@ -9,11 +10,17 @@ import de.danielkononov.hiwiski.api.model.ListSummaryItem;
 import de.danielkononov.hiwiski.db.generated.tables.records.TodoRecord;
 import de.danielkononov.hiwiski.platform.ChangeSequence;
 import de.danielkononov.hiwiski.platform.HiwiskiException;
+import de.danielkononov.hiwiski.recurrence.Recurrence;
 import de.danielkononov.hiwiski.sync.ChangeVisibility;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.jooq.DSLContext;
 import org.jooq.JSONB;
@@ -45,6 +52,12 @@ class ListSummaryService {
 
     private static final String DONE = "DONE";
 
+    /** A series' dates are days: expanded without a zone. */
+    private static final String UTC = "UTC";
+
+    /** How far past its last settled day a series is searched for its next one. */
+    private static final long SERIES_HORIZON_DAYS = 367L * 4;
+
     private static final Logger LOG = LoggerFactory.getLogger(ListSummaryService.class);
 
     /**
@@ -60,12 +73,19 @@ class ListSummaryService {
     private final ChangeVisibility visibility;
     private final ChangeSequence sequence;
     private final ObjectMapper mapper;
+    private final Recurrence recurrence;
 
-    ListSummaryService(DSLContext db, ChangeVisibility visibility, ChangeSequence sequence, ObjectMapper mapper) {
+    ListSummaryService(
+            DSLContext db,
+            ChangeVisibility visibility,
+            ChangeSequence sequence,
+            ObjectMapper mapper,
+            Recurrence recurrence) {
         this.db = db;
         this.visibility = visibility;
         this.sequence = sequence;
         this.mapper = mapper;
+        this.recurrence = recurrence;
     }
 
     /** A board's column as stored on the list. */
@@ -120,7 +140,7 @@ class ListSummaryService {
                 list.getKind(),
                 todos.size() - done,
                 done,
-                shown.stream().limit(limit).map(ListSummaryService::item).toList(),
+                items(shown.stream().limit(limit).toList()),
                 shown.size() > limit);
         summary.setColorToken(list.getColorToken());
         summary.setArchived(list.getArchivedAt() != null);
@@ -163,11 +183,63 @@ class ListSummaryService {
         return DONE.equals(todo.getStatus());
     }
 
-    private static ListSummaryItem item(TodoRecord todo) {
+    private List<ListSummaryItem> items(List<TodoRecord> todos) {
+        Map<UUID, Set<LocalDate>> settled = settled(todos);
+        return todos.stream()
+                .map(todo -> item(todo, due(todo, settled.getOrDefault(todo.getId(), Set.of()))))
+                .toList();
+    }
+
+    /** The days ticked off or skipped of the series among {@code todos}. */
+    private Map<UUID, Set<LocalDate>> settled(List<TodoRecord> todos) {
+        List<UUID> series = todos.stream()
+                .filter(todo -> todo.getRrule() != null && todo.getDueDate() != null)
+                .map(TodoRecord::getId)
+                .toList();
+        if (series.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Set<LocalDate>> settled = new HashMap<>();
+        db.select(TODO_OCCURRENCE.TODO_ID, TODO_OCCURRENCE.OCCURRENCE_DATE)
+                .from(TODO_OCCURRENCE)
+                .where(TODO_OCCURRENCE.TODO_ID.in(series))
+                .and(TODO_OCCURRENCE.DELETED_AT.isNull())
+                .forEach(row -> settled.computeIfAbsent(row.value1(), id -> new HashSet<>())
+                        .add(row.value2()));
+        return settled;
+    }
+
+    /**
+     * The day a task is due now, as the app shows it: for a series its first occurrence
+     * not ticked off or skipped -- the due date is where the series starts, and ticking
+     * one off records an occurrence and leaves the task open -- otherwise its due date.
+     * The search reaches four years past the last settled day.
+     */
+    private LocalDate due(TodoRecord todo, Set<LocalDate> settled) {
+        LocalDate start = todo.getDueDate();
+        String rrule = todo.getRrule();
+        if (start == null || rrule == null || rrule.isBlank() || !recurrence.accepts(rrule)) {
+            return start;
+        }
+        LocalDate last = settled.stream().max(LocalDate::compareTo).filter(start::isBefore).orElse(start);
+        return recurrence.expand(
+                        rrule,
+                        start.atStartOfDay(),
+                        UTC,
+                        start.atStartOfDay(),
+                        last.plusDays(SERIES_HORIZON_DAYS).atStartOfDay())
+                .stream()
+                .map(LocalDateTime::toLocalDate)
+                .filter(day -> !settled.contains(day))
+                .findFirst()
+                .orElse(start);
+    }
+
+    private static ListSummaryItem item(TodoRecord todo, LocalDate due) {
         var item = new ListSummaryItem(todo.getId(), todo.getTitle(), isDone(todo));
         item.setAmount(todo.getAmount());
         item.setUnit(todo.getUnit());
-        item.setDueDate(todo.getDueDate());
+        item.setDueDate(due);
         if (todo.getDueTime() != null) {
             item.setDueTime(String.format("%02d:%02d", todo.getDueTime().getHour(), todo.getDueTime().getMinute()));
         }

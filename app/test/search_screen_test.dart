@@ -110,6 +110,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(Duration.zero);
   });
+
+  // With the keyboard open and the app's banners above it, the filters filled the
+  // screen: not one result could be seen, and the page overflowed by 36 pixels.
+  testWidgets('with little room the results scroll with the filters', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 260);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(tester);
+    await tester.enterText(find.byKey(SearchKeys.searchInput), 'kin');
+    await tester.pump(const Duration(milliseconds: 300));
+    search.answer('kin', 'Kinokarten');
+    // The ViewModel rebuilds its state asynchronously.
+    await tester.pump();
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    // The filters scroll away, the hit comes up below the field.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pump();
+    expect(find.textContaining('Kinokarten'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
 }
 
 class _FakeSearch implements SearchRepository {

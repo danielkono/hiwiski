@@ -274,9 +274,15 @@ class _PageScreenState extends ConsumerState<PageScreen> {
           .archive(page, withSubpages: withSubpages),
     );
     if (!mounted) return;
+    // "Undo" may come once the page is closed, and its view model with it: it goes
+    // through the container, which outlives the page.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final pageId = page.id;
     showArchivedSnackBar(
       context,
-      onUndo: () => _viewModel.restorePages(archived),
+      onUndo: () => container
+          .read(pageViewModelProvider(pageId).notifier)
+          .restorePages(archived),
     );
   }
 

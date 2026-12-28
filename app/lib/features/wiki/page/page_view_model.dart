@@ -20,7 +20,9 @@ import '../../../domain/links/link_index.dart';
 import '../../../domain/tags/tag.dart';
 import '../../../domain/wiki/pinboard.dart';
 import '../../../domain/wiki/wiki_models.dart';
+import '../../../domain/wiki/page_moves.dart';
 import '../../../domain/wiki/wiki_page.dart';
+import '../new_viewers.dart';
 
 part 'page_view_model.g.dart';
 
@@ -34,6 +36,10 @@ final addContentImagesMutation = Mutation<List<String>>(
 final archivePageMutation = Mutation<List<WikiPage>>(
   label: 'pageViewModel.archive',
 );
+
+/// `move`, run by the move sheet: it asks the member when the answer names who the
+/// move would show the page to, and runs it again once they agree.
+final movePageMutation = Mutation<NewViewers?>(label: 'pageViewModel.move');
 
 /// A wiki page as its screen, its body and a link's preview show it.
 @immutable
@@ -154,6 +160,13 @@ class PageState {
   List<Ingredient> get scaledIngredients => [
     for (final item in Ingredient.decode(page.ingredients))
       item.scaled(_baseServings, shownServings),
+  ];
+
+  /// What can go on a shopping list: an ingredient without a name has nothing to
+  /// buy.
+  List<Ingredient> get shoppingIngredients => [
+    for (final item in scaledIngredients)
+      if (item.named) item,
   ];
 }
 
@@ -295,8 +308,30 @@ class PageViewModel extends _$PageViewModel {
   Future<void> toggleTask(WikiPage page, int index) =>
       ref.read(wikiRepositoryProvider).toggleTaskAt(page, index);
 
-  Future<void> move(WikiPage page, String? parentId) =>
-      ref.read(wikiRepositoryProvider).movePage(page, parentId);
+  /// Moves [page] under [parentId] — unless that shows it to someone who does not
+  /// see it now and the member has not [shown] it knowingly: then nothing moves, and
+  /// the answer says to whom it would.
+  @command
+  Future<NewViewers?> move(
+    WikiPage page,
+    String? parentId, {
+    bool shown = false,
+  }) async {
+    if (!shown) {
+      final viewers = await newViewersOfMove(
+        access: ref.read(accessRepositoryProvider),
+        family: ref.read(familyRepositoryProvider),
+        page: page,
+        parent: parentId == null
+            ? null
+            : state.value?.pages.where((row) => row.id == parentId).firstOrNull,
+        me: ref.read(sessionProvider).member?.id,
+      );
+      if (viewers != null) return viewers;
+    }
+    await ref.read(wikiRepositoryProvider).movePage(page, parentId);
+    return null;
+  }
 }
 
 /// One revision in full, opened for reading.

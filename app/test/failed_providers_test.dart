@@ -188,6 +188,22 @@ void main() {
       expect((await log.read()).single.kind, equals('warning'));
     });
 
+    // Created here and opened at once, a page asked for its share, history and
+    // versions before the server had it: three errors for every new item.
+    test('an item still being created is no error, and asked again', () async {
+      final fresh = FutureProvider<int>(
+        (ref) async => throw const HiwiskiFailure.notOnServerYet(),
+      );
+      container.listen(fresh, (_, _) {});
+      await expectLater(
+        container.read(fresh.future),
+        throwsA(isA<HiwiskiFailure>()),
+      );
+
+      expect(await log.read(), isEmpty);
+      expect(failed.count, equals(1));
+    });
+
     test('so is an image that could not come', () async {
       final picture = FutureProvider<int>(
         (ref) async => throw const ImageUnreachable(),

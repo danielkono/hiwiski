@@ -225,11 +225,54 @@ class StuckChangesViewModel extends _$StuckChangesViewModel {
   Future<void> discard() => ref.read(syncRepositoryProvider).discardStuck();
 }
 
+/// One entry of what a backup restore left behind, as the list shows it.
+@immutable
+class const LeftBehindEntry({
+  required final LeftBehindItem item,
+
+  /// The member's own. The others' are listed after them: nearly two hundred bare
+  /// names mixed the member's few with what others had changed.
+  required final bool mine,
+
+  /// The owner's name, for an entry not the member's own; empty if unknown.
+  required final String owner,
+}) {
+  @override
+  bool operator ==(Object other) =>
+      other is LeftBehindEntry &&
+      other.item == item &&
+      other.mine == mine &&
+      other.owner == owner;
+
+  @override
+  int get hashCode => Object.hash(item, mine, owner);
+}
+
 /// What a backup restore left behind, as a list that closes once it is decided.
 @riverpod
 class LeftBehindViewModel extends _$LeftBehindViewModel {
   @override
-  Future<List<LeftBehindItem>> build() => ref.watch(_leftBehindProvider.future);
+  Future<List<LeftBehindEntry>> build() async {
+    final items = await ref.watch(_leftBehindProvider.future);
+    final me = ref.watch(sessionProvider.select((s) => s.member?.id));
+    final names = {
+      for (final member
+          in ref.watch(_membersProvider).value ?? const <Member>[])
+        member.id: member.displayName,
+    };
+    final entries = [
+      for (final item in items)
+        LeftBehindEntry(
+          item: item,
+          mine: item.ownerId == me,
+          owner: names[item.ownerId] ?? '',
+        ),
+    ];
+    return [
+      ...entries.where((entry) => entry.mine),
+      ...entries.where((entry) => !entry.mine),
+    ];
+  }
 
   /// Brings [item] back — every one without.
   Future<void> restore([LeftBehindItem? item]) => ref

@@ -15,6 +15,7 @@ class Calendar {
     required this.position,
     required this.tags,
     this.defaultReminderMinutes,
+    this.publishable = false,
   });
 
   final String id;
@@ -30,6 +31,9 @@ class Calendar {
   /// Minutes before the start for every event without a reminder of its own.
   final int? defaultReminderMinutes;
 
+  /// Whether members who see it may put it into a calendar link of their own.
+  final bool publishable;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -43,7 +47,8 @@ class Calendar {
           other.kind == kind &&
           other.position == position &&
           other.tags == tags &&
-          other.defaultReminderMinutes == defaultReminderMinutes;
+          other.defaultReminderMinutes == defaultReminderMinutes &&
+          other.publishable == publishable;
 
   @override
   int get hashCode => Object.hashAll([
@@ -57,6 +62,7 @@ class Calendar {
     position,
     tags,
     defaultReminderMinutes,
+    publishable,
   ]);
 }
 

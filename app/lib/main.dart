@@ -37,10 +37,12 @@ import 'core/theme/hiwiski_color_schemes.dart';
 import 'core/theme/hiwiski_theme.dart';
 import 'core/theme/system_bars.dart';
 import 'core/theme/theme_modes.dart';
+import 'core/ui/pop_guard.dart';
 import 'core/ui/undo_snack_bar.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  PopGuard.install(binding.platformDispatcher);
   keepInputsFromZooming();
   keepPageInPlace();
   registerFontLicenses();

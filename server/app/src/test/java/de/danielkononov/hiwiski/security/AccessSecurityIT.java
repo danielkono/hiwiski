@@ -633,6 +633,96 @@ class AccessSecurityIT {
     }
 
     // ---------------------------------------------------------------------------------
+    // A shared calendar goes into a member's link only while its owner allows it
+    // ---------------------------------------------------------------------------------
+
+    @Test
+    void aSharedCalendarGoesIntoAMembersLinkOnlyWhileItsOwnerAllowsIt() {
+        UUID family = create(annasDevice, CALENDAR, Map.of("name", "Family", "colorToken", "BLUE", "kind", "LOCAL"));
+        createIn(annasDevice, EVENT, timed("Annas dentist"), CALENDAR, family);
+        share(anna, CALENDAR, family, ben, "WRITE");
+        String token = token();
+        create(bensDevice, "CALENDAR_FEED", Map.of(
+                "name", "Bens phone", "calendarIds", List.of(family.toString()), "contentMode", "FULL", "token", token));
+
+        assertThat(feedOf(token)).as("not allowed").doesNotContain("Annas dentist");
+
+        // Ben may write the calendar; whether it leaves the family as a link is Anna's.
+        bensDevice.push(SyncClient.mutation(CALENDAR, family, version("calendar", family), Map.of("publishable", true)));
+        assertThat(db.fetchValue("select publishable from calendar where id = ?", family)).isEqualTo(false);
+        annasDevice.push(SyncClient.mutation(CALENDAR, family, version("calendar", family), Map.of("publishable", true)));
+        assertThat(feedOf(token)).as("allowed").contains("Annas dentist");
+
+        unshare(anna, CALENDAR, family);
+        assertThat(feedOf(token)).as("no longer shared with Ben").doesNotContain("Annas dentist");
+    }
+
+    @Test
+    void theOwnerSeesWhoPublishesTheCalendarAndTakesItOut() {
+        UUID family = create(annasDevice, CALENDAR, Map.of(
+                "name", "Family", "colorToken", "BLUE", "kind", "LOCAL", "publishable", true));
+        createIn(annasDevice, EVENT, timed("Annas dentist"), CALENDAR, family);
+        share(anna, CALENDAR, family, ben, "WRITE");
+        UUID football = create(bensDevice, CALENDAR, Map.of("name", "Football", "colorToken", "GREEN", "kind", "LOCAL"));
+        createIn(bensDevice, EVENT, timed("Bens match"), CALENDAR, football);
+        String token = token();
+        UUID feed = create(bensDevice, "CALENDAR_FEED", Map.of(
+                "name", "Grandma",
+                "calendarIds", List.of(family.toString(), football.toString()),
+                "contentMode", "FULL",
+                "token", token));
+
+        rest.get().uri("/api/v1/calendars/" + family + "/links").headers(ben.auth())
+                .exchange().expectStatus().isForbidden();
+        rest.get().uri("/api/v1/calendars/" + family + "/links").headers(carl.auth())
+                .exchange().expectStatus().isNotFound();
+        var links = links(family);
+        assertThat(links).extracting(link -> link.get("feedId")).containsExactly(feed.toString());
+        assertThat(links.getFirst()).containsEntry("name", "Grandma")
+                .containsEntry("ownerId", ben.memberId().toString())
+                .doesNotContainKey("token");
+
+        rest.delete().uri("/api/v1/calendars/" + family + "/links/" + feed).headers(ben.auth())
+                .exchange().expectStatus().isForbidden();
+        rest.delete().uri("/api/v1/calendars/" + family + "/links/" + feed).headers(anna.auth())
+                .exchange().expectStatus().isNoContent();
+
+        assertThat(feedOf(token)).doesNotContain("Annas dentist").contains("Bens match");
+        assertThat(links(family)).isEmpty();
+        // Ben's devices learn of it: the link changed in the log.
+        assertThat(ids(bensDevice.pullAll())).contains(feed.toString());
+        assertThat((Object[]) db.fetchValue("select calendar_ids from calendar_feed where id = ?", feed))
+                .containsExactly(football);
+        rest.delete().uri("/api/v1/calendars/" + family + "/links/" + feed).headers(anna.auth())
+                .exchange().expectStatus().isNotFound();
+    }
+
+    private String feedOf(String token) {
+        return rest.get()
+                .uri("/ics/" + token + ".ics")
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(String.class)
+                .returnResult()
+                .getResponseBody();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> links(UUID calendar) {
+        return (List<Map<String, Object>>) rest.get()
+                .uri("/api/v1/calendars/" + calendar + "/links")
+                .headers(anna.auth())
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(Map.class)
+                .returnResult()
+                .getResponseBody()
+                .get("links");
+    }
+
+    // ---------------------------------------------------------------------------------
     // Imports match only what the importer may write; refresh stops without WRITE
     // ---------------------------------------------------------------------------------
 

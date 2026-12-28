@@ -3,7 +3,7 @@
 Four widgets for the home screen of a phone or tablet, on iOS and Android: **upcoming
 events**, a **shopping list**, a **task list** and **one column of a Kanban board**. Each
 shows what the app is set to on that device (Account → Widgets); a tap opens what it shows,
-or its settings while it has none.
+or its settings while it has none — on an event, that event.
 
 They are **native** — SwiftUI with WidgetKit, Kotlin with Glance — not Flutter: the system
 asks for a widget's content in a process of its own while the app is closed, and only
@@ -104,12 +104,13 @@ screen) would write past the local database and its outbox, and are not offered.
 A tap opens the app with `hiwiski://widget/<address>`, where the address is **one of the
 app's own**: Flutter hands the router the link's path, so the router leads there — through
 the sign-in first, when nobody is signed in. A link of its own (`/list/<id>`) found no
-screen. `home_widgets_test.dart` pins the three addresses; a route that moves breaks a tap on
+screen. `home_widgets_test.dart` pins the four addresses; a route that moves breaks a tap on
 a widget.
 
 | Link | Opens |
 | --- | --- |
 | `hiwiski://widget/calendar` | the calendar (`CalendarRoute`) |
+| `hiwiski://widget/calendar/event/<eventId>?at=<start>` | the occurrence tapped (`EventRoute`) — on iOS only where the widget is larger than small, which opens the calendar as a whole |
 | `hiwiski://widget/tasks/list/<listId>` | the list (`TodoListRoute`) |
 | `hiwiski://widget/account/home-widgets?kind=<kind>` | Account → Widgets, with that widget's settings open (`HomeWidgetsRoute`) |
 
@@ -132,6 +133,10 @@ enum (`kind`, `colorToken`) is a string, and the widget falls back on an unknown
 The widgets' texts are native resources, since they run without the app:
 `ios/HiwiskiWidgets/{en,de}.lproj/Localizable.strings` and
 `android/app/src/main/res/values{,-de}/strings.xml`. Both languages, as in the ARB files.
+
+Times are on the 24-hour clock in every language, as the app shows them (`DateFormat.Hm`),
+not after the phone's setting: an English phone showed "10:00 PM" in the widget beside
+"22:00" in the app. Dates and day names follow the phone's language.
 
 ## Files
 

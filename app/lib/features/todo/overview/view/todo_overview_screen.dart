@@ -272,61 +272,65 @@ class _ListCard extends StatelessWidget {
     );
     // No clip: the content keeps its padding, and the ripple follows the shape —
     // a clip per card was a layer of its own in every frame of a scroll.
-    return Material(
-      color: scheme.surfaceContainerLow,
-      shape: shape,
-      child: InkWell(
-        customBorder: shape,
-        onTap: () => TodoListRoute(listId: summary.list.id).go(context),
-        child: Padding(
-          padding: const .symmetric(
-            horizontal: HiwiskiMetrics.space16,
-            vertical: HiwiskiMetrics.space14,
-          ),
-          child: Column(
-            crossAxisAlignment: .stretch,
-            children: [
-              Row(
-                spacing: HiwiskiMetrics.space12,
-                children: [
-                  ListKindTile(kind: summary.list.kind),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: .start,
-                      children: [
-                        // Title with the mono number next to it.
-                        Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(text: summary.list.name),
-                              if (summary.list.entityKey case final key?)
-                                TextSpan(
-                                  text: '  $key',
-                                  style: context.tokens.text.entityKey,
-                                ),
-                            ],
+    // A button to assistive technology: a tap opens the list.
+    return Semantics(
+      button: true,
+      child: Material(
+        color: scheme.surfaceContainerLow,
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: () => TodoListRoute(listId: summary.list.id).go(context),
+          child: Padding(
+            padding: const .symmetric(
+              horizontal: HiwiskiMetrics.space16,
+              vertical: HiwiskiMetrics.space14,
+            ),
+            child: Column(
+              crossAxisAlignment: .stretch,
+              children: [
+                Row(
+                  spacing: HiwiskiMetrics.space12,
+                  children: [
+                    ListKindTile(kind: summary.list.kind),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: .start,
+                        children: [
+                          // Title with the mono number next to it.
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(text: summary.list.name),
+                                if (summary.list.entityKey case final key?)
+                                  TextSpan(
+                                    text: '  $key',
+                                    style: context.tokens.text.entityKey,
+                                  ),
+                              ],
+                            ),
+                            overflow: .ellipsis,
+                            style: context.tokens.text.cardTitle,
                           ),
-                          overflow: .ellipsis,
-                          style: context.tokens.text.cardTitle,
-                        ),
-                        Text(
-                          l.todoCounts(summary.open, summary.done),
-                          style: context.texts.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                          Text(
+                            l.todoCounts(summary.open, summary.done),
+                            style: context.texts.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: HiwiskiMetrics.space10),
-              ThinProgress(value: summary.progress),
-              if (summary.list.tags.isNotEmpty) ...[
+                  ],
+                ),
                 const SizedBox(height: HiwiskiMetrics.space10),
-                TagChips(raw: summary.list.tags),
+                ThinProgress(value: summary.progress),
+                if (summary.list.tags.isNotEmpty) ...[
+                  const SizedBox(height: HiwiskiMetrics.space10),
+                  TagChips(raw: summary.list.tags),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

@@ -9,8 +9,10 @@ import 'package:hiwiski/core/db/hiwiski_database.dart';
 import 'package:hiwiski/core/l10n/generated/app_localizations.dart';
 import 'package:hiwiski/core/storage/local_settings.dart';
 import 'package:hiwiski/core/theme/hiwiski_theme.dart';
+import 'package:hiwiski/core/ui/info_property.dart';
 import 'package:hiwiski/core/ui/ui_keys.dart';
 import 'package:hiwiski/domain/calendar/event_draft.dart';
+import 'package:hiwiski/features/calendar/view/reminder_picker.dart';
 import 'package:hiwiski/features/calendar/event/view/event_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -44,6 +46,7 @@ void main() {
       draft: EventDraft(
         title: 'Dentist',
         time: TimedEvent(DateTime(2026, 3, 2, 9), DateTime(2026, 3, 2, 10)),
+        reminderMinutes: 45,
       ),
     );
     container.dispose();
@@ -132,6 +135,21 @@ void main() {
       () => db.select(db.events).getSingle(),
     ))!;
     expect(row.title, equals('Dentist'));
+    await unmount(tester);
+  });
+
+  // Calendar, repeat, reminder and the assigned are the info bar's. The page's text
+  // showed reminder and assigned again; while editing, the fields stood beside the
+  // same rows.
+  testWidgets('each of the event\'s properties stands once', (tester) async {
+    final l = lookupL(const Locale('en'));
+    await open(tester);
+    expect(find.text(eventReminderLabel(l, 45, null)), findsOneWidget);
+    expect(find.byType(InfoProperty), findsWidgets);
+
+    await tester.tap(find.text('Edit'));
+    await settle(tester);
+    expect(find.byType(InfoProperty), findsNothing);
     await unmount(tester);
   });
 }

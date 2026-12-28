@@ -194,6 +194,10 @@ paths:
     $ref: './paths/calendar.yaml#/PreviewSubscription'
   /api/v1/calendars/{calendarId}/import:
     $ref: './paths/calendar.yaml#/ImportIcs'
+  /api/v1/calendars/{calendarId}/links:
+    $ref: './paths/calendar.yaml#/CalendarLinks'
+  /api/v1/calendars/{calendarId}/links/{feedId}:
+    $ref: './paths/calendar.yaml#/CalendarLink'
   /api/v1/calendar/agenda:
     $ref: './paths/calendar.yaml#/Agenda'
 

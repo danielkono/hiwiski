@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/api/generated/export.dart'
     show
+        CalendarLinkInfo,
         ColorToken,
         IcsImportRequest,
         IcsImportResult,
@@ -130,6 +131,8 @@ class CalendarRepository {
           position: 0,
           tags: tags.join(','),
           defaultReminderMinutes: defaultReminderMinutes,
+          // Published by members only once its owner says so.
+          publishable: false,
         ),
         fields: {
           WireFields.name: name,
@@ -151,6 +154,7 @@ class CalendarRepository {
     String? colorToken,
     List<String>? tags,
     Change<int?>? defaultReminderMinutes,
+    bool? publishable,
   }) async {
     final fields = <String, dynamic>{
       WireFields.name: ?name,
@@ -158,6 +162,7 @@ class CalendarRepository {
       WireFields.tags: ?tags,
       if (defaultReminderMinutes != null)
         WireFields.defaultReminderMinutes: defaultReminderMinutes.value,
+      WireFields.publishable: ?publishable,
     };
     if (fields.isEmpty) return;
     await _writes.run(
@@ -173,6 +178,7 @@ class CalendarRepository {
           defaultReminderMinutes: defaultReminderMinutes == null
               ? const Value.absent()
               : Value(defaultReminderMinutes.value),
+          publishable: Value.absentIfNull(publishable),
         ),
         id: calendar.id,
         version: calendar.version,
@@ -651,6 +657,7 @@ class CalendarRepository {
           kind: CalendarKinds.external,
           position: 0,
           tags: '',
+          publishable: false,
         ),
         fields: {
           WireFields.name: name,
@@ -784,6 +791,27 @@ class CalendarRepository {
     _nudge();
   }
 
+  /// For a calendar's owner: the other members' calendar links that publish it.
+  /// Over REST — the links are their makers' and are synced to them only.
+  Future<List<CalendarLinkInfo>> calendarLinks(String calendarId) async {
+    final answer = await HiwiskiApi.run(
+      () => _api.calendar.listCalendarLinks(calendarId: calendarId),
+    );
+    return answer.links;
+  }
+
+  /// For a calendar's owner: takes it out of another member's link. The link's maker
+  /// learns of it with the next sync.
+  Future<void> removeCalendarFromLink({
+    required String calendarId,
+    required String feedId,
+  }) => HiwiskiApi.run(
+    () => _api.calendar.removeCalendarFromLink(
+      calendarId: calendarId,
+      feedId: feedId,
+    ),
+  );
+
   /// What an ICS address — or a file's content — holds, before subscribing or
   /// importing. Over REST, nothing is stored.
   Future<SubscriptionPreview> previewSubscription({String? url, String? ics}) =>
@@ -863,6 +891,7 @@ extension on CalendarRow {
     position: position,
     tags: tags,
     defaultReminderMinutes: defaultReminderMinutes,
+    publishable: publishable,
   );
 }
 

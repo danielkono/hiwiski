@@ -155,6 +155,12 @@ class _TodoDetailPageState extends ConsumerState<_TodoDetailPage> {
     final wide = InfoBar.besideContent(context);
     final list = state.list;
     final writable = state.writable;
+
+    /// Where "Back" and a delete lead: the task's list, or the overview when the
+    /// member sees the task without it.
+    void toParent() => list == null
+        ? const TodoRoute().go(context)
+        : TodoListRoute(listId: row.listId).go(context);
     final column = state.column;
     final aisle = state.aisle;
 
@@ -206,7 +212,7 @@ class _TodoDetailPageState extends ConsumerState<_TodoDetailPage> {
     Future<void> pickDue() async {
       final picked = await showDatePicker(
         context: context,
-        initialDate: row.dueDate ?? clock.now(),
+        initialDate: row.due ?? clock.now(),
         firstDate: DateTime(clock.now().year - 5),
         lastDate: DateTime(clock.now().year + 10),
       );
@@ -271,7 +277,8 @@ class _TodoDetailPageState extends ConsumerState<_TodoDetailPage> {
         else
           InfoProperty(
             label: l.todoDue,
-            value: switch (row.dueDate) {
+            // A series shows the occurrence it is due on now.
+            value: switch (row.due) {
               null => l.todoNoDue,
               final due => DateFormat(
                 DatePatterns.weekdayDayMonth,
@@ -305,7 +312,7 @@ class _TodoDetailPageState extends ConsumerState<_TodoDetailPage> {
             ),
             onTap: writable ? pickRepeat : null,
           ),
-        InfoProperty(label: l.todoList, value: list.name),
+        if (list != null) InfoProperty(label: l.todoList, value: list.name),
       ],
       actions: [
         if (writable)
@@ -316,9 +323,7 @@ class _TodoDetailPageState extends ConsumerState<_TodoDetailPage> {
               await ref
                   .read(todoDetailViewModelProvider(todoId).notifier)
                   .delete(row);
-              if (context.mounted) {
-                TodoListRoute(listId: row.listId).go(context);
-              }
+              if (context.mounted) toParent();
             },
           ),
       ],
@@ -341,15 +346,15 @@ class _TodoDetailPageState extends ConsumerState<_TodoDetailPage> {
         // Created offline means: no key yet.
         entityKey: row.entityKey ?? l.todoNoKey,
         crumbs: [
-          HeaderCrumb(
-            label: list.name,
-            onTap: () => TodoListRoute(listId: row.listId).go(context),
-          ),
+          if (list != null)
+            HeaderCrumb(
+              label: list.name,
+              onTap: () => TodoListRoute(listId: row.listId).go(context),
+            ),
         ],
-        onBack: () => goBack(
-          context,
-          () => TodoListRoute(listId: row.listId).go(context),
-        ),
+        // Without its list there is no list page below to go back to: the page
+        // under a task is its list's, which would say "This no longer exists".
+        onBack: list == null ? toParent : () => goBack(context, toParent),
         trailing: [
           if (state.archived) const ArchivedChip(),
           if (writable)

@@ -79,7 +79,17 @@ class BoardRepository {
   /// This device's start page among [boards] — made if there is none ([ensureStart]);
   /// `null` while it is too early to tell, for the reasons [boardOf] gives: made
   /// before the first sync, it would copy nothing of what the member set up.
-  Future<Board?> startOf(List<Board> boards, {required bool answered}) async {
+  ///
+  /// Against a server that keeps one start page per member ([perDevice] false, see
+  /// `startPagePerDevice`) the member's start page of before.
+  Future<Board?> startOf(
+    List<Board> boards, {
+    required bool answered,
+    bool perDevice = true,
+  }) async {
+    if (!perDevice) {
+      return boardOf(BoardKinds.start, boards, answered: answered);
+    }
     final device = await _device();
     final existing = boards
         .where(

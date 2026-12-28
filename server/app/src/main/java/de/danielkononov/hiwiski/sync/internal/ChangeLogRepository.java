@@ -119,6 +119,13 @@ class ChangeLogRepository implements de.danielkononov.hiwiski.sync.ChangeHistory
                 .fetch(this::toEntry);
     }
 
+    /** The position of the newest entry; -1 while the log is empty. */
+    @Transactional(readOnly = true)
+    long latest() {
+        Long seq = db.select(DSL.max(CHANGE_LOG.SEQ)).from(CHANGE_LOG).fetchOne(0, Long.class);
+        return seq == null ? -1 : seq;
+    }
+
     /** The device that wrote the change at this position — empty for the server itself. */
     @Transactional(readOnly = true)
     java.util.Optional<UUID> deviceOf(long seq) {

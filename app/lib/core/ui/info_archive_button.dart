@@ -10,8 +10,9 @@ import 'ui_keys.dart';
 /// "Archive …" at the bottom of an info bar, in one row with "Delete"
 /// (`InfoDeleteSection.besides`).
 ///
-/// No confirmation: archiving deletes nothing and is undone with one tap — the snackbar
-/// after it offers exactly that.
+/// No confirmation of its own: archiving deletes nothing and is undone with one tap —
+/// the snackbar after it offers exactly that. Only a list archived by someone who does
+/// not own it asks first, as it goes for its owner too (`confirmArchiveListForEveryone`).
 class InfoArchiveButton extends StatelessWidget {
   const InfoArchiveButton({
     super.key,

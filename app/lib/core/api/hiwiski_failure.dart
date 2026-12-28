@@ -24,6 +24,7 @@ abstract final class FailureCodes {
   static const calendarFeedNotFound = 'calendar.feed_not_found';
   static const syncValueTooLarge = SyncLimits.valueTooLarge;
   static const syncEntityDeleted = 'sync.entity_deleted';
+  static const syncUnknownEntityType = 'sync.unknown_entity_type';
 
   static const archiveReadOnly = 'archive.read_only';
 
@@ -110,6 +111,13 @@ abstract final class FailureCodes {
   /// the server while the cause was on the phone.
   static const deviceError = 'device.error';
 
+  /// Set by the app, not the server: the item was created here and its creation is
+  /// still on its way, so what the server keeps about it — its share, its history,
+  /// its versions — is not there yet. Asked for anyway, every new item answered
+  /// "not found" in the moment after it was created, and the app log listed each of
+  /// those as an error.
+  static const syncNotOnServerYet = 'sync.not_on_server_yet';
+
   /// The request as a whole: unreadable or too many mutations (`400`), too large a
   /// body (`413`).
   static const requestInvalid = 'request.invalid';
@@ -131,6 +139,9 @@ abstract final class FailureCodes {
 
   static const trashContainerGone = 'trash.container_gone';
   static const trashItemNotFound = 'trash.item_not_found';
+
+  /// A server-side change to an item that is not there (any more).
+  static const syncEntityNotFound = 'sync.entity_not_found';
 
   /// The prefix of every access error: whatever the reason, the item is gone for
   /// this reader.
@@ -158,6 +169,13 @@ class HiwiskiFailure implements Exception {
       correlationId = null,
       status = null;
 
+  /// The item was created here and the server does not have it yet.
+  const HiwiskiFailure.notOnServerYet()
+    : code = FailureCodes.syncNotOnServerYet,
+      params = const {},
+      correlationId = null,
+      status = null;
+
   /// What a proxy answers when the server behind it does not.
   static const _gatewayStatuses = {502, 503, 504};
 
@@ -175,6 +193,9 @@ class HiwiskiFailure implements Exception {
   final int? status;
 
   bool get isNetwork => code == FailureCodes.networkUnreachable;
+
+  /// The item is still being created here ([FailureCodes.syncNotOnServerYet]).
+  bool get isNotOnServerYet => code == FailureCodes.syncNotOnServerYet;
 
   bool get isUnauthorized => status == 401;
 
@@ -201,6 +222,10 @@ class HiwiskiFailure implements Exception {
       case .connectionTimeout:
       case .sendTimeout:
       case .receiveTimeout:
+        return const HiwiskiFailure.network();
+      // Half a JSON answer: the connection dropped while it came in. That is the way
+      // to the server, as when nothing came — not an error of the server's.
+      case .unknown when error.error is FormatException:
         return const HiwiskiFailure.network();
       default:
         break;

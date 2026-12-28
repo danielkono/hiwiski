@@ -10,6 +10,7 @@ import '../../../../core/ui/failure_text.dart';
 import '../../../../core/ui/notice_bar.dart';
 import '../../../../domain/wiki/wiki_page.dart';
 import '../page_view_model.dart';
+import '../../../../core/ui/readable_text.dart';
 
 /// One version of a page, opened from its history: for reading, and "Restore this
 /// version" for whoever may. **Conflict versions are marked.**
@@ -117,7 +118,7 @@ class RevisionView extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: HiwiskiMetrics.space12),
-              SelectableText(
+              ReadableText(
                 revision.content ?? '',
                 style: context.tokens.text.monoSmall,
               ),

@@ -36,10 +36,15 @@ class _PinboardPreviewCardState extends State<PinboardPreviewCard> {
   /// The part of the map the card shows now.
   Rect _area = .zero;
 
-  /// Full screen, growing out of the card.
-  void _open() {
+  /// Full screen, growing out of the card — for placing elements with [editing].
+  void _open({bool editing = false}) {
     // The route answers nothing here.
-    openPinboard(context, pageId: widget.page.id, from: _place).ignore();
+    openPinboard(
+      context,
+      pageId: widget.page.id,
+      from: _place,
+      editing: editing,
+    ).ignore();
   }
 
   /// Where the card is and shows the map — asked in every frame of the way out and
@@ -107,7 +112,10 @@ class _PinboardPreviewCardState extends State<PinboardPreviewCard> {
                   children: [
                     Positioned.fill(
                       child: map.isEmpty
-                          ? _Empty(writable: state.writable)
+                          ? _Empty(
+                              writable: state.writable,
+                              onStart: () => _open(editing: true),
+                            )
                           : Semantics(
                               label: l.pinboardPreview(map.nodes.length),
                               child: ExcludeSemantics(
@@ -151,35 +159,44 @@ class _PinboardPreviewCardState extends State<PinboardPreviewCard> {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.writable});
+  const _Empty({required this.writable, required this.onStart});
 
   final bool writable;
+
+  /// The canvas full screen, ready for the first element. The hint named the page's
+  /// "Edit", which edits its title and text and placed nothing.
+  final VoidCallback onStart;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    // The card is no taller for the button: closer to its edges, and smaller where a
+    // large text would not fit in it.
     return Center(
       child: Padding(
-        padding: const .all(HiwiskiMetrics.space24),
-        child: Column(
-          mainAxisSize: .min,
-          children: [
-            Icon(
-              HiwiskiSymbols.hub,
-              size: HiwiskiMetrics.icon48,
-              color: context.scheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: HiwiskiMetrics.space8),
-            Text(l.pinboardEmpty, textAlign: .center),
-            if (writable)
-              Text(
-                l.pinboardEmptyHint,
-                textAlign: .center,
-                style: context.texts.bodySmall?.copyWith(
-                  color: context.scheme.onSurfaceVariant,
-                ),
+        padding: const .all(HiwiskiMetrics.space12),
+        child: FittedBox(
+          fit: .scaleDown,
+          child: Column(
+            mainAxisSize: .min,
+            children: [
+              Icon(
+                HiwiskiSymbols.hub,
+                size: HiwiskiMetrics.icon48,
+                color: context.scheme.onSurfaceVariant,
               ),
-          ],
+              const SizedBox(height: HiwiskiMetrics.space8),
+              Text(l.pinboardEmpty, textAlign: .center),
+              if (writable) ...[
+                const SizedBox(height: HiwiskiMetrics.space8),
+                FilledButton.tonalIcon(
+                  icon: const Icon(HiwiskiSymbols.add),
+                  label: Text(l.pinboardEmptyStart),
+                  onPressed: onStart,
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

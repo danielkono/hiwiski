@@ -157,6 +157,28 @@ class ListSummaryIT {
     }
 
     @Test
+    void aSeriesIsDueOnItsFirstOccurrenceNotTickedOff() {
+        UUID chores = list(Map.of("name", "Chores", "kind", "STANDARD"));
+        UUID bins = todo(chores, Map.of(
+                "title", "Bins", "status", "OPEN", "dueDate", "2027-01-04", "rrule", "FREQ=WEEKLY;BYDAY=MO"));
+        var result = phone.push(SyncClient.withContainer(
+                SyncClient.mutation(
+                        "TODO_OCCURRENCE",
+                        UUID.randomUUID(),
+                        null,
+                        Map.of("occurrenceDate", "2027-01-04", "skipped", false)),
+                TODO,
+                bins));
+        assertThat(result).allMatch(r -> "applied".equals(r.get("status")));
+
+        var items = (List<Map<String, Object>>) summary(anna, chores, Map.of(), HttpStatus.OK).get("items");
+
+        assertThat(items).singleElement().satisfies(item -> assertThat(item)
+                .containsEntry("dueDate", "2027-01-11")
+                .containsEntry("done", false));
+    }
+
+    @Test
     void theLimitCutsTheEntriesButNotTheCounts() {
         UUID groceries = list(Map.of("name", "Groceries", "kind", "SHOPPING"));
         for (int i = 1; i <= 3; i++) {
@@ -192,12 +214,14 @@ class ListSummaryIT {
         return id;
     }
 
-    private void todo(UUID listId, Map<String, Object> fields) {
+    private UUID todo(UUID listId, Map<String, Object> fields) {
+        UUID id = UUID.randomUUID();
         var withList = new HashMap<>(fields);
         withList.put("listId", listId.toString());
         var result = phone.push(SyncClient.withContainer(
-                SyncClient.mutation(TODO, UUID.randomUUID(), null, withList), LIST, listId));
+                SyncClient.mutation(TODO, id, null, withList), LIST, listId));
         assertThat(result).allMatch(r -> "applied".equals(r.get("status")));
+        return id;
     }
 
     private void share(Family.Session owner, String type, UUID id, Family.Session with, String level) {

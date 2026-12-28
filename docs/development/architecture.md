@@ -177,6 +177,8 @@ The outbox holds one entry per local change. Every mutation carries:
   that sent whole rows would blank the fields it does not know.
 - **`baseVersion`** — the version it builds on, from the last pull. **It is never
   incremented locally**; doing so would turn every later change into a conflict.
+- **`entityKey`**, only with the creation of an item brought back after a restore: the
+  readable key it had, which the server gives again if the restore lost it.
 
 | Result | Meaning | The client |
 | --- | --- | --- |
@@ -325,6 +327,8 @@ who sees the item already. So *write* cannot share.
 
 **A share of its own replaces the inherited one**, for the item and everything below it.
 A page without its own shares that moves to another branch takes on that branch's.
+The app asks before such a move shows the page to anyone who does not see it yet, and
+names them (`app/lib/features/wiki/new_viewers.dart`).
 
 ### `effective_access`
 
@@ -374,7 +378,10 @@ their check-off fields, however much more the owner may (`pushToBoard`, through 
 sync's own push in the owner's name, so the owner's level, the archive and conflicts
 apply as on their phone). Under the same address the tablet fetches the images of
 what the board shows, on its tiles or its pinboard, and members' pictures. A **calendar
-feed** (`/ics/{token}.ics`) works the same way for the chosen calendars. That is why boards, widgets, feeds and list orders
+feed** (`/ics/{token}.ics`) works the same way for the chosen calendars: its maker's own,
+and others' they see whose owner lets members publish them (`calendar.publishable`, the
+owner's field); the owner lists those links and takes the calendar out of each
+(`/api/v1/calendars/{id}/links`). That is why boards, widgets, feeds and list orders
 cannot be shared — the server refuses it — and sync delivers their tokens to the owner's
 devices only.
 
@@ -464,6 +471,9 @@ tables, never a foreign key; the UUID is the identity. It cannot be the other wa
 an item created offline needs its identity before any counter can be reached, and
 "have a look at TD-14" is something you can say on the phone. Imported events get no
 key. A changed prefix applies to what is created afterwards; old numbers stay valid.
+A restore never hands out a number twice, and an item brought back after it keeps its
+number, so a mention written since the backup still leads to it
+([`server.md`](server.md), "Backup and restore").
 
 ### access and sync
 
@@ -492,7 +502,7 @@ reaches back as far as the log does, and says so.
 | `calendar` | `kind` (`LOCAL`, `EXTERNAL` for a subscription, `IMPORTED` for a file import — both read-only), `tags` and `default_reminder_minutes` that apply to all its events |
 | `event` | three time forms (below), `rrule`, `exceptions` (keyed by the original start, merged on sync), `attendees`, reminders, `source_uid`/`source_recurrence_id` for imports |
 | `calendar_subscription` | an ICS address fetched on an interval into an `EXTERNAL` calendar (or into a task list); matched by `UID` + `RECURRENCE-ID`, never by title. Title and time belong to the source; tags, assignment, reminder and completion to the family. |
-| `calendar_feed` | an export: calendars, `FULL` or `BUSY`, a token in plaintext (so the address can be shown again; it can only read) |
+| `calendar_feed` | an export: calendars, `FULL` or `BUSY`, a token in plaintext (so the address can be shown again; it can only read). Another member's calendar only while its owner sets `calendar.publishable` |
 | `wiki_page` | `parent_id` (any depth; `null` is a root), `position`, `kind`, `title`, `content` (Markdown), `tags`, `properties` (what the kind adds), archive fields |
 | `wiki_revision` | REST only; `kind` `SAVE` or `CONFLICT` |
 | `pinboard_node`, `pinboard_edge` | a pinboard's elements and the connections between them, items of their own in their page (`page_id`, the container whose share they inherit), so that each field of each element has its own conflict; they go and come back with their page and have no entry of their own in the trash. An element: `kind` (`PLAIN`, `NOTE`, `IMAGE`, `LINK`, `MEMBER`, `DRAWING` — one stroke drawn by hand), `x`, `y`, `width`, `height`, `layer` (a fraction, so a step up or down writes one element), `text` (a picture element's picture as a Markdown image, as in a page's text), `target` (a link element's item; a member element's member as `hiwiski://member/<id>`, which is no link of the page), `link_view` (`TITLE` or `CONTENT`), `color`, `shape`, `text_size`, `text_color`, `points` and `stroke_width` (a stroke's points across its element, so it scales with it, and its thickness; a stroke's `shape` names what it was drawn as — `RECTANGLE`, `ELLIPSE`, `TRIANGLE`, `DIAMOND`, `LINE`, `ARROW` — and makes it resizable, empty: freehand), `rotation` (whole degrees 0–359 clockwise about the centre; connections still meet the unturned outline), `text_align` (where a note's text stands: `TOP_LEFT` … `CENTER` … `BOTTOM_RIGHT`, nine in all; empty: top left), `text_flow` (what a note's lines fill: `BOX`, the largest box inside its shape, or `SHAPE`, the shape itself, each line as wide as the shape at its height; empty: `BOX`). `text_size` is `S`, `M`, `L`, `XL` or a size of its own in logical pixels (`"18"`, 4 to 400). A connection: `from_id`, `to_id`, `text`, `color`, `stroke_width`, `line` (`SOLID`, `DASHED`, `DOTTED`) and `arrows` (`NONE`, `END`, `START`, `BOTH`) — names in capitals, an unknown one drawn plain; both ends living elements of its page, checked on every write. |

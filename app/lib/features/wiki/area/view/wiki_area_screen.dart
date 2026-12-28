@@ -27,6 +27,7 @@ import '../../../../domain/wiki/page_moves.dart';
 import '../../page/view/page_kind.dart';
 import '../../page/view/page_screen.dart';
 import '../../recipe_import/view/recipe_import_sheet.dart';
+import '../../view/move_question.dart';
 import '../../view/wiki_keys.dart';
 import '../wiki_area_view_model.dart';
 import 'wiki_tree.dart';
@@ -109,13 +110,14 @@ class _WikiAreaScreenState extends ConsumerState<WikiAreaScreen> {
   /// [kind] preselects one ("New recipe" in an empty collection).
   Future<void> _create(String? parentId, [String? kind]) async {
     final l = L.of(context);
-    final parent = parentId == null
-        ? null
-        : ref.read(wikiAreaViewModelProvider).value?.node(parentId);
-    // What may go here, as the kinds say themselves (`PageKindView.offeredAs`).
+    final area = ref.read(wikiAreaViewModelProvider).value;
+    final parent = parentId == null ? null : area?.node(parentId);
+    // What may go here, as the kinds say themselves (`PageKindView.offeredAs`) — and
+    // as the server can keep it.
     final kinds = {
       for (final kind in PageKindView.all)
-        if (kind.offeredAs(l, parent) case final label?)
+        if (kind.offeredAs(l, parent) case final label?
+            when kind.code != PageKinds.pinboard || (area?.pinboards ?? true))
           kind.code: (label: label, icon: kind.icon(parent)),
     };
     final result = await showDialog<(String, String)>(
@@ -165,16 +167,30 @@ class _WikiAreaScreenState extends ConsumerState<WikiAreaScreen> {
     }
   }
 
-  /// A page dropped in the tree; a drop the member's level does not allow says so.
+  /// A page dropped in the tree; a drop the member's level does not allow says so,
+  /// and one that would show the page to someone new asks first.
   Future<void> _drop(String id, String targetId, DropZone zone) async {
     final messenger = ScaffoldMessenger.of(context);
     final notAllowed = L.of(context).wikiMoveNotAllowed;
-    final outcome = await dropPageMutation.run(
+    Future<DropResult> drop({bool shown = false}) => dropPageMutation.run(
       ref,
-      (tsx) =>
-          tsx.get(wikiAreaViewModelProvider.notifier).drop(id, targetId, zone),
+      (tsx) => tsx
+          .get(wikiAreaViewModelProvider.notifier)
+          .drop(id, targetId, zone, shown: shown),
     );
-    if (outcome == .notAllowed) {
+    DropResult result = await drop();
+    if (result case (outcome: DropOutcome.wouldShow, viewers: final viewers?)) {
+      final page = ref.read(wikiAreaViewModelProvider).value?.pageById(id);
+      if (!mounted) return;
+      final agreed = await confirmMoveShows(
+        context,
+        page: page?.title ?? '',
+        viewers: viewers,
+      );
+      if (!agreed || !mounted) return;
+      result = await drop(shown: true);
+    }
+    if (result.outcome == .notAllowed) {
       messenger.showSnackBar(SnackBar(content: Text(notAllowed)));
     }
   }
@@ -234,7 +250,7 @@ class _WikiAreaScreenState extends ConsumerState<WikiAreaScreen> {
     // "Above it the tag filter bar."
     final tree_ = WikiTree(
       nodes: state.shown,
-      groupShared: state.groupShared,
+      reach: state.reach,
       selectedId: _selectedId,
       onSelect: (page) => _select(page.id),
       onCreate: _create,
@@ -273,6 +289,23 @@ class _WikiAreaScreenState extends ConsumerState<WikiAreaScreen> {
 
     // On the phone a page is a screen of its own, and the filter bar steps aside.
     final pageOpen = compact && selected != null;
+
+    // Beside an open page the button stands in the tree's column, which it adds
+    // to. At the window's bottom right it lay over the page: its info column, the
+    // comment field's buttons, a recipe's "Add to shopping list". Put away with the
+    // tree, it leaves the page the room, as on the phone.
+    final besidePage = !compact && selected != null;
+    Widget newPage() => ListenableBuilder(
+      listenable: _pageActions,
+      builder: (context, _) => _pageActions.editing
+          ? const SizedBox.shrink()
+          : FloatingActionButton.extended(
+              key: WikiKeys.newPage,
+              onPressed: () => _create(null, PageKinds.page),
+              icon: const Icon(HiwiskiSymbols.add),
+              label: Text(l.wikiNewPage),
+            ),
+    );
 
     // The open page's own header: title, number, the pages above it as links, and
     // "Edit" — as a list has it. On the phone it is the screen's header; beside the
@@ -356,11 +389,25 @@ class _WikiAreaScreenState extends ConsumerState<WikiAreaScreen> {
                     ),
                   ),
                   Expanded(
-                    child: Padding(
-                      padding: const .only(
-                        left: HiwiskiMetrics.space32 - HiwiskiMetrics.space4,
-                      ),
-                      child: tree_,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: Padding(
+                            padding: const .only(
+                              left:
+                                  HiwiskiMetrics.space32 -
+                                  HiwiskiMetrics.space4,
+                            ),
+                            child: tree_,
+                          ),
+                        ),
+                        if (besidePage)
+                          PositionedDirectional(
+                            end: HiwiskiMetrics.space8,
+                            bottom: HiwiskiMetrics.space16,
+                            child: newPage(),
+                          ),
+                      ],
                     ),
                   ),
                 ],
@@ -443,17 +490,9 @@ class _WikiAreaScreenState extends ConsumerState<WikiAreaScreen> {
       // it. If the slot itself were filled or emptied, the Scaffold would scale the
       // button in or out, and also rotate it, because it cannot tell that the widget
       // in the slot is a labelled button.
-      floatingActionButton: ListenableBuilder(
-        listenable: _pageActions,
-        builder: (context, _) => state.empty || pageOpen || _pageActions.editing
-            ? const SizedBox.shrink()
-            : FloatingActionButton.extended(
-                key: WikiKeys.newPage,
-                onPressed: () => _create(null, PageKinds.page),
-                icon: const Icon(HiwiskiSymbols.add),
-                label: Text(l.wikiNewPage),
-              ),
-      ),
+      floatingActionButton: state.empty || pageOpen || besidePage
+          ? const SizedBox.shrink()
+          : newPage(),
     );
   }
 }
@@ -503,17 +542,24 @@ class _NewPageDialogState extends State<_NewPageDialog> {
         children: [
           Text(l.wikiNewKind, style: context.tokens.text.sectionLabel),
           const SizedBox(height: HiwiskiMetrics.space8),
-          SegmentedButton<String>(
+          // Chips, each as wide as its words, wrapping to a second row where the
+          // dialog is narrow: in thirds of a phone's dialog the labels broke into
+          // letters — "Reze/ptsa/mmlu/ng".
+          Wrap(
             key: WikiKeys.newPageKind,
-            segments: [
+            spacing: HiwiskiMetrics.space8,
+            runSpacing: HiwiskiMetrics.space8,
+            children: [
               for (final MapEntry(:key, value: (:label, :icon))
                   in widget.kinds.entries)
-                ButtonSegment(value: key, label: Text(label), icon: Icon(icon)),
+                ChoiceChip(
+                  avatar: Icon(icon),
+                  label: Text(label),
+                  selected: _kind == key,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() => _kind = key),
+                ),
             ],
-            selected: {_kind},
-            showSelectedIcon: false,
-            onSelectionChanged: (value) =>
-                setState(() => _kind = value.firstOrNull ?? _kind),
           ),
           const SizedBox(height: HiwiskiMetrics.space16),
           TextField(
@@ -530,8 +576,15 @@ class _NewPageDialogState extends State<_NewPageDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l.actionCancel),
         ),
-        // "Create" for something new, "Save" for a change.
-        FilledButton(onPressed: _done, child: Text(l.actionCreate)),
+        // "Create" for something new, "Save" for a change. Without a title there
+        // is nothing to create, as in "New list".
+        ListenableBuilder(
+          listenable: _controller,
+          builder: (context, _) => FilledButton(
+            onPressed: _controller.text.trim().isEmpty ? null : _done,
+            child: Text(l.actionCreate),
+          ),
+        ),
       ],
     );
   }

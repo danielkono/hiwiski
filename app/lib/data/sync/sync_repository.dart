@@ -74,31 +74,39 @@ class SyncRepository {
   }
 
   /// What a backup restore left behind on this device, for the member to decide on.
-  Stream<List<LeftBehindItem>> watchLeftBehind() => _engine.leftBehind
-      .watch()
-      .map((rows) => [for (final row in rows) leftBehindOf(row)]);
+  Stream<List<LeftBehindItem>> watchLeftBehind() =>
+      _engine.leftBehind.watch().asyncMap((rows) async {
+        final places = await _engine.leftBehind.placesOf(rows);
+        return [
+          for (final row in rows)
+            leftBehindOf(row, place: places[row.entityId]),
+        ];
+      });
 
   /// [row] as the member decides on it. A pinboard's element is named by its own
   /// words, as in the list of what did not sync — its copy keeps a note's Markdown
   /// and a picture's as its label.
   @visibleForTesting
-  static LeftBehindItem leftBehindOf(LeftBehindRow row) => .new(
-    entityType: row.entityType,
-    entityId: row.entityId,
-    label: switch (row.entityType) {
-      EntityTypes.pinboardNode => pinboardLabelOf(
-        _kindOf(row.fields),
-        row.label,
-      ),
-      EntityTypes.pinboardEdge => pinboardLabelOf(
-        PinboardKinds.plain,
-        row.label,
-      ),
-      _ => row.label,
-    },
-    deleted: row.deleted,
-    leftAt: row.leftAt,
-  );
+  static LeftBehindItem leftBehindOf(LeftBehindRow row, {String? place}) =>
+      .new(
+        entityType: row.entityType,
+        entityId: row.entityId,
+        label: switch (row.entityType) {
+          EntityTypes.pinboardNode => pinboardLabelOf(
+            _kindOf(row.fields),
+            row.label,
+          ),
+          EntityTypes.pinboardEdge => pinboardLabelOf(
+            PinboardKinds.plain,
+            row.label,
+          ),
+          _ => row.label,
+        },
+        deleted: row.deleted,
+        leftAt: row.leftAt,
+        ownerId: row.ownerId,
+        place: place,
+      );
 
   /// The kind in a pinboard element's copy, its [fields] as JSON.
   static String _kindOf(String fields) => switch (jsonDecode(fields)) {
@@ -124,11 +132,9 @@ class SyncRepository {
       ? null
       : {for (final item in items) (item.entityType, item.entityId)};
 
-  /// Gives the stuck changes up — and the message disappears at once.
-  Future<void> discardStuck() async {
-    await _outbox.discardStuck();
-    await _engine.refreshCounts();
-  }
+  /// Gives the stuck changes up, on this device too — and the message disappears at
+  /// once.
+  Future<void> discardStuck() => _engine.discardStuck();
 }
 
 extension on SyncConflict {

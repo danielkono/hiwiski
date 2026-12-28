@@ -11,6 +11,7 @@ import 'stores.dart';
 import '../domain/session/session_state.dart';
 import '../core/routing/not_found_screen.dart';
 import '../core/routing/routes.dart';
+import '../core/ui/pop_guard.dart';
 
 part 'router.g.dart';
 
@@ -40,7 +41,7 @@ GoRouter router(Ref ref) {
     routes: $appRoutes,
     // The areas' shell passes these on to its own navigator (`notifyRootObserver`):
     // a menu or a sheet opened on an area page is seen as well.
-    observers: [AppLogPopups()],
+    observers: [AppLogPopups(), PopGuard()],
     // An address without a screen: said in the app's words, not Flutter's error page.
     errorBuilder: (context, state) => const NotFoundScreen(),
     refreshListenable: refresh,
@@ -86,8 +87,11 @@ GoRouter router(Ref ref) {
           path == const ServerAddressRoute().location
               ? null
               : const ServerAddressRoute().location,
+        // The address stays reachable: a server found not set up may be the wrong
+        // one, and the wizard had no way back to it.
         .setupRequired =>
-          path == const SetupRoute().location
+          path == const SetupRoute().location ||
+                  path == const ServerAddressRoute().location
               ? null
               : const SetupRoute().location,
         // As long as the password has not been changed, every path leads here and

@@ -35,6 +35,7 @@ void main() {
     WidgetTester tester, {
     String? selectedId,
     void Function(String id, String targetId, DropZone zone)? onDrop,
+    ValueChanged<String?>? onCreate,
     Set<String> movable = const {'House', 'Tech', 'Garden', 'Travel'},
     Set<String> expanded = const {},
     ValueChanged<Set<String>>? onExpandedChanged,
@@ -48,9 +49,10 @@ void main() {
         home: Scaffold(
           body: WikiTree(
             nodes: WikiNode.build(pages),
-            groupShared: const {},
+            reach: const {},
             selectedId: selectedId,
             onSelect: (_) {},
+            onCreate: onCreate,
             onDrop: onDrop,
             movable: movable,
             expanded: expanded,
@@ -187,6 +189,18 @@ void main() {
     await drag(tester, 'House', inRow(tester, 'Travel', 0.85));
 
     expect(dropped, isNull);
+  });
+
+  // A subpage of a page shared to read was refused, and the page opened for it then
+  // said it was gone.
+  testWidgets('only a page the member may write offers a new subpage', (
+    tester,
+  ) async {
+    await pumpTree(tester, movable: const {'Garden'}, onCreate: (_) {});
+
+    expect(find.byTooltip('Create in Garden'), findsOneWidget);
+    expect(find.byTooltip('Create in House'), findsNothing);
+    expect(find.byTooltip('Create in Travel'), findsNothing);
   });
 
   testWidgets('a row says what lies below the page', (tester) async {

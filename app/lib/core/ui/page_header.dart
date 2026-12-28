@@ -159,7 +159,7 @@ class _NarrowHeader extends StatelessWidget {
                   IconButton(
                     icon: const Icon(HiwiskiSymbols.search),
                     tooltip: L.of(context).searchTitle,
-                    onPressed: () => const SearchRoute().go(context),
+                    onPressed: () => SearchRoute.open(context),
                   ),
                 ...header.trailing,
                 if (!header._isSubPage)
@@ -369,6 +369,42 @@ class _TitleBlock extends StatelessWidget {
   /// and one without are equally high.
   final bool reserveLine;
 
+  /// The title's style — a step smaller, or two, where its longest word would not
+  /// fit [width] whole. Beside "Cancel" and "Save" on a phone, "Essensplan" broke
+  /// after "Essenspla".
+  TextStyle? _wholeWords(BuildContext context, double width) {
+    final style = titleStyle;
+    if (style == null || !width.isFinite) return style;
+    final longest = title
+        .split(_spaces)
+        .fold('', (a, b) => b.length > a.length ? b : a);
+    if (longest.isEmpty) return style;
+    final size = style.fontSize ?? 0;
+    final steps = [
+      style,
+      for (final smaller in [
+        context.texts.titleLarge?.fontSize,
+        context.texts.titleMedium?.fontSize,
+      ])
+        if (smaller != null && smaller < size)
+          style.copyWith(fontSize: smaller),
+    ];
+    for (final step in steps) {
+      final painter = TextPainter(
+        text: TextSpan(text: longest, style: step),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final fits = painter.width <= width;
+      painter.dispose();
+      if (fits) return step;
+    }
+    return steps.lastOrNull;
+  }
+
+  static final _spaces = RegExp(r'\s+');
+
   @override
   Widget build(BuildContext context) {
     final entityKey = this.entityKey ?? '';
@@ -391,11 +427,13 @@ class _TitleBlock extends StatelessWidget {
           child: Align(
             alignment: .centerLeft,
             heightFactor: 1,
-            child: Text(
-              title,
-              style: titleStyle,
-              overflow: .ellipsis,
-              maxLines: 2,
+            child: LayoutBuilder(
+              builder: (context, constraints) => Text(
+                title,
+                style: _wholeWords(context, constraints.maxWidth),
+                overflow: .ellipsis,
+                maxLines: 2,
+              ),
             ),
           ),
         ),

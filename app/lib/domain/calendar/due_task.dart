@@ -30,7 +30,7 @@ Map<DateTime, List<DueTask>> dueTasksByDay(
   final byId = {for (final list in lists) list.id: list};
   final byDay = <DateTime, List<DueTask>>{};
   for (final todo in todos) {
-    final due = todo.dueDate;
+    final due = todo.due;
     final list = byId[todo.listId];
     if (due == null ||
         list == null ||

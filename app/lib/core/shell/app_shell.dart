@@ -143,7 +143,7 @@ class AppShell extends ConsumerWidget {
 
     // One Scaffold for every width: the root for snackbars and the keyboard inset.
     // Only the navigation next to or below the content changes.
-    return Scaffold(
+    final scaffold = Scaffold(
       body: switch ((breakpoint, drawer)) {
         // The status bar is left to each page ([HiwiskiPage]): a pinboard on the start
         // page runs under it as on its own page, and the pages laid over it keep
@@ -158,7 +158,7 @@ class AppShell extends ConsumerWidget {
                 leading: IconButton(
                   icon: const Icon(HiwiskiSymbols.search),
                   tooltip: L.of(context).searchTitle,
-                  onPressed: () => const SearchRoute().go(context),
+                  onPressed: () => SearchRoute.open(context),
                 ),
                 destinations: [
                   for (final destination in destinations)
@@ -210,6 +210,26 @@ class AppShell extends ConsumerWidget {
             )
           : null,
     );
+    // Only under a router that hands the system's back on — the app's always does.
+    if (Router.maybeOf(context)?.backButtonDispatcher == null) return scaffold;
+    return BackButtonListener(
+      onBackButtonPressed: () async => _backToStart(context),
+      child: scaffold,
+    );
+  }
+
+  /// **Android's back leaves the app from the start page only.** The areas are gone
+  /// to, not pushed: on an area's first page nothing was left to go back to, and
+  /// back closed the app — from the account opened over the tasks, or one step up
+  /// from the family page below it. Where nothing is left to close, back goes to
+  /// the start page first, the navigation's first destination; from there it
+  /// leaves.
+  bool _backToStart(BuildContext context) {
+    final router = GoRouter.of(context);
+    final home = const HomeRoute().location;
+    if (router.canPop() || location == home) return false;
+    router.go(home);
+    return true;
   }
 }
 
@@ -292,7 +312,7 @@ class _WideDrawer extends ConsumerWidget {
     final search = IconButton(
       icon: const Icon(HiwiskiSymbols.search),
       color: scheme.onSurfaceVariant,
-      onPressed: () => const SearchRoute().go(context),
+      onPressed: () => SearchRoute.open(context),
       tooltip: l.searchTitle,
     );
 

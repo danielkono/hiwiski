@@ -21,6 +21,8 @@ import '../../../../core/ui/failure_text.dart';
 import '../../../../core/ui/pick_files.dart';
 import '../../../../core/ui/picker_field.dart';
 import '../../../../core/ui/hiwiski_sheet.dart';
+import '../../../../core/ui/loading_strip.dart';
+import '../../../../core/ui/notice_bar.dart';
 import '../../../../domain/calendar/calendar_items.dart';
 import '../../../../domain/calendar/calendar_kinds.dart';
 import '../../../../domain/calendar/import_target.dart';
@@ -85,6 +87,7 @@ class _CalendarBodyState extends ConsumerState<_CalendarBody> {
   late String _color = widget.calendar?.colorToken ?? ColorTokens.blue;
   late Set<String> _tags = tagIdsOf(widget.calendar?.tags ?? '').toSet();
   late int? _defaultReminder = widget.calendar?.defaultReminderMinutes;
+  late bool _publishable = widget.calendar?.publishable ?? false;
   List<WriteShare> _shares = [];
 
   @override
@@ -132,6 +135,9 @@ class _CalendarBodyState extends ConsumerState<_CalendarBody> {
             colorToken: _color,
             tags: _tags.toList(),
             defaultReminderMinutes: Change(_defaultReminder),
+            publishable: _publishable == calendar.publishable
+                ? null
+                : _publishable,
           );
     }
     if (mounted) Navigator.of(context).pop();
@@ -224,6 +230,22 @@ class _CalendarBodyState extends ConsumerState<_CalendarBody> {
             ),
           ),
         ),
+        // Publishing beyond the family is sharing: the owner's, and only with a server.
+        if (widget.calendar case final calendar?
+            when widget.deletable &&
+                (ref.watch(manageCalendarsViewModelProvider).value?.hasServer ??
+                    false)) ...[
+          const SizedBox(height: HiwiskiMetrics.space12),
+          SwitchListTile(
+            key: CalendarKeys.calendarPublishable,
+            contentPadding: EdgeInsets.zero,
+            title: Text(l.calPublishable),
+            subtitle: Text(l.calPublishableHint),
+            value: _publishable,
+            onChanged: (value) => setState(() => _publishable = value),
+          ),
+          if (calendar.publishable) _PublishedIn(calendarId: calendar.id),
+        ],
         if (widget.calendar == null) ...[
           const SizedBox(height: HiwiskiMetrics.space20),
           ShareDraftSection(
@@ -256,6 +278,60 @@ class _CalendarBodyState extends ConsumerState<_CalendarBody> {
             ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+/// The other members' links that publish the calendar — for its owner, each to be
+/// taken out of.
+class _PublishedIn extends ConsumerWidget {
+  const _PublishedIn({required this.calendarId});
+
+  final String calendarId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    final muted = context.texts.bodySmall?.copyWith(
+      color: context.scheme.onSurfaceVariant,
+    );
+    final provider = calendarLinksViewModelProvider(calendarId);
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        const SizedBox(height: HiwiskiMetrics.space8),
+        Text(l.calPublishedIn, style: context.tokens.text.sectionLabel),
+        ...ref
+            .watch(provider)
+            .when(
+              skipLoadingOnReload: true,
+              loading: () => [const LoadingStrip(loading: true)],
+              error: (error, _) => [NoticeBar.failure(context, error: error)],
+              data: (links) => [
+                if (links.isEmpty)
+                  Padding(
+                    padding: const .only(top: HiwiskiMetrics.space4),
+                    child: Text(l.calPublishedNone, style: muted),
+                  ),
+                for (final link in links)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(HiwiskiSymbols.link),
+                    title: Text(link.name),
+                    subtitle: link.madeBy.isEmpty
+                        ? null
+                        : Text(l.calPublishedBy(link.madeBy)),
+                    trailing: IconButton(
+                      key: CalendarKeys.publishedRemove(link.feedId),
+                      icon: const Icon(HiwiskiSymbols.linkOff),
+                      tooltip: l.calPublishedRemove,
+                      onPressed: () =>
+                          ref.read(provider.notifier).remove(link.feedId),
+                    ),
+                  ),
+              ],
+            ),
       ],
     );
   }
@@ -563,8 +639,12 @@ class _FeedBodyState extends ConsumerState<_FeedBody> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final calendars =
-        ref.watch(manageCalendarsViewModelProvider).value?.all ?? const [];
+    final choices =
+        ref.watch(manageCalendarsViewModelProvider).value?.feedChoices ??
+        const [];
+    final muted = context.texts.bodySmall?.copyWith(
+      color: context.scheme.onSurfaceVariant,
+    );
 
     return Column(
       crossAxisAlignment: .stretch,
@@ -578,20 +658,16 @@ class _FeedBodyState extends ConsumerState<_FeedBody> {
         const SizedBox(height: HiwiskiMetrics.space20),
         Text(l.calFeedCalendars, style: context.tokens.text.sectionLabel),
         const SizedBox(height: HiwiskiMetrics.space8),
-        if (calendars.isEmpty)
-          Text(
-            l.calFeedNoCalendars,
-            style: context.texts.bodySmall?.copyWith(
-              color: context.scheme.onSurfaceVariant,
-            ),
-          )
+        if (choices.isEmpty)
+          Text(l.calFeedNoCalendars, style: muted)
         else
           Wrap(
             spacing: HiwiskiMetrics.space8,
             runSpacing: HiwiskiMetrics.space8,
             children: [
-              for (final calendar in calendars)
+              for (final (:calendar, :onlyBy) in choices)
                 FilterChip(
+                  key: CalendarKeys.feedChoice(calendar.id),
                   avatar: Container(
                     width: HiwiskiMetrics.dotMedium,
                     height: HiwiskiMetrics.dotMedium,
@@ -604,16 +680,31 @@ class _FeedBodyState extends ConsumerState<_FeedBody> {
                   ),
                   label: Text(calendar.name),
                   selected: _selected.contains(calendar.id),
-                  onSelected: (selected) => setState(() {
-                    if (selected) {
-                      _selected.add(calendar.id);
-                    } else {
-                      _selected.remove(calendar.id);
-                    }
-                  }),
+                  // Greyed out: only its owner may publish it, and chosen anyway
+                  // it would deliver nothing.
+                  onSelected: onlyBy != null
+                      ? null
+                      : (selected) => setState(() {
+                          if (selected) {
+                            _selected.add(calendar.id);
+                          } else {
+                            _selected.remove(calendar.id);
+                          }
+                        }),
                 ),
             ],
           ),
+        for (final (:calendar, :onlyBy) in choices)
+          if (onlyBy != null)
+            Padding(
+              padding: const .only(top: HiwiskiMetrics.space4),
+              child: Text(
+                onlyBy.isEmpty
+                    ? l.calFeedOnlyOwnerUnnamed(calendar.name)
+                    : l.calFeedOnlyOwner(calendar.name, onlyBy),
+                style: muted,
+              ),
+            ),
         const SizedBox(height: HiwiskiMetrics.space20),
         Text(l.calFeedContent, style: context.tokens.text.sectionLabel),
         const SizedBox(height: HiwiskiMetrics.space8),
@@ -938,12 +1029,13 @@ class _ImportBodyState extends ConsumerState<_ImportBody> {
     final busy = ref.watch(importIcsMutation).isPending || loading;
     final error = _error ?? previewError;
     // Only our own calendars: a subscribed one belongs to its source. A locked import
-    // takes a further import — that is how it stays current.
+    // takes a further import — that is how it stays current. None shared to read: an
+    // import into one was refused, event by event.
     final calendars = [
       for (final managed
           in ref.watch(manageCalendarsViewModelProvider).value?.calendars ??
               const [])
-        managed.calendar,
+        if (managed.editable) managed.calendar,
     ];
     final target =
         _target ?? (calendars.isEmpty ? _targetNew : _targetExisting);
@@ -1005,7 +1097,7 @@ class _ImportBodyState extends ConsumerState<_ImportBody> {
                   ? InputChip(
                       key: CalendarKeys.importFile,
                       avatar: const Icon(
-                        HiwiskiSymbols.upload,
+                        HiwiskiSymbols.download,
                         size: HiwiskiMetrics.icon18,
                       ),
                       label: Text(_fileName ?? '', overflow: .ellipsis),
@@ -1015,7 +1107,7 @@ class _ImportBodyState extends ConsumerState<_ImportBody> {
                   : OutlinedButton.icon(
                       key: CalendarKeys.importPickFile,
                       icon: const Icon(
-                        HiwiskiSymbols.upload,
+                        HiwiskiSymbols.download,
                         size: HiwiskiMetrics.icon18,
                       ),
                       label: Text(l.calImportPickFile),

@@ -39,6 +39,7 @@ void main() {
     String title,
     int version, {
     String list = 'l1',
+    String status = TodoStatuses.done,
   }) => const TodoCodec().upsert(
     db,
     id: id,
@@ -46,7 +47,7 @@ void main() {
     version: version,
     containerId: list,
     entityKey: null,
-    fields: {WireFields.title: title, WireFields.status: TodoStatuses.done},
+    fields: {WireFields.title: title, WireFields.status: status},
   );
 
   /// The device before the restore, the restore, the restored state coming in.
@@ -89,7 +90,8 @@ void main() {
       await list('l2', 'Baumarkt', 2);
       await todo('t2', 'Schrauben', 1, list: 'l2');
       await todo('t1', 'Obst', 5);
-      await restoreWith(() => todo('t1', 'Obst', 4));
+      // The backup knew "Obst" before it was ticked.
+      await restoreWith(() => todo('t1', 'Obst', 4, status: TodoStatuses.open));
 
       await left.restore();
 
@@ -100,9 +102,11 @@ void main() {
       }, equals({'l2', 't2', 't1'}));
       final obst = queued.firstWhere((entry) => entry.entityId == 't1');
       expect(obst.baseVersion, equals(4), reason: "on the server's version");
+      // Only what differs, as with any change: sent whole, the history listed
+      // every field as changed.
       expect(
-        (jsonDecode(obst.fields) as Map)[WireFields.status],
-        equals(TodoStatuses.done),
+        jsonDecode(obst.fields),
+        equals({WireFields.status: TodoStatuses.done}),
       );
       final screws = queued.firstWhere((entry) => entry.entityId == 't2');
       expect(screws.baseVersion, isNull, reason: 'new to the server');
@@ -112,6 +116,121 @@ void main() {
       expect(await left.watch().first, isEmpty);
     },
   );
+
+  // A task brought back before its list was refused as not allowed — the server had
+  // no list to put it in — and let go then, it was gone.
+  test('one brought back alone brings what it lies in along', () async {
+    await list('l2', 'Baumarkt', 2);
+    await todo('t2', 'Schrauben', 1, list: 'l2');
+    await todo('t4', 'Dübel', 1, list: 'l2');
+    await restoreWith(() async {});
+
+    await left.restore(keys: {(EntityTypes.todo, 't2')});
+
+    final queued = await Outbox(db).pending(limit: 10);
+    expect([for (final entry in queued) entry.entityId], equals(['l2', 't2']));
+    expect(queued.last.dependsOn, equals(queued.first.mutationId));
+    expect(
+      [for (final row in await left.watch().first) row.entityId],
+      equals(['t4']),
+      reason: 'the rest of the list still waits',
+    );
+  });
+
+  test('a list deleted here is not brought back for a task in it', () async {
+    await list('l2', 'Baumarkt', 2);
+    await todo('t2', 'Schrauben', 1, list: 'l2');
+    await const TodoListCodec().markDeleted(db, 'l2', 3);
+    await restoreWith(() => list('l2', 'Baumarkt', 1));
+
+    await left.restore(keys: {(EntityTypes.todo, 't2')});
+
+    final queued = await Outbox(db).pending(limit: 10);
+    expect([for (final entry in queued) entry.entityId], equals(['t2']));
+  });
+
+  test('each says what it lies in', () async {
+    await list('l1', 'Wocheneinkauf', 3);
+    await todo('t1', 'Obst', 5);
+    await list('l2', 'Baumarkt', 2);
+    await todo('t2', 'Schrauben', 1, list: 'l2');
+    await restoreWith(() async {
+      await list('l1', 'Wocheneinkauf', 3);
+      await todo('t1', 'Obst', 4);
+    });
+
+    final rows = await left.watch().first;
+    expect(
+      await left.placesOf(rows),
+      equals({'t1': 'Wocheneinkauf', 't2': 'Baumarkt'}),
+      reason: 'from the device, or from the copy left behind with it',
+    );
+    final screws = SyncRepository.leftBehindOf(
+      rows.firstWhere((row) => row.entityId == 't2'),
+      place: 'Baumarkt',
+    );
+    expect(screws.ownerId, equals('anna'));
+    expect(screws.place, equals('Baumarkt'));
+  });
+
+  group('a comment', () {
+    Future<void> comment(String on) => const CommentCodec().upsert(
+      db,
+      id: 'c1',
+      ownerId: 'anna',
+      version: 1,
+      containerId: null,
+      entityKey: null,
+      fields: {
+        WireFields.itemType: EntityTypes.todo,
+        WireFields.itemId: on,
+        WireFields.body: 'Mirror shines!',
+      },
+    );
+
+    // The server checks on the carrier who may comment, as for a new comment:
+    // without it, a member who may only tick a card off was refused their own.
+    test('goes out on what it is on', () async {
+      await list('l1', 'Chores', 3);
+      await todo('t1', 'Mirror', 2);
+      await comment('t1');
+      await restoreWith(() async {
+        await list('l1', 'Chores', 3);
+        await todo('t1', 'Mirror', 2);
+      });
+
+      await left.restore(keys: {(EntityTypes.comment, 'c1')});
+
+      final queued = await Outbox(db).pending(limit: 10);
+      expect(queued.single.containerType, equals(EntityTypes.todo));
+      expect(queued.single.containerId, equals('t1'));
+    });
+
+    test('brings the card it is on along', () async {
+      await list('l1', 'Chores', 3);
+      await todo('t1', 'Mirror', 2);
+      await comment('t1');
+      await restoreWith(() => list('l1', 'Chores', 3));
+
+      await left.restore(keys: {(EntityTypes.comment, 'c1')});
+
+      final queued = await Outbox(db).pending(limit: 10);
+      expect([
+        for (final entry in queued) entry.entityId,
+      ], equals(['t1', 'c1']));
+      expect(queued.last.dependsOn, equals(queued.first.mutationId));
+    });
+  });
+
+  test('newer on the device, alike in every field: nothing goes', () async {
+    await todo('t1', 'Obst', 5);
+    await restoreWith(() => todo('t1', 'Obst', 4));
+
+    await left.restore();
+
+    expect(await Outbox(db).pending(limit: 10), isEmpty);
+    expect(await left.watch().first, isEmpty);
+  });
 
   test('a deletion the restore undid is done again', () async {
     await todo('t1', 'Alt', 3);

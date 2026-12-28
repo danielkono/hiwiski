@@ -64,6 +64,27 @@ void main() {
       expect(aisleFor('Frische Milch', null, products), equals('dairy_eggs'));
       expect(aisleFor('Sojasoße', null, products), isNull);
     });
+
+    // Salt sticks went to the spices for the salt in their name. A compound is
+    // what its last part is.
+    test('a name counts where it ends a word', () {
+      final catalog = [
+        ...products,
+        product('Salz', 'spices_condiments'),
+        product('Chips', 'snacks_sweets'),
+        product('Passierte Tomaten', 'canned'),
+        product('Oat milk', 'beverages'),
+      ];
+      expect(aisleFor('Salzstangen', null, catalog), isNull);
+      expect(aisleFor('Milchreis', null, catalog), isNull);
+      expect(aisleFor('Chips 2 Tüten', null, catalog), equals('snacks_sweets'));
+      expect(aisleFor('Meersalz', null, catalog), equals('spices_condiments'));
+      expect(
+        aisleFor('Bio passierte Tomaten', null, catalog),
+        equals('canned'),
+      );
+      expect(aisleFor('Organic oat milk', null, catalog), equals('beverages'));
+    });
   });
 
   // A row linked to "Kürbis" but titled "Hokkaido-Kürbis": a move written under the

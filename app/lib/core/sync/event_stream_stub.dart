@@ -1,3 +1,5 @@
+import 'dart:ui' show VoidCallback;
+
 import 'event_stream.dart';
 
 /// Without either platform there is no stream.
@@ -10,6 +12,7 @@ class EventStreamImpl implements EventStream {
     required String baseUrl,
     required String ticket,
     void Function(bool running)? onRestoring,
+    VoidCallback? onFamily,
   }) => const .empty();
 
   @override

@@ -63,9 +63,13 @@ class PinboardScreen extends ConsumerStatefulWidget {
     required this.pageId,
     this.focus,
     this.opening,
+    this.editing = false,
   });
 
   final String pageId;
+
+  /// Opened for placing elements, from an empty pinboard's button.
+  final bool editing;
 
   /// An element or connection to go to and mark when the map opens.
   final String? focus;
@@ -84,7 +88,7 @@ class _PinboardScreenState extends ConsumerState<PinboardScreen> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   final _keys = FocusNode();
-  bool _editing = false;
+  late bool _editing = widget.editing;
   bool _searching = false;
 
   /// The hit shown: where it stands in the list, and which it is — the list changes

@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -49,6 +50,12 @@ class RedeemInvitationViewModel extends _$RedeemInvitationViewModel {
 @riverpod
 class InvitationPreviewViewModel extends _$InvitationPreviewViewModel {
   @override
-  Future<InvitationPreview> build(String code) =>
-      ref.watch(familyRepositoryProvider).previewInvitation(code);
+  Future<InvitationPreview> build(String code) {
+    // Asked again on another server only. Joining signs in, and the repository is
+    // made anew for the member: watched, the preview asked again for the code just
+    // used up, and the server's "not found" stood in the log of every device that
+    // joined.
+    ref.watch(sessionProvider.select((session) => session.serverAddress));
+    return ref.read(familyRepositoryProvider).previewInvitation(code);
+  }
 }

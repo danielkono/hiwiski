@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -102,21 +103,7 @@ class _StuckList extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: HiwiskiMetrics.space16),
-        for (final entry in stuck)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              HiwiskiSymbols.errorOutline,
-              color: context.scheme.error,
-            ),
-            // The label given at creation: "Take out the trash", not a UUID.
-            // Whoever is supposed to copy it needs to know what.
-            title: Text(syncItemLabel(l, entry.entityType, entry.label)),
-            subtitle: Text(switch (entry.errorCode) {
-              null => entry.entityType,
-              final code => failureTextForCode(context, code),
-            }, style: context.texts.bodySmall),
-          ),
+        for (final entry in stuckByItem(stuck)) _StuckEntry(entry: entry),
         SheetActions(
           children: [
             TextButton(
@@ -131,6 +118,77 @@ class _StuckList extends ConsumerWidget {
               child: Text(l.stuckRetryAll),
             ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One rejected change: what it is, why it was refused, and the text it carries —
+/// to read and to copy before it is discarded.
+class _StuckEntry extends StatelessWidget {
+  const _StuckEntry({required this.entry});
+
+  final OutboxChange entry;
+
+  /// Enough to tell one text from another; Copy takes all of it.
+  static const _shownLines = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final tile = ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(HiwiskiSymbols.errorOutline, color: context.scheme.error),
+      // The label given at creation: "Take out the trash", not a UUID.
+      // Whoever is supposed to copy it needs to know what.
+      title: Text(syncItemLabel(l, entry.entityType, entry.label)),
+      // Without a code of its own it waits behind one refused before it; its
+      // type's code stood there.
+      subtitle: Text(switch (entry.errorCode) {
+        null => l.stuckBlocked,
+        final code => failureTextForCode(context, code),
+      }, style: context.texts.bodySmall),
+    );
+    final texts = writtenTexts(entry);
+    if (texts.isEmpty) return tile;
+    final text = texts.join('\n\n');
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        tile,
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: context.scheme.surfaceContainerHigh,
+            borderRadius: .circular(HiwiskiMetrics.radiusChip),
+          ),
+          child: Padding(
+            padding: const .all(HiwiskiMetrics.space12),
+            child: SelectionArea(
+              child: Text(
+                text,
+                maxLines: _shownLines,
+                overflow: .ellipsis,
+                style: context.texts.bodySmall,
+              ),
+            ),
+          ),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            icon: const Icon(
+              HiwiskiSymbols.contentCopy,
+              size: HiwiskiMetrics.icon18,
+            ),
+            label: Text(l.actionCopy),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: text));
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(l.actionCopied)));
+            },
+          ),
         ),
       ],
     );

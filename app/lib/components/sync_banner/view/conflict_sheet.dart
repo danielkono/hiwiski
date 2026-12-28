@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/common/wire.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
@@ -15,6 +16,7 @@ import '../../../domain/sync/conflict_values.dart';
 import '../../../domain/sync/sync_items.dart';
 import '../../../domain/wiki/pinboard.dart';
 import '../sync_banner_view_model.dart';
+import '../../../core/ui/readable_text.dart';
 
 /// **A conflict, resolved by looking at it** — what it was, what the server has now,
 /// and one's own version, each change against the starting point highlighted.
@@ -57,6 +59,7 @@ class _ConflictBody extends ConsumerWidget {
     // side of a board's own conflict carries.
     final board = [...?state?.boards[conflict.id]];
     final index = state?.index;
+    final locale = Localizations.localeOf(context).toString();
 
     /// The stored value as a person reads it: names, not ids.
     String text(SyncConflict of, String? json) => switch (readConflictValue(
@@ -80,6 +83,11 @@ class _ConflictBody extends ConsumerWidget {
       ].join(' · '),
       ColumnValue(:final name) => name ?? l.conflictColumnGone,
       StatusValue(:final done) => done ? l.conflictTicked : l.conflictUnticked,
+      MomentValue(:final at?) => DateFormat.yMd(locale).add_Hm().format(at),
+      MomentValue(field: WireFields.archivedAt) => l.conflictNotArchived,
+      MomentValue() => '',
+      DayValue(:final day?) => DateFormat.yMd(locale).format(day),
+      DayValue() => '',
     };
 
     // An element's position or size: both of its values, as one — a size width by
@@ -147,6 +155,18 @@ class _ConflictBody extends ConsumerWidget {
               },
             ),
           ),
+        // A text is taken whole: what the other side added is gone with it, and
+        // "Take anyway" did not say so — another person's line was dropped unseen.
+        if (_texts.contains(conflict.field) && theirs != (base ?? mine))
+          Padding(
+            padding: const .only(bottom: HiwiskiMetrics.space8),
+            child: Text(
+              l.conflictTakeReplaces,
+              style: context.texts.bodySmall?.copyWith(
+                color: context.scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
         SheetActions(
           children: [
             TextButton(
@@ -173,6 +193,14 @@ class _ConflictBody extends ConsumerWidget {
     );
   }
 }
+
+/// The fields holding a text that is taken whole.
+const _texts = {
+  WireFields.content,
+  WireFields.description,
+  WireFields.note,
+  WireFields.body,
+};
 
 /// Between the two values of a position, and of a size.
 const _and = ', ';
@@ -211,10 +239,8 @@ class _Plain extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => SelectableText(
-    text.isEmpty ? '—' : text,
-    style: context.texts.bodyMedium,
-  );
+  Widget build(BuildContext context) =>
+      ReadableText(text.isEmpty ? '—' : text, style: context.texts.bodyMedium);
 }
 
 /// [after], with what changed against [before] marked: added on a tint, removed struck
@@ -230,7 +256,7 @@ class _Diff extends StatelessWidget {
     final scheme = context.scheme;
     final style = context.texts.bodyMedium;
     if (after.isEmpty && before.isEmpty) return const _Plain(text: '');
-    return SelectableText.rich(
+    return ReadableText.rich(
       TextSpan(
         style: style,
         children: [

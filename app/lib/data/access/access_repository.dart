@@ -10,6 +10,7 @@ import '../../domain/common/item_ref.dart';
 import '../query.dart';
 import '../../domain/access/offline_shares.dart';
 import '../../core/common/app_log.dart';
+import '../../core/sync/outbox.dart';
 
 /// Shares — over REST, and offline from what was seen last.
 ///
@@ -29,6 +30,7 @@ class AccessRepository {
     required this._settings,
     required this._sync,
     this._fixed,
+    this._outbox,
   });
 
   final HiwiskiApi _api;
@@ -40,6 +42,10 @@ class AccessRepository {
   /// tablet's board, which has no session to ask for share sheets and may tick off at
   /// most. `null`: the server's sheets.
   final Stream<AccessLevel?> Function(ItemRef target)? _fixed;
+
+  /// What is still being created here: its sheet is not asked for until the server
+  /// has the item.
+  final Outbox? _outbox;
 
   // Fetched whenever something shows it, not kept for the session: a share changed on
   // another device is what the server says next time, and a sheet kept from before
@@ -61,6 +67,21 @@ class AccessRepository {
       ),
     ),
   };
+
+  /// The sheet of [target] from the server, or, when it cannot be asked, the one it
+  /// sent last — `null` when neither is known here.
+  Future<ShareSheet?> currentSheet(ItemRef target) async {
+    try {
+      return await shareSheet(target);
+    } on HiwiskiFailure {
+      return lastKnownSheet(target);
+    }
+  }
+
+  /// The sheet of [target] the server sent last, kept for offline — `null` if none
+  /// was ever fetched here. For a glance while the current one is still on its way.
+  ShareSheet? lastKnownSheet(ItemRef target) =>
+      _fixed == null ? _cached(target) : null;
 
   /// After a sync run: a sheet asked for before the server knew its item — just
   /// created here, still in the outbox — failed with "not found" and stayed that way:
@@ -88,6 +109,9 @@ class AccessRepository {
       });
 
   Future<ShareSheet> shareSheet(ItemRef target) async {
+    if (await _outbox?.holdsCreation(target.id) ?? false) {
+      throw const HiwiskiFailure.notOnServerYet();
+    }
     try {
       final sheet = await HiwiskiApi.run(
         () => _api.access.getShares(itemType: target.type, itemId: target.id),
@@ -136,14 +160,24 @@ class AccessRepository {
     required String itemType,
     required String itemId,
     required List<WriteShare> shares,
+  }) => queueSharesOfAll(itemType: itemType, itemIds: [itemId], shares: shares);
+
+  /// Like [queueShares], for several new items at once — the tags an import
+  /// created — with one sync run for all of them.
+  Future<void> queueSharesOfAll({
+    required String itemType,
+    required List<String> itemIds,
+    required List<WriteShare> shares,
   }) async {
-    if (shares.isEmpty) return;
-    await _pendingShares.queue(
-      itemType: itemType,
-      itemId: itemId,
-      shares: shares,
-    );
-    // Don't wait for the next occasion: the outbox has just received the item.
+    if (shares.isEmpty || itemIds.isEmpty) return;
+    for (final itemId in itemIds) {
+      await _pendingShares.queue(
+        itemType: itemType,
+        itemId: itemId,
+        shares: shares,
+      );
+    }
+    // Don't wait for the next occasion: the outbox has just received the items.
     try {
       await _sync.syncNow();
     } on HiwiskiFailure catch (failure) {

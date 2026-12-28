@@ -10,6 +10,7 @@ abstract final class CoreKeys {
   static const archiveAction = ValueKey('archive-action');
   static const archiveOnlyThis = ValueKey('archive-only-this');
   static const archiveWithSubpages = ValueKey('archive-with-subpages');
+  static const archiveConfirm = ValueKey('archive-confirm');
   static const archivedBanner = ValueKey('archived-banner');
   static const archivedChip = ValueKey('archived-chip');
   static const linkSearch = ValueKey('link-search');

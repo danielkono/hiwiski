@@ -158,4 +158,41 @@ void main() {
       expect(isCreationEntry(oldest, entries, reachesBack, list), isFalse);
     });
   });
+
+  // Restoring from the trash sends every field again, for the devices that kept only
+  // the tombstone: "wieder geöffnet, geändert: Menge, Zugewiesen, Spalte, …" for a
+  // task nobody had touched.
+  group('a change right after a delete', () {
+    HistoryEntry at(int seq, HistoryEntryOp op, [String? entryId]) => .new(
+      seq: seq,
+      at: DateTime(2026, 12, 27, 18, seq),
+      op: op,
+      fields: const ['amount', 'assignees', 'columnId', 'status', 'title'],
+      status: .open,
+      entryId: entryId,
+    );
+
+    test('reads "restored" alone', () {
+      final restored = at(3, .upsert);
+      final entries = [restored, at(2, .delete), at(1, .upsert)];
+
+      expect(isRestoreEntry(restored, entries), isTrue);
+      expect(
+        historyChange(de, restored, restored: true),
+        equals('wiederhergestellt'),
+      );
+    });
+
+    test('of another task in the list is not its restore', () {
+      final edited = at(3, .upsert, 'task-a');
+      final entries = [
+        edited,
+        at(2, .delete, 'task-b'),
+        at(1, .upsert, 'task-a'),
+      ];
+
+      expect(isRestoreEntry(edited, entries), isFalse);
+      expect(isRestoreEntry(entries.last, entries), isFalse);
+    });
+  });
 }

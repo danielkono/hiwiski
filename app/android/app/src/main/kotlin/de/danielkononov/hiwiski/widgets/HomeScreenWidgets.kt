@@ -54,13 +54,14 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.net.URLEncoder
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
  * The four home screen widgets. Drawn with Glance in the system's own look — Material You
  * colors, the system's corner radius — and as plain as they can be: a tap anywhere opens what
- * the widget shows, or its settings when it has none.
+ * the widget shows, or its settings when it has none; a tap on an event opens that event.
  */
 abstract class HomeScreenWidget(private val kind: HomeWidgetKind) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
@@ -132,6 +133,13 @@ internal fun linkFor(kind: HomeWidgetKind, view: WidgetView?): String {
     }
 }
 
+/**
+ * Where a tap on an event leads: to that occurrence in the app (`EventRoute`), as a tap on it
+ * in the app's own agenda does. It led to the calendar, where it had to be found again.
+ */
+internal fun eventLinkFor(occurrence: AgendaOccurrence): String =
+    "hiwiski://widget/calendar/event/${occurrence.eventId}?at=${URLEncoder.encode(occurrence.start, "UTF-8")}"
+
 /** A picture older than this says how old it is — the server was out of reach for a while. */
 private val STALE_AFTER: Duration = Duration.ofHours(1)
 
@@ -192,7 +200,7 @@ private fun AgendaBody(occurrences: List<AgendaOccurrence>, snapshot: Snapshot, 
             LazyColumn(modifier = GlanceModifier.defaultWeight()) {
                 for ((day, shown) in days) {
                     item { DayHeader(day, today, open) }
-                    items(shown) { OccurrenceRow(it, day, open) }
+                    items(shown) { OccurrenceRow(it, day) }
                 }
             }
         }
@@ -216,16 +224,19 @@ private fun DayHeader(day: LocalDate, today: LocalDate, open: Action) {
 }
 
 @Composable
-private fun OccurrenceRow(shown: Shown, day: LocalDate, open: Action) {
+private fun OccurrenceRow(shown: Shown, day: LocalDate) {
     val context = LocalContext.current
     val time = when {
         shown.occurrence.allDay -> context.getString(R.string.widget_all_day)
         // Began on an earlier day: only when it ends.
-        shown.start.toLocalDate().isBefore(day) -> context.getString(R.string.widget_until, clock(context, shown.end))
-        shown.end == shown.start -> clock(context, shown.start)
-        else -> "${clock(context, shown.start)}–${clock(context, shown.end)}"
+        shown.start.toLocalDate().isBefore(day) -> context.getString(R.string.widget_until, clock(shown.end))
+        shown.end == shown.start -> clock(shown.start)
+        else -> "${clock(shown.start)}–${clock(shown.end)}"
     }
     val detail = listOfNotNull(time, shown.occurrence.location?.takeIf { it.isNotBlank() }).joinToString(" · ")
+    val open = actionStartActivity(
+        Intent(Intent.ACTION_VIEW, Uri.parse(eventLinkFor(shown.occurrence))).setClass(context, MainActivity::class.java),
+    )
     Row(
         modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp).clickable(open),
         verticalAlignment = Alignment.CenterVertically,
@@ -300,7 +311,7 @@ private fun Footer(snapshot: Snapshot) {
     val context = LocalContext.current
     val local = LocalDateTime.ofInstant(saved, ZoneId.systemDefault())
     val label = if (local.toLocalDate() == LocalDate.now()) {
-        clock(context, local)
+        clock(local)
     } else {
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMM")).format(local)
     }
@@ -321,8 +332,13 @@ private data class Shown(val occurrence: AgendaOccurrence, val start: LocalDateT
     }
 }
 
-private fun clock(context: Context, time: LocalDateTime): String =
-    DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a").format(time)
+/**
+ * A time as the app shows it: always on the 24-hour clock (`DateFormat.Hm` there). After the
+ * phone's setting the widget showed "10:00 PM" beside the app's "22:00".
+ */
+internal fun clock(time: LocalDateTime): String = CLOCK.format(time)
+
+private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 private fun titleOf(kind: HomeWidgetKind): Int = when (kind) {
     HomeWidgetKind.AGENDA -> R.string.widget_agenda_name

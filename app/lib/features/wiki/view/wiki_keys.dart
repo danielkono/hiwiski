@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 /// The keys the tests find this area's widgets by.
 abstract final class WikiKeys {
   static const treeToggleAll = ValueKey('wiki-tree-toggle-all');
+  static const moveShowsConfirm = ValueKey('wiki-move-shows-confirm');
   static const newPage = ValueKey('new-page');
   static const newPageKind = ValueKey('new-page-kind');
   static const newPageTitle = ValueKey('new-page-title');

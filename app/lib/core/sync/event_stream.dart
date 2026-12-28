@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show VoidCallback;
 
 import 'event_stream_stub.dart'
     if (dart.library.io) 'event_stream_io.dart'
@@ -26,6 +27,11 @@ abstract final class EventStreamWire {
   static const seqEvent = 'seq';
   static const revokedEvent = 'revoked';
 
+  /// The family's members or groups changed: someone joined, was renamed or moved
+  /// to another group. Its data is no number, so an app that does not know it takes
+  /// it for nothing.
+  static const familyEvent = 'family';
+
   /// A backup is being restored (`true`), or is done (`false`).
   static const restoringEvent = 'restoring';
   static const restoringRunning = 'true';
@@ -49,10 +55,14 @@ abstract class EventStream {
   ///
   /// [onRestoring] hears when a backup restore begins (`true`) and ends (`false`): every
   /// app shows it at once, not only the one that started it.
+  ///
+  /// [onFamily] hears when the family's members or groups changed: they come over
+  /// REST, not with the sync, and were otherwise fetched once per start.
   Stream<int> connect({
     required String baseUrl,
     required String ticket,
     void Function(bool running)? onRestoring,
+    VoidCallback? onFamily,
   });
 
   void close();

@@ -127,31 +127,36 @@ class _EventPageState extends ConsumerState<_EventPage> {
     final infoBar = ItemInfo(
       item: ItemRef.event(row.id),
       editable: !readOnly,
+      // While the fields are open they hold calendar, repeat, reminder and the
+      // assigned: beside them the same rows stood a second time.
+      assignees: !_editing,
       properties: [
-        InfoProperty(
-          label: l.propCalendar,
-          value: calendar?.name ?? _noKey,
-          dot: color,
-          onTap: readOnly ? null : edit,
-        ),
-        InfoProperty(
-          label: l.propRepeat,
-          value: describeRecurrence(
-            context,
-            row.rrule,
-            occurrence?.start ?? clock.now(),
+        if (!_editing) ...[
+          InfoProperty(
+            label: l.propCalendar,
+            value: calendar?.name ?? _noKey,
+            dot: color,
+            onTap: readOnly ? null : edit,
           ),
-          onTap: readOnly ? null : edit,
-        ),
-        InfoProperty(
-          label: l.propReminder,
-          value: eventReminderLabel(
-            l,
-            row.reminderMinutes,
-            calendar?.defaultReminderMinutes,
+          InfoProperty(
+            label: l.propRepeat,
+            value: describeRecurrence(
+              context,
+              row.rrule,
+              occurrence?.start ?? clock.now(),
+            ),
+            onTap: readOnly ? null : edit,
           ),
-          onTap: readOnly ? null : edit,
-        ),
+          InfoProperty(
+            label: l.propReminder,
+            value: eventReminderLabel(
+              l,
+              row.reminderMinutes,
+              calendar?.defaultReminderMinutes,
+            ),
+            onTap: readOnly ? null : edit,
+          ),
+        ],
       ],
       actions: [
         if (!readOnly)

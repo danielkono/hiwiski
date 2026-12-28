@@ -354,7 +354,9 @@ it lives in memory and goes with the tab.
   begins it anew with that entry while it records. Entries are buffered and
   written every two seconds; an error at once; everything when the app goes to the
   background. Each engine writes its own segment files in the app's support directory;
-  a segment older than the reach is deleted whole, and beyond 10 MB the oldest go first.
+  a segment older than the reach is deleted whole, and beyond 10 MB the oldest go first
+  — then a `log.trimmed` entry names in `until` the time of the newest entry taken,
+  and the entries page says that the log reaches back only that far.
   The writes go one after another; one that failed fails only for its caller, and the
   next goes on.
 - **An error on screen leads to its entry.** `FailedProviders`, the database, the sync,
@@ -407,6 +409,11 @@ so offsets stay the text's), or as a widget in place of one character (a bullet,
 a quote bar, a chip, an image). Whatever is saved, synced, parsed for links or exported
 is therefore exactly what was typed, and the `#` suggestions, the toolbar, Tab and the
 list continuation work on the same text in both modes.
+
+A line break typed inside a paragraph stays a line break where the text is shown —
+`LinkedMarkdown` renders with `softLineBreak`, and `LinkedFlow` (a pinboard's notes)
+keeps it too — because the field shows it as one. Markdown itself joins such lines
+with a space.
 
 Inline markers show, faded, while the cursor touches what they format. A line's prefix
 (`## `, `- `, `- [ ] `, `> `) and a chip or an image are one piece: the controller keeps
@@ -502,7 +509,11 @@ symbol: use `HiwiskiSymbols.<name>`, then `python3 tool/generate_symbols.py`
 - **Web**: the token is kept in local storage — there is no keychain outside a secure
   context, and on a home network the app is usually served over plain HTTP.
 - **Notifications** are local (reminders scheduled on the device); there is no push and
-  none on the web.
+  none on the web. On Android a reminder is an exact alarm: from Android 13 on through
+  `USE_EXACT_ALARM`, which a calendar gets with the install (Google Play asks for a
+  declaration of it), before through `SCHEDULE_EXACT_ALARM`. Should the system still
+  refuse one, the reminder is inexact — Android spreads it over a window of up to an
+  hour.
 - **Home screen widgets** on Android and iOS are native — Glance and WidgetKit — and get
   their settings and the app's picture of their content through a method channel
   ([`home-widgets.md`](home-widgets.md)). The iOS widgets' client is generated with

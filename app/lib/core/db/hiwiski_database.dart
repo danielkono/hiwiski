@@ -54,7 +54,7 @@ class HiwiskiDatabase extends _$HiwiskiDatabase {
 
   /// The schema this app writes — named in the app log's header, so that an entry
   /// says which tables the database had.
-  static const currentSchema = 23;
+  static const currentSchema = 24;
 
   static const _migrating = 'database.migrating';
   static const _opened = 'database.opened';
@@ -70,6 +70,7 @@ class HiwiskiDatabase extends _$HiwiskiDatabase {
   /// 21: the pinboard a board shows instead of its tiles.
   /// 22: the part of its pinboard a board opens on.
   /// 23: the device a start page belongs to.
+  /// 24: whether members may publish a calendar as a link.
   @override
   int get schemaVersion => currentSchema;
 
@@ -104,6 +105,10 @@ class HiwiskiDatabase extends _$HiwiskiDatabase {
       if (from < 23 && !await _hasColumn(boards, boards.device)) {
         // The device a start page belongs to; asked first, as above.
         await m.addColumn(boards, boards.device);
+      }
+      if (from < 24 && !await _hasColumn(calendars, calendars.publishable)) {
+        // Whether members may publish a calendar as a link; asked first, as above.
+        await m.addColumn(calendars, calendars.publishable);
       }
       await requestSnapshot();
     },

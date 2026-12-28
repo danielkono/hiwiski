@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hiwiski/core/ui/readable_text.dart';
 import 'package:hiwiski/app/repositories.dart';
 import 'package:hiwiski/core/api/generated/export.dart';
 import 'package:hiwiski/core/api/hiwiski_failure.dart';
@@ -20,11 +23,11 @@ import 'support/fakes.dart';
 /// twice while running, and a restore — which replaces the whole family's data —
 /// ended without a word.
 void main() {
-  Future<_FakeAdmin> pump(WidgetTester tester) async {
+  Future<_FakeAdmin> pump(WidgetTester tester, {DateTime? nextDue}) async {
     tester.view.physicalSize = const Size(1000, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final admin = _FakeAdmin();
+    final admin = _FakeAdmin()..nextDue = nextDue;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -62,6 +65,47 @@ void main() {
     running.complete();
     await tester.pumpAndSettle();
     expect(find.text('Backup written.'), findsOneWidget);
+  });
+
+  // Left open past the scheduled backup, the page kept saying "next 02:00" at 02:08,
+  // without the backup just made.
+  testWidgets('the list is asked for again once a backup is due', (
+    tester,
+  ) async {
+    final start = DateTime.utc(2026, 12, 28, 1, 55);
+    final since = tester.binding.clock.now();
+    await withClock(
+      Clock(() => start.add(tester.binding.clock.now().difference(since))),
+      () async {
+        final admin = await pump(
+          tester,
+          nextDue: start.add(const Duration(minutes: 5)),
+        );
+        await tester.pump(const Duration(minutes: 5));
+        expect(admin.refreshed, equals(0), reason: 'not before it is due');
+        await tester.pump(const Duration(minutes: 1, seconds: 1));
+        expect(admin.refreshed, equals(1));
+      },
+    );
+  });
+
+  // Opened at the start-up hours ago, the log was scrolled a long way to what had
+  // just happened.
+  testWidgets('the log opens at its newest line', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Show log'));
+    await tester.pumpAndSettle();
+
+    final log = find.byWidgetPredicate(
+      (widget) =>
+          widget is ReadableText && (widget.text ?? '').startsWith('line 1\n'),
+    );
+    final sheet = tester.getRect(
+      find
+          .ancestor(of: log, matching: find.byType(SingleChildScrollView))
+          .first,
+    );
+    expect(tester.getRect(log).bottom, closeTo(sheet.bottom, 1));
   });
 
   // "abc" went out as nothing: the server kept the old value, and "Saved" showed.
@@ -168,6 +212,10 @@ final _backup = BackupInfo(
 
 class _FakeAdmin implements AdminRepository {
   @override
+  Future<LogLines> logs() async =>
+      LogLines(lines: [for (int i = 1; i <= 400; i++) 'line $i']);
+
+  @override
   Stream<InstanceSettings> watchInstanceSettings() =>
       .value(const InstanceSettings(timezone: 'Europe/Berlin'));
 
@@ -175,9 +223,19 @@ class _FakeAdmin implements AdminRepository {
   Stream<BackupList> watchBackups() => .value(
     BackupList(
       backups: [_backup],
-      status: const BackupStatus(directory: '/data/backup', passwordSet: true),
+      status: BackupStatus(
+        directory: '/data/backup',
+        passwordSet: true,
+        nextDueAt: nextDue,
+      ),
     ),
   );
+
+  DateTime? nextDue;
+  int refreshed = 0;
+
+  @override
+  void refreshBackups() => refreshed++;
 
   final restored = <String>[];
   Completer<void>? restoring;

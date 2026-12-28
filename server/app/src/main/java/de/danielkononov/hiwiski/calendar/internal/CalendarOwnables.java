@@ -25,7 +25,17 @@ class CalendarOwnables {
 
     @Bean
     Ownable calendarOwnable(DSLContext db) {
-        return new JooqOwnable(db, CalendarSyncTypes.CALENDAR_TYPE, CALENDAR);
+        return new JooqOwnable(db, CalendarSyncTypes.CALENDAR_TYPE, CALENDAR) {
+
+            /**
+             * Letting members publish the calendar as a link takes it beyond the family,
+             * to whoever has the address -- that is sharing, the owner's.
+             */
+            @Override
+            public java.util.Set<String> ownerOnlyFields() {
+                return java.util.Set.of("publishable");
+            }
+        };
     }
 
     @Bean

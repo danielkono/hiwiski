@@ -63,7 +63,9 @@ The text, as the page stores it.
 ```
 
 - `tags` are **names**. On import a tag the member has under that name is used, a
-  missing one is created.
+  missing one is created. The import sheet asks who the created ones are shared with
+  — nobody at first, like the top level everything is imported into; a tag that was
+  there keeps its sharing.
 - `properties` is what the page's kind adds, as stored
   ([`wiki-page-kinds.md`](wiki-page-kinds.md)) — a kind the format knows nothing
   about still makes the round trip.

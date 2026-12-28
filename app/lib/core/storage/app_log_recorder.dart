@@ -118,6 +118,24 @@ class AppLogRecorder implements LogSink {
     _timer ??= Timer(_flushDelay, () => unawaited(flush()));
   }
 
+  /// Said in the log itself, of no kind either: on the web a busy hour filled the
+  /// cap, and the log reached back far less than the days chosen without a word.
+  /// The page says how far it reaches now, and an export where it was cut.
+  void _addTrimmed(DateTime until) {
+    if (!_settings.enabled) return;
+    _buffer.writeln(
+      _encode(
+        LogEvent(
+          kind: .app,
+          event: LogFormat.trimmedEvent,
+          fields: {LogFormat.trimmedUntilKey: until},
+        ),
+      ),
+    );
+    _buffered++;
+    _timer ??= Timer(_flushDelay, () => unawaited(flush()));
+  }
+
   String _encode(LogEvent event) => jsonEncode({
     LogFormat.versionKey: LogFormat.version,
     LogFormat.timeKey: clock.now().toUtc().toIso8601String(),
@@ -205,12 +223,15 @@ class AppLogRecorder implements LogSink {
       }
       kept.sort((a, b) => a.modified.compareTo(b.modified));
       int total = kept.fold(0, (sum, segment) => sum + segment.size);
+      DateTime? taken;
       for (final segment in kept) {
         if (total <= sizeCap) break;
         if (segment.name == _segment) continue;
         await _files.delete(segment.name);
         total -= segment.size;
+        taken = segment.modified;
       }
+      if (taken != null) _addTrimmed(taken);
     } on Object catch (error) {
       debugPrint('hiwiski: app log not pruned: ${error.runtimeType}');
     }

@@ -141,7 +141,7 @@ void main() {
         .drop(a, b, .after);
     await pumpEventQueue();
 
-    expect(outcome, equals(DropOutcome.moved));
+    expect(outcome.outcome, equals(DropOutcome.moved));
     final state = await container.read(wikiAreaViewModelProvider.future);
     expect(state.tree.map((node) => node.page.title), equals(['B', 'A']));
 
@@ -149,7 +149,7 @@ void main() {
         .read(wikiAreaViewModelProvider.notifier)
         .drop(b, a, .inside);
     await pumpEventQueue();
-    expect(inside, equals(DropOutcome.moved));
+    expect(inside.outcome, equals(DropOutcome.moved));
     final nested = await container.read(wikiAreaViewModelProvider.future);
     expect(nested.tree.single.page.title, equals('A'));
     expect(nested.tree.single.children.single.page.title, equals('B'));
@@ -173,6 +173,9 @@ void main() {
     final wiki = container.read(wikiRepositoryProvider);
     final a = await wiki.createPage(title: 'A');
     final b = await wiki.createPage(title: 'B');
+    // On the server already: a page still being created here has no share from
+    // anyone else, and its sheet is not asked for until it has gone out.
+    await db.delete(db.outboxEntries).go();
     final subscription = container.listen(wikiAreaViewModelProvider, (_, _) {});
     addTearDown(subscription.close);
     await container.read(wikiAreaViewModelProvider.future);
@@ -184,7 +187,7 @@ void main() {
         .read(wikiAreaViewModelProvider.notifier)
         .drop(a, b, .inside);
 
-    expect(outcome, equals(DropOutcome.notAllowed));
+    expect(outcome.outcome, equals(DropOutcome.notAllowed));
     expect((await wiki.watchPage(a).first)?.parentId, isNull);
   });
 }

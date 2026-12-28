@@ -97,6 +97,9 @@ class _ChecklistPageState extends ConsumerState<_ChecklistPage> {
 
   @override
   Widget build(BuildContext context) {
+    // "Undo" after archiving comes once the list is closed, and this page's ref
+    // with it: it goes through the container, which outlives the page.
+    final container = ProviderScope.containerOf(context, listen: false);
     final l = L.of(context);
     final listId = widget.listId;
     final state = widget.state;
@@ -157,10 +160,12 @@ class _ChecklistPageState extends ConsumerState<_ChecklistPage> {
         writable: state.writable,
         mayChange: state.mayChange,
         mayDelete: state.mayDelete,
+        owner: state.owner,
         onArchive: () =>
             ref.read(checklistViewModelProvider(listId).notifier).archive(list),
-        onRestore: () =>
-            ref.read(checklistViewModelProvider(listId).notifier).restore(list),
+        onRestore: () => container
+            .read(checklistViewModelProvider(listId).notifier)
+            .restore(list),
         onDelete: () =>
             ref.read(checklistViewModelProvider(listId).notifier).delete(list),
         extra: [

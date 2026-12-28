@@ -144,6 +144,28 @@ void main() {
       );
     });
 
+    test('a server that keeps one start page per member gets none of a device: '
+        'the device shows the one of before', () async {
+      final before = await on('old app').ensure(BoardKinds.start);
+      final boards = await on('phone').watchBoards().first;
+      final sent = (await db.select(db.outboxEntries).get()).length;
+
+      final shown = await on('phone')
+          .startOf(boards, answered: true, perDevice: false);
+
+      expect(shown?.id, equals(before.id));
+      expect(await db.select(db.outboxEntries).get(), hasLength(sent));
+    });
+
+    test('which server keeps a start page for each device', () {
+      expect(startPagePerDevice('2026.1.15'), isFalse);
+      expect(startPagePerDevice('2026.1.16-rc.5'), isTrue);
+      expect(startPagePerDevice('2026.2.0'), isTrue);
+      // Unknown: a development build, or no handshake yet.
+      expect(startPagePerDevice('dev'), isTrue);
+      expect(startPagePerDevice(null), isTrue);
+    });
+
     test('a new device copies the start page changed last', () async {
       // As the server numbered the changes: the tablet's tile changed after the
       // start page of before, although the tablet's page itself did not.

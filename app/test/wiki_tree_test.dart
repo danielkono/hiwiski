@@ -91,6 +91,27 @@ void main() {
     expect(house.isRecipeBranch, isFalse);
   });
 
+  // An imported family wiki read as a recipe folder with "45 recipes" for the
+  // recipe folder among its household and school pages.
+  test('a page holding recipes beside other pages is no recipe branch', () {
+    final tree = WikiNode.build([
+      page('Family wiki'),
+      page('Household', parent: 'Family wiki'),
+      page('Boiler', parent: 'Household'),
+      page('Recipes', parent: 'Family wiki', kind: kindRecipeFolder),
+      page('Soup', parent: 'Recipes', kind: 'RECIPE'),
+    ]);
+
+    final wiki = tree.single;
+    expect(wiki.isRecipeBranch, isFalse);
+    expect(
+      wiki.children
+          .firstWhere((node) => node.page.id == 'Recipes')
+          .isRecipeBranch,
+      isTrue,
+    );
+  });
+
   test('an empty recipe collection is a recipe branch from the start', () {
     // Before, a branch only became one through a recipe in it — and the only way to a
     // first recipe was the import.

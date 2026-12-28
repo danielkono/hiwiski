@@ -97,7 +97,7 @@ class _CalendarOverviewPage extends ConsumerWidget {
       floatingActionButton: switch ((state.empty, state.takesEvents)) {
         (true, _) => null,
         (false, true) => FloatingActionButton.extended(
-          onPressed: () => showEventSheet(context, day: state.selectedDay),
+          onPressed: () => showEventSheet(context, day: state.newEventDay),
           icon: const Icon(HiwiskiSymbols.add),
           label: Text(l.calNewEvent),
         ),

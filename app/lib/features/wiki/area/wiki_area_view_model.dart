@@ -8,10 +8,12 @@ import '../../../app/stores.dart';
 import '../../../core/api/generated/export.dart' hide Mutation;
 import '../../../core/common/command.dart';
 import '../../../core/common/wire.dart';
+import '../../../domain/common/release_version.dart';
 import '../../../domain/common/item_ref.dart';
 import '../../../domain/tags/tag.dart';
 import '../../../domain/wiki/wiki_models.dart';
 import '../../../domain/wiki/page_moves.dart';
+import '../new_viewers.dart';
 import '../../../domain/wiki/wiki_page.dart';
 import '../../../domain/access/access_rules.dart';
 import '../../../core/api/hiwiski_failure.dart';
@@ -22,7 +24,7 @@ part 'wiki_area_view_model.g.dart';
 final createPageMutation = Mutation<String>(label: 'wikiAreaViewModel.create');
 
 /// `drop`, run by the tree: it says so when a drop was not allowed.
-final dropPageMutation = Mutation<DropOutcome>(label: 'wikiAreaViewModel.drop');
+final dropPageMutation = Mutation<DropResult>(label: 'wikiAreaViewModel.drop');
 
 /// The wiki area: the page tree through the tag filter.
 @immutable
@@ -31,18 +33,23 @@ class WikiAreaState {
     required this.pages,
     required this.tree,
     required this.shown,
-    required this.groupShared,
+    required this.reach,
     required this.tags,
     required this.filter,
     required this.movable,
     this.expanded = const {},
     this.expandable = const {},
     this.canImport = true,
+    this.pinboards = true,
   });
 
   /// Whether recipes can be imported from an address — the server fetches them;
   /// without one the entry is left out.
   final bool canImport;
+
+  /// Whether a pinboard can be created: not on a server older than pinboards, which
+  /// refuses every element placed on one.
+  final bool pinboards;
 
   /// Which pages of the tree are expanded — remembered across leaving the wiki.
   final Set<String> expanded;
@@ -66,10 +73,9 @@ class WikiAreaState {
   /// carries one of the selected tags — otherwise the paths there would vanish.
   final List<WikiNode> shown;
 
-  /// Who sees a root, at a glance: `true` if a group sees it, `false` if only
-  /// individual people or only the owner do; missing while not known — offline
-  /// nothing shows rather than a guessed lock.
-  final Map<String, bool> groupShared;
+  /// Who sees a root, at a glance; missing while not known — nothing shows rather
+  /// than a guessed lock.
+  final Map<String, ShareReach> reach;
 
   final List<Tag> tags;
   final Set<String> filter;
@@ -107,7 +113,18 @@ enum DropOutcome {
 
   /// A page the drop would change may not be written by this member.
   notAllowed,
+
+  /// Not done yet: it would show the page to someone who does not see it now —
+  /// asked first ([DropResult.viewers]).
+  wouldShow,
 }
+
+/// How a drop ended, and for [DropOutcome.wouldShow] whom it would show the page to.
+typedef DropResult = ({DropOutcome outcome, NewViewers? viewers});
+
+const DropResult _unchanged = (outcome: .unchanged, viewers: null);
+const DropResult _notAllowed = (outcome: .notAllowed, viewers: null);
+const DropResult _moved = (outcome: .moved, viewers: null);
 
 WikiNode? _find(List<WikiNode> nodes, String id) {
   for (final node in nodes) {
@@ -162,23 +179,34 @@ class WikiAreaViewModel extends _$WikiAreaViewModel {
     final pages = await pageList;
     final tree = WikiNode.buildActive(pages);
     final shown = filter.isEmpty ? tree : _filter(tree, filter);
+    final access = ref.watch(accessRepositoryProvider);
+    // Until the server answers, the sheet it sent last: the tree is opened anew
+    // each time, and every lock was missing until the answer came — on a hanging
+    // connection for the 20 seconds until it counted as offline, so a private
+    // diary looked like any other page.
     final sheets = {
       for (final root in tree)
-        root.page.id: ref.watch(_sharesProvider(root.page.id)).value,
+        root.page.id:
+            ref.watch(_sharesProvider(root.page.id)).value ??
+            access.lastKnownSheet(ItemRef.wikiPage(root.page.id)),
     };
     return WikiAreaState(
       canImport: ref.watch(sessionProvider.select((s) => s.hasServer)),
+      pinboards: ref.watch(
+        sessionProvider.select(
+          (s) => serverHas(
+            server: s.handshake?.serverVersion,
+            since: pinboardsSince,
+          ),
+        ),
+      ),
       pages: pages,
       tree: tree,
       shown: shown,
-      // From the server — not waited for: offline nothing shows rather than a
-      // guessed lock.
-      groupShared: {
+      reach: {
         for (final root in tree)
           if (sheets[root.page.id] case final sheet?)
-            root.page.id: sheet.entries.any(
-              (entry) => entry.source != .owner && entry.subjectType == .group,
-            ),
+            root.page.id: reachOf(sheet),
       },
       tags: rankTags(await tags, tagUses),
       filter: filter,
@@ -225,22 +253,30 @@ class WikiAreaViewModel extends _$WikiAreaViewModel {
   /// Every page the drop changes — the moved one, a new parent, siblings that have to
   /// make room — is checked against the member's level first; one that may not be
   /// written stops the whole drop. The server checks again either way.
+  ///
+  /// Into a parent that shows the page to someone who does not see it now, nothing
+  /// moves until the member has [shown] it knowingly: the answer says to whom.
   @command
-  Future<DropOutcome> drop(String id, String targetId, DropZone zone) async {
+  Future<DropResult> drop(
+    String id,
+    String targetId,
+    DropZone zone, {
+    bool shown = false,
+  }) async {
     final current = state.value;
-    if (current == null) return .unchanged;
+    if (current == null) return _unchanged;
     final wiki = ref.read(wikiRepositoryProvider);
     final access = ref.read(accessRepositoryProvider);
     final me = ref.read(sessionProvider).member?.id;
     final plan = dropPlan(current.tree, id, targetId, zone);
     final moved = current.pageById(id);
-    if (plan == null || moved == null) return .unchanged;
+    if (plan == null || moved == null) return _unchanged;
     final positions = positionsFor(plan.siblings, id);
     final reparent = plan.parentId != moved.parentId;
-    if (!reparent && positions.isEmpty) return .unchanged;
+    if (!reparent && positions.isEmpty) return _unchanged;
     // Into another parent or to the root is the owner's: it changes who sees the page.
     // Rearranging among its siblings is not.
-    if (reparent && !ownsItem(moved.ownerId, me)) return .notAllowed;
+    if (reparent && !ownsItem(moved.ownerId, me)) return _notAllowed;
 
     final touched = {id, ...positions.keys, if (reparent) ?plan.parentId};
     for (final pageId in touched) {
@@ -252,7 +288,20 @@ class WikiAreaViewModel extends _$WikiAreaViewModel {
         // Unknown — offline, never seen: the server has the last word.
         continue;
       }
-      if (!mayWrite(level)) return .notAllowed;
+      if (!mayWrite(level)) return _notAllowed;
+    }
+    if (reparent && !shown) {
+      final parentId = plan.parentId;
+      final viewers = await newViewersOfMove(
+        access: access,
+        family: ref.read(familyRepositoryProvider),
+        page: moved,
+        parent: parentId == null ? null : current.pageById(parentId),
+        me: me,
+      );
+      if (viewers != null) {
+        return (outcome: DropOutcome.wouldShow, viewers: viewers);
+      }
     }
     await wiki.arrangePages(
       moved: moved,
@@ -260,7 +309,7 @@ class WikiAreaViewModel extends _$WikiAreaViewModel {
       positions: positions,
       siblings: plan.siblings,
     );
-    return .moved;
+    return _moved;
   }
 
   /// The tree's expanded pages changed — kept for the next visit.

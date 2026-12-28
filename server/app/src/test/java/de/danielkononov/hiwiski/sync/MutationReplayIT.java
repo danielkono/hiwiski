@@ -66,15 +66,20 @@ class MutationReplayIT {
         bensLaptop = new SyncClient(rest, Family.login(rest, "ben", "bens-langes-passwort", "Bens Laptop"));
     }
 
-    /** A conflict of Ben's own: the laptop changed the fields, the phone still builds on the old version. */
-    private Map<String, Object> conflictOfBens(String type, Map<String, Object> created, Map<String, Object> changed) {
+    /**
+     * A conflict of Ben's own: the laptop changed the fields, the phone, still building
+     * on the old version, sets them to [mine]. Other values than the laptop's: the same
+     * ones are no conflict.
+     */
+    private Map<String, Object> conflictOfBens(
+            String type, Map<String, Object> created, Map<String, Object> changed, Map<String, Object> mine) {
         UUID own = UUID.randomUUID();
         long version = ((Number) bensPhone.push(SyncClient.mutation(type, own, null, created))
                         .getFirst()
                         .get("version"))
                 .longValue();
         bensLaptop.push(SyncClient.mutation(type, own, version, changed));
-        var stale = SyncClient.mutation(type, own, version, changed);
+        var stale = SyncClient.mutation(type, own, version, mine);
         assertThat(bensPhone.push(stale).getFirst().get("status")).isEqualTo("conflict");
         return stale;
     }
@@ -93,7 +98,8 @@ class MutationReplayIT {
         var conflict = conflictOfBens(
                 PAGE,
                 Map.of("title", "Notizen", "content", "eins", "kind", "PAGE"),
-                Map.of("title", "Notizen 2", "content", "zwei"));
+                Map.of("title", "Notizen 2", "content", "zwei"),
+                Map.of("title", "Notizen 3", "content", "drei"));
 
         var answer = bensPhone.push(about(conflict, diary)).getFirst();
 
@@ -116,7 +122,8 @@ class MutationReplayIT {
         var conflict = conflictOfBens(
                 BOARD,
                 Map.of("kind", "DASHBOARD", "name", "Küche", "layout", "GRID", "token", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"),
-                Map.of("token", "z9Y8x7W6v5U4t3S2r1Q0p9O8n7M6l5K4j3I2"));
+                Map.of("token", "z9Y8x7W6v5U4t3S2r1Q0p9O8n7M6l5K4j3I2"),
+                Map.of("token", "q1W2e3R4t5Y6u7I8o9P0a1S2d3F4g5H6j7K8"));
 
         var answer = bensPhone.push(about(conflict, annasBoard)).getFirst();
 
@@ -130,7 +137,8 @@ class MutationReplayIT {
         var conflict = conflictOfBens(
                 PAGE,
                 Map.of("title", "Notizen", "content", "eins", "kind", "PAGE"),
-                Map.of("title", "Notizen 2", "content", "zwei"));
+                Map.of("title", "Notizen 2", "content", "zwei"),
+                Map.of("title", "Notizen 3", "content", "drei"));
 
         var answer = bensPhone.push(conflict).getFirst();
 

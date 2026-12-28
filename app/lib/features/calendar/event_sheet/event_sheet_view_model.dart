@@ -13,6 +13,7 @@ import '../../../domain/calendar/event_draft.dart';
 import '../../../domain/calendar/occurrence.dart';
 import '../../../domain/calendar/reschedule.dart';
 import '../../../domain/common/calendar_days.dart';
+import '../../../domain/common/item_ref.dart';
 
 part 'event_sheet_view_model.g.dart';
 
@@ -26,8 +27,9 @@ class EventSheetState {
     this.me,
   });
 
-  /// External calendars are not offered when creating an event — in
-  /// an earlier version they were offered and accepted nothing.
+  /// The calendars an event may go into — the member's own first ([writableFirst]).
+  /// External calendars are not offered when creating an event — in an earlier
+  /// version they were offered and accepted nothing.
   final List<Calendar> calendars;
 
   /// Whether this device can remind at all — otherwise the form says so instead of
@@ -56,19 +58,38 @@ class EventSheetState {
 Stream<List<Calendar>> _calendars(Ref ref) =>
     ref.watch(calendarRepositoryProvider).watchCalendars();
 
+/// The share sheet of a calendar someone else owns: what the member may do there.
+@riverpod
+Stream<ShareSheet> _shares(Ref ref, String calendarId) => ref
+    .watch(accessRepositoryProvider)
+    .watchShareSheet(ItemRef.calendar(calendarId));
+
 @riverpod
 class EventSheetViewModel extends _$EventSheetViewModel {
   @override
   Future<EventSheetState> build() async {
     final remindersSupported = ref.watch(reminderRepositoryProvider).supported;
+    final me = ref.watch(sessionProvider.select((s) => s.member?.id));
     final calendars = await ref.watch(_calendarsProvider.future);
+    final open = [
+      for (final calendar in calendars)
+        if (!isLockedCalendar(calendar.kind)) calendar,
+    ];
+    // From the server — not waited for: offline they may never come.
+    final levels = {
+      for (final calendar in open)
+        if (!ownsItem(calendar.ownerId, me))
+          calendar.id: ref.watch(_sharesProvider(calendar.id)).value?.myLevel,
+    };
     return EventSheetState(
       shareable: ref.watch(sessionProvider.select((s) => s.hasServer)),
-      me: ref.watch(sessionProvider.select((s) => s.member?.id)),
-      calendars: [
-        for (final calendar in calendars)
-          if (!isLockedCalendar(calendar.kind)) calendar,
-      ],
+      me: me,
+      calendars: writableFirst(
+        open,
+        ownerOf: (calendar) => calendar.ownerId,
+        levelOf: (calendar) => levels[calendar.id],
+        me: me,
+      ),
       remindersSupported: remindersSupported,
     );
   }
