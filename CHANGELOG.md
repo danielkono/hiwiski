@@ -182,6 +182,12 @@ docs/releasing.md).
   next run in the past, and after a restore it lacked the backup made before it.
   The list is now fetched whenever it is shown, and again once a scheduled
   backup is due while it is open.
+- **Bringing back after a restore brings back what an item needs.** After a
+  server was restored from a backup, bringing back a task before its list was
+  refused as "not allowed", and stayed refused; a comment brought back by a
+  member who may only tick the card off was refused too, although a new one
+  went through. A task now brings its list along, a page its parent page, a
+  comment the card it is on, and a comment goes out on its card like a new one.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
