@@ -22,6 +22,7 @@ import '../../view/board_pinboard_field.dart';
 import '../../widget_config/view/widget_config_sheet.dart';
 import '../../widget_tile/view/widget_tile.dart';
 import '../dashboard_view_model.dart';
+import '../../../../core/ui/readable_text.dart';
 
 /// Setting up the dashboard — **in the app**; it is shown in the browser.
 ///
@@ -141,7 +142,7 @@ class _Address extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: HiwiskiMetrics.space8),
-        SelectableText(address, style: context.tokens.text.monoSmall),
+        ReadableText(address, style: context.tokens.text.monoSmall),
         const SizedBox(height: HiwiskiMetrics.space8),
         Wrap(
           spacing: HiwiskiMetrics.space8,

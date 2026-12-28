@@ -161,6 +161,14 @@ docs/releasing.md).
 
 ### Fixed
 
+- **Screen readers read what was hidden from them.** In the browser the one-time
+  password after a reset, the invitation code, the server's log, the app's log
+  entries, a page's earlier version and the texts of a conflict were each an
+  empty, disabled text box; they are now read out, and can still be selected and
+  copied. A list's card on the task overview was announced as a progress bar and
+  is now a button. The amount, unit and product of a recipe's ingredient are named,
+  and say so in the empty field. In the start page's and a dashboard's settings,
+  the pinboard menu is left out while there is no pinboard to choose.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

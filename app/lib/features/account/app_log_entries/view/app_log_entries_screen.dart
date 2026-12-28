@@ -20,6 +20,7 @@ import '../../../../domain/transfer/transfer_bundle.dart';
 import '../../app_log/view/app_log_screen.dart';
 import '../../view/account_keys.dart';
 import '../app_log_entries_view_model.dart';
+import '../../../../core/ui/readable_text.dart';
 
 /// The app log's entries, newest first — what an export contains, so that whoever
 /// shares it sees what goes out.
@@ -215,14 +216,14 @@ class _Entry extends StatelessWidget {
               color: marked ? foreground : scheme.onSurfaceVariant,
             ),
           ),
-          SelectableText(
+          ReadableText(
             entry.event,
             style: context.texts.bodyMedium?.copyWith(
               fontFamily: _monospace,
               color: foreground,
             ),
           ),
-          if (details.isNotEmpty) SelectableText(details, style: code),
+          if (details.isNotEmpty) ReadableText(details, style: code),
         ],
       ),
     );

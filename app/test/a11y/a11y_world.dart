@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -5,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart' show RenderFlex;
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -265,6 +267,9 @@ const anna = Member(
   groupIds: ['everyone', 'parents'],
 );
 
+/// What the server answers to resetting Ben's password.
+const temporaryPassword = 'Kiwi-Tulpe-42';
+
 const ben = Member(
   id: 'ben',
   username: 'ben',
@@ -385,6 +390,9 @@ class FakeServer implements HttpClientAdapter {
     return switch (path) {
       '/api/v1/handshake' => _handshake,
       '/api/v1/members' when get => const MemberList(members: [anna, ben]),
+      '/api/v1/members/ben/password-reset' when !get => const PasswordReset(
+        temporaryPassword: temporaryPassword,
+      ),
       '/api/v1/groups' when get => const GroupList(
         groups: [
           Group(
@@ -657,8 +665,9 @@ class FakeServer implements HttpClientAdapter {
 
 /// Every guideline Flutter can measure: contrast of text against what is behind
 /// it, tap targets of 48 × 48 (Android) and 44 × 44 (iOS), and a label on every
-/// tappable thing. All of them are evaluated before the test fails, so one run names
-/// everything a screen is missing.
+/// tappable thing — and two of the app's own ([readableTextGuideline],
+/// [tappableNotProgressGuideline]). All of them are evaluated before the test fails,
+/// so one run names everything a screen is missing.
 Future<void> expectAccessible(WidgetTester tester) async {
   final handle = tester.ensureSemantics();
   final failures = <String>[];
@@ -667,6 +676,8 @@ Future<void> expectAccessible(WidgetTester tester) async {
     iOSTapTargetGuideline,
     labeledTapTargetGuideline,
     textContrastGuideline,
+    readableTextGuideline,
+    tappableNotProgressGuideline,
   ]) {
     final result = await guideline.evaluate(tester);
     if (!result.passed) {
@@ -797,3 +808,63 @@ void unmockPlugins() => TestDefaultBinaryMessengerBinding
     .instance
     .defaultBinaryMessenger
     .setMockMessageHandler(_wakelock, null);
+
+/// **Text to read is no read-only text field.** The browser gives a screen reader a
+/// field's text only while it has the focus, and one that is not enabled as an
+/// empty, disabled box: so stood the one-time password, the invitation code and the
+/// server's log (`ReadableText`). A field to choose in — a `DropdownMenu` — is
+/// enabled and named by its label.
+const readableTextGuideline = _NodeGuideline(
+  'Text to read is not a read-only text field',
+  _isReadOnlyField,
+);
+
+/// **Something to tap is not a progress bar.** A progress bar inside a card made the
+/// card one: a list's card was announced as a progress bar, not as something that
+/// opens the list.
+const tappableNotProgressGuideline = _NodeGuideline(
+  'Something to tap is not announced as a progress bar',
+  _isTappableProgress,
+);
+
+bool _isReadOnlyField(SemanticsNode node) =>
+    node.flagsCollection.isTextField &&
+    node.flagsCollection.isReadOnly &&
+    node.flagsCollection.isEnabled != .isTrue;
+
+bool _isTappableProgress(SemanticsNode node) {
+  final data = node.getSemanticsData();
+  return data.hasAction(.tap) && data.role == .progressBar;
+}
+
+/// A guideline that fails on every semantics node [fails] names.
+class _NodeGuideline extends AccessibilityGuideline {
+  const _NodeGuideline(this.description, this.fails);
+
+  @override
+  final String description;
+
+  final bool Function(SemanticsNode node) fails;
+
+  @override
+  FutureOr<Evaluation> evaluate(WidgetTester tester) {
+    final found = <String>[];
+    void visit(SemanticsNode node) {
+      if (!node.isMergedIntoParent && !node.isInvisible && fails(node)) {
+        final data = node.getSemanticsData();
+        found.add('  ${data.label.isEmpty ? data.value : data.label}');
+      }
+      node.visitChildren((child) {
+        visit(child);
+        return true;
+      });
+    }
+
+    for (final view in tester.binding.renderViews) {
+      visit(view.owner!.semanticsOwner!.rootSemanticsNode!);
+    }
+    return found.isEmpty
+        ? const Evaluation.pass()
+        : Evaluation.fail('$description:\n${found.join('\n')}');
+  }
+}

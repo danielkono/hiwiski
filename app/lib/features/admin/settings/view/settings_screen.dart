@@ -17,6 +17,7 @@ import '../../../../core/ui/page_header.dart';
 import '../../../../core/ui/hiwiski_page.dart';
 import '../../../../core/ui/hiwiski_sheet.dart';
 import '../settings_view_model.dart';
+import '../../../../core/ui/readable_text.dart';
 import 'backup_section.dart';
 
 /// Settings — **administrator only**.
@@ -306,7 +307,7 @@ class _Log extends ConsumerWidget {
               ref.read(settingsLogViewModelProvider.notifier).retry(),
         ),
         loading: () => const LinearProgressIndicator(),
-        data: (log) => SelectableText(
+        data: (log) => ReadableText(
           log.lines.join('\n'),
           style: context.tokens.text.monoSmall,
         ),

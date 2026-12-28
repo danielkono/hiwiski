@@ -214,6 +214,41 @@ void main() {
       });
     }
   }
+
+  // Shown once after the reset, in a read-only text field: to a screen reader in the
+  // browser an empty, disabled box — the password could not be read out.
+  testWidgets('reset password — the password shown is read out', (
+    tester,
+  ) async {
+    final world = (await tester.runAsync(A11yWorld.create))!;
+    final loaded = Loaded(world);
+    addTearDown(() async {
+      await unmount(tester);
+      await tester.runAsync(world.close);
+    });
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      a11yApp(
+        overrides: world.overrides(annaSession),
+        home: _OpenOnce(
+          open: (c, _, _) => showPasswordResetSheet(c, ben),
+          loaded: loaded,
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Reset password'));
+    await settle(tester);
+
+    final handle = tester.ensureSemantics();
+    expect(find.bySemanticsLabel(temporaryPassword), findsOneWidget);
+    handle.dispose();
+    expect(world.server.unknown, isEmpty);
+    await expectAccessible(tester);
+    await unmount(tester);
+  });
 }
 
 Future<Map<String, Object>> _load(A11yWorld world) =>

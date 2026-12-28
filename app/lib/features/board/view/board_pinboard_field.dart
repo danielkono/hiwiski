@@ -62,30 +62,33 @@ class BoardPinboardField extends StatelessWidget {
             color: context.scheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: HiwiskiMetrics.space8),
-        // Keyed by the choice: chosen elsewhere — on another device — the menu shows
-        // that choice, where it kept its first one otherwise.
-        KeyedSubtree(
-          key: ValueKey(selected),
-          child: DropdownMenu<String?>(
-            key: BoardKeys.pinboardField,
-            initialSelection: selected,
-            enabled: pinboards.isNotEmpty || selected != null,
-            dropdownMenuEntries: [
-              DropdownMenuEntry(value: null, label: l.boardPinboardNone),
-              for (final page in pinboards)
-                DropdownMenuEntry(value: page.id, label: page.title),
-              if (missing)
-                DropdownMenuEntry(
-                  value: selected,
-                  label: l.boardPinboardMissing,
-                ),
-            ],
-            onSelected: (pageId) {
-              if (pageId != this.selected) onSelected(pageId);
-            },
+        // With nothing to choose, the note above says so, and no menu stands there:
+        // one that cannot open was a disabled, empty field to a screen reader.
+        if (pinboards.isNotEmpty || selected != null) ...[
+          const SizedBox(height: HiwiskiMetrics.space8),
+          // Keyed by the choice: chosen elsewhere — on another device — the menu shows
+          // that choice, where it kept its first one otherwise.
+          KeyedSubtree(
+            key: ValueKey(selected),
+            child: DropdownMenu<String?>(
+              key: BoardKeys.pinboardField,
+              initialSelection: selected,
+              dropdownMenuEntries: [
+                DropdownMenuEntry(value: null, label: l.boardPinboardNone),
+                for (final page in pinboards)
+                  DropdownMenuEntry(value: page.id, label: page.title),
+                if (missing)
+                  DropdownMenuEntry(
+                    value: selected,
+                    label: l.boardPinboardMissing,
+                  ),
+              ],
+              onSelected: (pageId) {
+                if (pageId != this.selected) onSelected(pageId);
+              },
+            ),
           ),
-        ),
+        ],
         if (onArea case final onArea? when selected != null && !missing) ...[
           const SizedBox(height: HiwiskiMetrics.space16),
           Text(l.boardPinboardArea, style: context.tokens.text.sectionLabel),

@@ -51,50 +51,50 @@ class IngredientEditor extends StatelessWidget {
               ?handle,
               SizedBox(
                 width: HiwiskiMetrics.shortFieldWidth,
-                child: TextFormField(
-                  initialValue: formatAmount(ingredient.amount),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    border: .none,
-                  ),
-                  // Built anew rather than `copyWith`: an emptied field has to clear the
-                  // amount, and `copyWith` would keep the old one.
-                  onChanged: (value) => onChanged(
-                    _with(
-                      ingredient,
-                      amount: double.tryParse(value.replaceAll(',', '.')),
+                child: Semantics(
+                  label: l.recipeIngredientAmount,
+                  child: TextFormField(
+                    initialValue: formatAmount(ingredient.amount),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: _named(l.recipeIngredientAmount),
+                    // Built anew rather than `copyWith`: an emptied field has to clear the
+                    // amount, and `copyWith` would keep the old one.
+                    onChanged: (value) => onChanged(
+                      _with(
+                        ingredient,
+                        amount: double.tryParse(value.replaceAll(',', '.')),
+                      ),
                     ),
                   ),
                 ),
               ),
               SizedBox(
                 width: HiwiskiMetrics.shortFieldWidth,
-                child: TextFormField(
-                  initialValue: ingredient.unit ?? '',
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    border: .none,
-                  ),
-                  onChanged: (value) => onChanged(
-                    _with(
-                      ingredient,
-                      unit: value.trim().isEmpty ? null : value.trim(),
+                child: Semantics(
+                  label: l.recipeIngredientUnit,
+                  child: TextFormField(
+                    initialValue: ingredient.unit ?? '',
+                    decoration: _named(l.recipeIngredientUnit),
+                    onChanged: (value) => onChanged(
+                      _with(
+                        ingredient,
+                        unit: value.trim().isEmpty ? null : value.trim(),
+                      ),
                     ),
                   ),
                 ),
               ),
               Expanded(
-                child: TextFormField(
-                  initialValue: ingredient.label,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    border: .none,
-                  ),
-                  onChanged: (value) => onChanged(
-                    ingredient.copyWith(label: value, uncertain: false),
+                child: Semantics(
+                  label: l.recipeIngredientProduct,
+                  child: TextFormField(
+                    initialValue: ingredient.label,
+                    decoration: _named(l.recipeIngredientProduct),
+                    onChanged: (value) => onChanged(
+                      ingredient.copyWith(label: value, uncertain: false),
+                    ),
                   ),
                 ),
               ),
@@ -121,6 +121,16 @@ class IngredientEditor extends StatelessWidget {
     );
   }
 }
+
+/// A field's look, with its [name] shown while it is empty. Three bare boxes in a
+/// row left open which was the amount, the unit and the product. A screen reader
+/// hears the name from the `Semantics` around the field, filled or not — once, so
+/// the hint is left out of it.
+InputDecoration _named(String name) => .new(
+  isDense: true,
+  border: .none,
+  hint: ExcludeSemantics(child: Text(name)),
+);
 
 /// The ingredient with a new amount or unit — `null` included. Whoever touches a row
 /// has reviewed it, so it is no longer uncertain.
