@@ -111,11 +111,20 @@ private struct AgendaView: View {
   }
 }
 
-/// One line: the calendar's color, the time, the title.
+/// One line: the calendar's color, the time, the title. A tap opens the event — where the
+/// widget is large enough for more than one link; a small one opens the calendar as a whole.
 private struct OccurrenceRow: View {
   let item: Shown
 
   var body: some View {
+    if let link = eventLink(eventId: item.occurrence.eventId, start: item.occurrence.start) {
+      Link(destination: link) { line }
+    } else {
+      line
+    }
+  }
+
+  private var line: some View {
     HStack(alignment: .firstTextBaseline, spacing: 6) {
       Text(Image(systemName: "circle.fill")).font(.system(size: 7))
         .foregroundStyle(accent(item.occurrence.colorToken))
@@ -214,7 +223,7 @@ private struct Footer: View {
     if shown {
       let label =
         Calendar.current.isDate(saved, inSameDayAs: now)
-        ? saved.formatted(date: .omitted, time: .shortened)
+        ? clock(saved)
         : saved.formatted(.dateTime.day().month(.abbreviated))
       Text(String(format: NSLocalizedString("widget.asOf", comment: ""), label))
         .font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
@@ -234,11 +243,9 @@ private struct Shown {
   var time: String? {
     if occurrence.allDay { return nil }
     if start < day {
-      return String(
-        format: NSLocalizedString("widget.until", comment: ""),
-        end.formatted(date: .omitted, time: .shortened))
+      return String(format: NSLocalizedString("widget.until", comment: ""), clock(end))
     }
-    return start.formatted(date: .omitted, time: .shortened)
+    return clock(start)
   }
 
   /// What is not over at [now] — the picture may be hours old, and what is over leaves the

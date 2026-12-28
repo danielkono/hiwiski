@@ -55,4 +55,22 @@ class WidgetChoiceTests: XCTestCase {
     XCTAssertNotNil(parseInstant("2026-11-12T19:00:00.000Z"))
     XCTAssertNotNil(parseInstant("2026-11-12T19:00:00Z"))
   }
+
+  // A tap on an event opened the calendar, where it had to be found again.
+  func testATapOnAnEventOpensThatOccurrence() {
+    XCTAssertEqual(
+      eventLink(eventId: "33333333-3333-3333-3333-333333333333", start: "2026-12-28T22:00"),
+      URL(string: "hiwiski://widget/calendar/event/33333333-3333-3333-3333-333333333333?at=2026-12-28T22:00"))
+  }
+
+  // After the phone's setting the widget showed "10:00 PM" beside the app's "22:00".
+  func testTimesReadAsInTheApp() {
+    let berlin = TimeZone(identifier: "Europe/Berlin")!
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = berlin
+    let evening = calendar.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 22))!
+    let morning = calendar.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 7, minute: 5))!
+    XCTAssertEqual(clock(evening, in: berlin), "22:00")
+    XCTAssertEqual(clock(morning, in: berlin), "07:05")
+  }
 }

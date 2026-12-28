@@ -78,3 +78,24 @@ func parseInstant(_ raw: String) -> Date? {
   withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
   return withFraction.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
 }
+
+/// Where a tap on an event leads: to that occurrence in the app (`EventRoute`), as a tap on it in
+/// the app's own agenda does. It led to the calendar, where it had to be found again.
+func eventLink(eventId: String, start: String) -> URL? {
+  var parts = URLComponents()
+  parts.scheme = "hiwiski"
+  parts.host = "widget"
+  parts.path = "/calendar/event/\(eventId)"
+  parts.queryItems = [URLQueryItem(name: "at", value: start)]
+  return parts.url
+}
+
+/// A time as the app shows it: always on the 24-hour clock (`DateFormat.Hm` there). After the
+/// phone's setting the widget showed "10:00 PM" beside the app's "22:00".
+func clock(_ time: Date, in zone: TimeZone = .current) -> String {
+  let format = DateFormatter()
+  format.locale = Locale(identifier: "en_US_POSIX")
+  format.timeZone = zone
+  format.dateFormat = "HH:mm"
+  return format.string(from: time)
+}
