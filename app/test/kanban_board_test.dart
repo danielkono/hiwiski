@@ -100,6 +100,17 @@ void main() {
     await tester.pump(Duration.zero);
   }
 
+  // With the keyboard open over an edited board only a few lines are left: the
+  // column's bar, name and "Add card" overflowed it.
+  testWidgets('a board with little room scrolls its columns', (tester) async {
+    for (final size in const [Size(390, 130), Size(1200, 70)]) {
+      await pumpBoard(tester, size);
+      expect(tester.takeException(), isNull, reason: '$size');
+      expect(find.byKey(ValueKey('kanban-add-${todo.id}')), findsOneWidget);
+      await unmount(tester);
+    }
+  });
+
   testWidgets('wide, every column stands side by side', (tester) async {
     await pumpBoard(tester, const Size(1200, 800));
 

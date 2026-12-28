@@ -73,7 +73,7 @@ class IngredientEditor extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                width: HiwiskiMetrics.shortFieldWidth,
+                width: HiwiskiMetrics.unitFieldWidth,
                 child: TextFormField(
                   initialValue: ingredient.unit ?? '',
                   decoration: InputDecoration(
