@@ -285,12 +285,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _showLog(BuildContext context) => showHiwiskiSheet<void>(
     context: context,
     title: L.of(context).settingsLog,
+    // The log scrolls itself, from its end.
+    scrolls: false,
     builder: (context) => const _Log(),
   );
 }
 
 /// The server's log lines — fetched when the sheet opens, with "Retry" when that
-/// fails.
+/// fails. It opens at its newest line: opened at the oldest, the start-up hours
+/// ago, whoever looked for what had just happened scrolled a long way to it.
 class _Log extends ConsumerWidget {
   const _Log();
 
@@ -306,9 +309,12 @@ class _Log extends ConsumerWidget {
               ref.read(settingsLogViewModelProvider.notifier).retry(),
         ),
         loading: () => const LinearProgressIndicator(),
-        data: (log) => SelectableText(
-          log.lines.join('\n'),
-          style: context.tokens.text.monoSmall,
+        data: (log) => SingleChildScrollView(
+          reverse: true,
+          child: SelectableText(
+            log.lines.join('\n'),
+            style: context.tokens.text.monoSmall,
+          ),
         ),
       );
 }

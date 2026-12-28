@@ -64,6 +64,26 @@ void main() {
     expect(find.text('Backup written.'), findsOneWidget);
   });
 
+  // Opened at the start-up hours ago, the log was scrolled a long way to what had
+  // just happened.
+  testWidgets('the log opens at its newest line', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Show log'));
+    await tester.pumpAndSettle();
+
+    final log = find.byWidgetPredicate(
+      (widget) =>
+          widget is SelectableText &&
+          (widget.data ?? '').startsWith('line 1\n'),
+    );
+    final sheet = tester.getRect(
+      find
+          .ancestor(of: log, matching: find.byType(SingleChildScrollView))
+          .first,
+    );
+    expect(tester.getRect(log).bottom, closeTo(sheet.bottom, 1));
+  });
+
   // "abc" went out as nothing: the server kept the old value, and "Saved" showed.
   testWidgets('a day value that is no number is marked, not saved', (
     tester,
@@ -167,6 +187,10 @@ final _backup = BackupInfo(
 );
 
 class _FakeAdmin implements AdminRepository {
+  @override
+  Future<LogLines> logs() async =>
+      LogLines(lines: [for (int i = 1; i <= 400; i++) 'line $i']);
+
   @override
   Stream<InstanceSettings> watchInstanceSettings() =>
       .value(const InstanceSettings(timezone: 'Europe/Berlin'));
