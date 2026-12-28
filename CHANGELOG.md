@@ -188,6 +188,11 @@ docs/releasing.md).
   member who may only tick the card off was refused too, although a new one
   went through. A task now brings its list along, a page its parent page, a
   comment the card it is on, and a comment goes out on its card like a new one.
+- **Bringing back after a restore sends only what differs.** An item the
+  restored server still had, only older, was brought back with every field, and
+  its history read "changed: Amount, Assigned, Column, Text, Due …" when one of
+  them had changed. Now only the fields that differ go out, and an item that
+  differs in nothing is not sent at all.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
