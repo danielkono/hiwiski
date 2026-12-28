@@ -245,9 +245,7 @@ docs/releasing.md).
 - **What a restore left on a phone can be told apart and found.** After a backup was
   restored, *Only on this device* listed up to two hundred bare names. Each entry now
   says what it is, where it lies and whose it is; the member's own come first, and a
-  long list can be searched. Bringing back a task whose list was left behind too now
-  brings the list along: brought back alone, the task was refused, and let go then,
-  it was gone.
+  long list can be searched.
 - **Lines typed one under the other stay that way.** A single line break in a page,
   a description or a pinboard note was shown as a space once saved, and the lines
   ran together into one paragraph. It now stays a line break, as in the editor.
