@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -30,10 +30,14 @@ class LocalNotificationScheduler implements ReminderScheduler {
   @override
   Stream<String> get opened => _opened.stream;
 
-  /// Desktop Linux has no scheduler in the library.
+  /// Desktop Linux has no scheduler in the library. Asked of the target platform, as
+  /// the library itself decides: on a device it is the system it runs on, and a test
+  /// that sets the platform gets that one instead of the machine running the tests.
   @override
-  bool get supported =>
-      Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
+  bool get supported => switch (defaultTargetPlatform) {
+    .android || .iOS || .macOS => true,
+    _ => false,
+  };
 
   @override
   Future<void> initialize(String timeZone, {bool askPermission = true}) async {
