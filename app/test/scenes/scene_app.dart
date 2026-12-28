@@ -238,6 +238,11 @@ Future<void> _signIn(
     me: me,
     family: family,
   );
+  // Signing in hands what was made before over to the server; here nothing is sent,
+  // so it is let go as sent. Still waiting to be created, an item has no share sheet
+  // to ask for, and the sharing picture showed that instead of who sees the list.
+  final db = container.read(databaseProvider);
+  await db.delete(db.outboxEntries).go();
   session.debugValue = SessionState(
     stage: .signedIn,
     serverAddress: _serverAddress,
