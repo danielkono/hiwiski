@@ -158,7 +158,7 @@ class AppShell extends ConsumerWidget {
                 leading: IconButton(
                   icon: const Icon(HiwiskiSymbols.search),
                   tooltip: L.of(context).searchTitle,
-                  onPressed: () => const SearchRoute().go(context),
+                  onPressed: () => SearchRoute.open(context),
                 ),
                 destinations: [
                   for (final destination in destinations)
@@ -312,7 +312,7 @@ class _WideDrawer extends ConsumerWidget {
     final search = IconButton(
       icon: const Icon(HiwiskiSymbols.search),
       color: scheme.onSurfaceVariant,
-      onPressed: () => const SearchRoute().go(context),
+      onPressed: () => SearchRoute.open(context),
       tooltip: l.searchTitle,
     );
 
