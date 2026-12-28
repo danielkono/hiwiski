@@ -117,9 +117,9 @@ class LocalNotificationScheduler implements ReminderScheduler {
   /// **On time where the system allows it.** An inexact alarm is spread over a window
   /// of three quarters of the time until it — at least ten minutes, at most an hour —
   /// and a reminder "at start" rang well into the event, or after the app had been
-  /// ended, never. An exact one needs "Alarms & reminders": granted with the install up
-  /// to Android 13, turned on by the member from Android 14. Without it the reminder
-  /// stays inexact — late rather than refused.
+  /// ended, never. An exact one is granted with the install — as a calendar's from
+  /// Android 13 on, before it as any app's, which there the member can take back.
+  /// Without it the reminder stays inexact — late rather than refused.
   Future<AndroidScheduleMode> _androidMode() async {
     final android = _plugin
         .resolvePlatformSpecificImplementation<
