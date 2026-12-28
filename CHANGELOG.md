@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **A new event from the calendar's list starts today.** After an event of
+  another day had been opened — from search, a link or the start page — "Event"
+  in the list proposed that day, though the list marks none. The week and month
+  views keep the day they show selected.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
