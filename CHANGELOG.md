@@ -279,6 +279,9 @@ docs/releasing.md).
   were shown a conflict between two equal values — "Status", "Column", "Placement" —,
   one card restored offline raised eleven of them. A value the item holds already
   now goes through without one.
+- **No "Free up storage" in the browser.** The web app keeps nothing on the
+  device and says so; the button below that sentence did nothing visible. It is
+  now offered only where the app keeps images.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
