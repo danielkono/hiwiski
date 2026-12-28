@@ -358,8 +358,11 @@ class EventFormState extends ConsumerState<EventForm> {
 
   Future<void> _pickDate({required bool isStart}) async {
     final current = isStart ? _start : _end;
+    final l = L.of(context);
     final picked = await showDatePicker(
       context: context,
+      // Start and end open the same dialog; its title says which one it is.
+      helpText: isStart ? l.calPickStartDate : l.calPickEndDate,
       initialDate: current,
       firstDate: DateTime(current.year - 5),
       lastDate: DateTime(current.year + 10),
@@ -390,8 +393,12 @@ class EventFormState extends ConsumerState<EventForm> {
 
   Future<void> _pickTime({required bool isStart}) async {
     final current = isStart ? _start : _end;
+    final l = L.of(context);
     final picked = await showTimePicker(
       context: context,
+      // The time field opens the start's and then the end's, alike: titled only
+      // "Select time", the second looked like the first opened again.
+      helpText: isStart ? l.calPickStartTime : l.calPickEndTime,
       initialTime: TimeOfDay.fromDateTime(current),
     );
     if (picked == null || !mounted) return;
