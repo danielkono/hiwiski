@@ -155,6 +155,13 @@ class PageState {
     for (final item in Ingredient.decode(page.ingredients))
       item.scaled(_baseServings, shownServings),
   ];
+
+  /// What can go on a shopping list: an ingredient without a name has nothing to
+  /// buy.
+  List<Ingredient> get shoppingIngredients => [
+    for (final item in scaledIngredients)
+      if (item.named) item,
+  ];
 }
 
 @riverpod

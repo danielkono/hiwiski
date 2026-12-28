@@ -173,6 +173,14 @@ class Ingredient {
     uncertain: uncertain ?? this.uncertain,
   );
 
+  /// Without a name: "800 g" of something still to be said. Kept in the recipe —
+  /// dropped on saving, a row with only its amount was gone without a word — but
+  /// nothing to buy.
+  bool get named => label.trim().isNotEmpty;
+
+  /// Nothing typed in it: an added row left empty, which saving leaves out.
+  bool get blank => !named && amount == null && (unit?.trim().isEmpty ?? true);
+
   /// Scales the amount to a different number of servings.
   ///
   /// An ingredient **without** an amount is not scaled — "Salz nach Geschmack" stays
