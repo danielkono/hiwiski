@@ -141,7 +141,7 @@ void main() {
         .drop(a, b, .after);
     await pumpEventQueue();
 
-    expect(outcome, equals(DropOutcome.moved));
+    expect(outcome.outcome, equals(DropOutcome.moved));
     final state = await container.read(wikiAreaViewModelProvider.future);
     expect(state.tree.map((node) => node.page.title), equals(['B', 'A']));
 
@@ -149,7 +149,7 @@ void main() {
         .read(wikiAreaViewModelProvider.notifier)
         .drop(b, a, .inside);
     await pumpEventQueue();
-    expect(inside, equals(DropOutcome.moved));
+    expect(inside.outcome, equals(DropOutcome.moved));
     final nested = await container.read(wikiAreaViewModelProvider.future);
     expect(nested.tree.single.page.title, equals('A'));
     expect(nested.tree.single.children.single.page.title, equals('B'));
@@ -187,7 +187,7 @@ void main() {
         .read(wikiAreaViewModelProvider.notifier)
         .drop(a, b, .inside);
 
-    expect(outcome, equals(DropOutcome.notAllowed));
+    expect(outcome.outcome, equals(DropOutcome.notAllowed));
     expect((await wiki.watchPage(a).first)?.parentId, isNull);
   });
 }

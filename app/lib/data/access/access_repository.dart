@@ -68,6 +68,16 @@ class AccessRepository {
     ),
   };
 
+  /// The sheet of [target] from the server, or, when it cannot be asked, the one it
+  /// sent last — `null` when neither is known here.
+  Future<ShareSheet?> currentSheet(ItemRef target) async {
+    try {
+      return await shareSheet(target);
+    } on HiwiskiFailure {
+      return lastKnownSheet(target);
+    }
+  }
+
   /// The sheet of [target] the server sent last, kept for offline — `null` if none
   /// was ever fetched here. For a glance while the current one is still on its way.
   ShareSheet? lastKnownSheet(ItemRef target) =>

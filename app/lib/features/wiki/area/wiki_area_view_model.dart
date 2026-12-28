@@ -13,6 +13,7 @@ import '../../../domain/common/item_ref.dart';
 import '../../../domain/tags/tag.dart';
 import '../../../domain/wiki/wiki_models.dart';
 import '../../../domain/wiki/page_moves.dart';
+import '../new_viewers.dart';
 import '../../../domain/wiki/wiki_page.dart';
 import '../../../domain/access/access_rules.dart';
 import '../../../core/api/hiwiski_failure.dart';
@@ -23,7 +24,7 @@ part 'wiki_area_view_model.g.dart';
 final createPageMutation = Mutation<String>(label: 'wikiAreaViewModel.create');
 
 /// `drop`, run by the tree: it says so when a drop was not allowed.
-final dropPageMutation = Mutation<DropOutcome>(label: 'wikiAreaViewModel.drop');
+final dropPageMutation = Mutation<DropResult>(label: 'wikiAreaViewModel.drop');
 
 /// The wiki area: the page tree through the tag filter.
 @immutable
@@ -112,7 +113,18 @@ enum DropOutcome {
 
   /// A page the drop would change may not be written by this member.
   notAllowed,
+
+  /// Not done yet: it would show the page to someone who does not see it now —
+  /// asked first ([DropResult.viewers]).
+  wouldShow,
 }
+
+/// How a drop ended, and for [DropOutcome.wouldShow] whom it would show the page to.
+typedef DropResult = ({DropOutcome outcome, NewViewers? viewers});
+
+const DropResult _unchanged = (outcome: .unchanged, viewers: null);
+const DropResult _notAllowed = (outcome: .notAllowed, viewers: null);
+const DropResult _moved = (outcome: .moved, viewers: null);
 
 WikiNode? _find(List<WikiNode> nodes, String id) {
   for (final node in nodes) {
@@ -241,22 +253,30 @@ class WikiAreaViewModel extends _$WikiAreaViewModel {
   /// Every page the drop changes — the moved one, a new parent, siblings that have to
   /// make room — is checked against the member's level first; one that may not be
   /// written stops the whole drop. The server checks again either way.
+  ///
+  /// Into a parent that shows the page to someone who does not see it now, nothing
+  /// moves until the member has [shown] it knowingly: the answer says to whom.
   @command
-  Future<DropOutcome> drop(String id, String targetId, DropZone zone) async {
+  Future<DropResult> drop(
+    String id,
+    String targetId,
+    DropZone zone, {
+    bool shown = false,
+  }) async {
     final current = state.value;
-    if (current == null) return .unchanged;
+    if (current == null) return _unchanged;
     final wiki = ref.read(wikiRepositoryProvider);
     final access = ref.read(accessRepositoryProvider);
     final me = ref.read(sessionProvider).member?.id;
     final plan = dropPlan(current.tree, id, targetId, zone);
     final moved = current.pageById(id);
-    if (plan == null || moved == null) return .unchanged;
+    if (plan == null || moved == null) return _unchanged;
     final positions = positionsFor(plan.siblings, id);
     final reparent = plan.parentId != moved.parentId;
-    if (!reparent && positions.isEmpty) return .unchanged;
+    if (!reparent && positions.isEmpty) return _unchanged;
     // Into another parent or to the root is the owner's: it changes who sees the page.
     // Rearranging among its siblings is not.
-    if (reparent && !ownsItem(moved.ownerId, me)) return .notAllowed;
+    if (reparent && !ownsItem(moved.ownerId, me)) return _notAllowed;
 
     final touched = {id, ...positions.keys, if (reparent) ?plan.parentId};
     for (final pageId in touched) {
@@ -268,7 +288,20 @@ class WikiAreaViewModel extends _$WikiAreaViewModel {
         // Unknown — offline, never seen: the server has the last word.
         continue;
       }
-      if (!mayWrite(level)) return .notAllowed;
+      if (!mayWrite(level)) return _notAllowed;
+    }
+    if (reparent && !shown) {
+      final parentId = plan.parentId;
+      final viewers = await newViewersOfMove(
+        access: access,
+        family: ref.read(familyRepositoryProvider),
+        page: moved,
+        parent: parentId == null ? null : current.pageById(parentId),
+        me: me,
+      );
+      if (viewers != null) {
+        return (outcome: DropOutcome.wouldShow, viewers: viewers);
+      }
     }
     await wiki.arrangePages(
       moved: moved,
@@ -276,7 +309,7 @@ class WikiAreaViewModel extends _$WikiAreaViewModel {
       positions: positions,
       siblings: plan.siblings,
     );
-    return .moved;
+    return _moved;
   }
 
   /// The tree's expanded pages changed — kept for the next visit.

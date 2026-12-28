@@ -165,6 +165,10 @@ docs/releasing.md).
   archived it with one tap, and it was gone from the lists of everyone who sees it,
   its owner included. Whoever archives a list that is not theirs is now asked, and
   told whose list it is.
+- **Moving a page says who will see it.** A private page moved under a shared one
+  takes on that page's sharing — a diary moved under the family's page was shown to
+  the whole family without a word. When a move would show a page to anyone who does
+  not see it yet, the app now asks first and names them.
 - **Android's back no longer closes the app on the way.** From the tasks to the
   account and on to *Family*, back twice closed the app instead of going back. Where
   nothing is left to go back to, back now goes to the start page, and leaves the app

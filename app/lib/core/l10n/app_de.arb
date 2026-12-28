@@ -580,6 +580,10 @@
   "wikiDeleteBody": "Die Seite und alle Unterseiten wandern in den Papierkorb.",
   "wikiMoveTo": "Wohin?",
   "wikiMoveRoot": "Oberste Ebene",
+  "wikiMoveShowsTitle": "„{page}“ mehr Personen zeigen?",
+  "wikiMoveShowsBody": "Unter „{parent}“ übernimmt sie deren Freigabe und ist dann auch sichtbar für: {names}.",
+  "wikiMoveShowsBodyUnknown": "Unter „{parent}“ übernimmt sie deren Freigabe: Dann sieht sie jeder, der „{parent}“ sieht.",
+  "wikiMoveShowsConfirm": "Verschieben",
   "wikiComments": "Kommentare · {count}",
   "@wikiComments": {
     "placeholders": {
