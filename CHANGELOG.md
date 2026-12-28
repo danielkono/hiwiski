@@ -161,6 +161,11 @@ docs/releasing.md).
 
 ### Fixed
 
+- **Conflicts read plainly.** Dates and times in a conflict — when a list was
+  archived, when an event begins — showed as the server stores them
+  ("2026-12-27T20:33:05.123Z"); a recipe's ingredients showed as raw data. They now
+  read as dates, times and "500 g flour". On a page's text, a description or a
+  note, "Take mine anyway" now says that what the other person changed is lost.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
