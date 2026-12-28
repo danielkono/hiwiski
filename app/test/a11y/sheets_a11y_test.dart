@@ -214,6 +214,49 @@ void main() {
       });
     }
   }
+
+  // "Take mine anyway" on a page's text dropped the other person's line unseen.
+  testWidgets('conflict over a text — says what taking it drops', (
+    tester,
+  ) async {
+    final world = (await tester.runAsync(A11yWorld.create))!;
+    final loaded = Loaded(world);
+    addTearDown(() async {
+      await unmount(tester);
+      await tester.runAsync(world.close);
+    });
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      a11yApp(
+        overrides: world.overrides(annaSession),
+        home: _OpenOnce(
+          open: (c, _, w) => showConflictSheet(
+            c,
+            SyncConflict(
+              id: 'c1',
+              entityType: EntityTypes.wikiPage,
+              entityId: w.world.ids['page']!,
+              field: WireFields.content,
+              base: 'Router',
+              mine: 'Router\nPassword on the box',
+              theirs: 'Router\nCall the provider',
+              detectedAt: DateTime(2026, 10, 23, 9),
+            ),
+          ),
+          loaded: loaded,
+        ),
+      ),
+    );
+    await settle(tester);
+
+    expect(
+      find.textContaining('what was changed there, marked above, is lost'),
+      findsOneWidget,
+    );
+    await unmount(tester);
+  });
 }
 
 Future<Map<String, Object>> _load(A11yWorld world) =>

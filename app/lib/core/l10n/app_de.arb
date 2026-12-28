@@ -220,6 +220,8 @@
   },
   "conflictListTitle": "Konflikte",
   "stateConflictTake": "Trotzdem übernehmen",
+  "conflictNotArchived": "Nicht archiviert",
+  "conflictTakeReplaces": "Deine Version ersetzt den Text auf dem Server: Was dort geändert wurde, oben markiert, geht verloren.",
   "stateConflictShow": "Ansehen",
   "stateConflictWiki": "Deine Version von {time} wurde nicht übernommen.",
   "@stateConflictWiki": {

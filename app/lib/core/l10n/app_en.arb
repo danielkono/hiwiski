@@ -359,6 +359,8 @@
   },
   "conflictListTitle": "Conflicts",
   "stateConflictTake": "Take mine anyway",
+  "conflictNotArchived": "Not archived",
+  "conflictTakeReplaces": "Taking yours replaces the text on the server: what was changed there, marked above, is lost.",
   "stateConflictShow": "View",
   "stateConflictWiki": "Your version from {time} was not saved.",
   "@stateConflictWiki": {

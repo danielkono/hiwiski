@@ -70,4 +70,34 @@ void main() {
     final list = readConflictValue(WireFields.tags, jsonEncode(['a', 'b']));
     expect((list as TextValue).text, equals('a, b'));
   });
+
+  // An archive conflict showed the wire's "2026-12-27T20:33:05.123Z".
+  test('a moment comes as a time of this device, a day as a day', () {
+    final archived = readConflictValue(
+      WireFields.archivedAt,
+      jsonEncode('2026-12-27T20:33:05.123Z'),
+    );
+    expect(
+      (archived as MomentValue).at,
+      equals(DateTime.utc(2026, 12, 27, 20, 33, 5, 123).toLocal()),
+    );
+    final open = readConflictValue(WireFields.archivedAt, null);
+    expect((open as MomentValue).at, isNull);
+    expect(open.field, equals(WireFields.archivedAt));
+    final due = readConflictValue(WireFields.dueDate, jsonEncode('2026-12-28'));
+    expect((due as DayValue).day, equals(DateTime(2026, 12, 28)));
+  });
+
+  // A recipe's ingredients came as the maps they are stored as.
+  test('ingredients come as a person writes them', () {
+    final value = readConflictValue(
+      WireFields.ingredients,
+      jsonEncode([
+        {'label': 'Mehl', 'amount': 500, 'unit': 'g'},
+        {'label': 'Eier', 'amount': 2},
+        {'label': 'Salz'},
+      ]),
+    );
+    expect((value as TextValue).text, equals('500 g Mehl, 2 Eier, Salz'));
+  });
 }
