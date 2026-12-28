@@ -51,6 +51,9 @@ class ShoppingState {
 
   String? get archivedBy => members[list.archivedBy]?.displayName;
 
+  /// Whose the list is, by name — said to a member who archives it for everyone.
+  String? get owner => members[list.ownerId]?.displayName;
+
   bool get writable => rules.listWritable(list, level);
 
   bool get mayChange => mayWrite(level);

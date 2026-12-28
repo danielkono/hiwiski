@@ -151,6 +151,7 @@ class _ShoppingPageState extends ConsumerState<_ShoppingPage> {
         writable: state.writable,
         mayChange: state.mayChange,
         mayDelete: state.mayDelete,
+        owner: state.owner,
         onArchive: () =>
             ref.read(shoppingViewModelProvider(listId).notifier).archive(list),
         onRestore: () => container

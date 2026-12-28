@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **Archiving someone else's list asks first.** A member who may write to a list
+  archived it with one tap, and it was gone from the lists of everyone who sees it,
+  its owner included. Whoever archives a list that is not theirs is now asked, and
+  told whose list it is.
 - **Android's back no longer closes the app on the way.** From the tasks to the
   account and on to *Family*, back twice closed the app instead of going back. Where
   nothing is left to go back to, back now goes to the start page, and leaves the app

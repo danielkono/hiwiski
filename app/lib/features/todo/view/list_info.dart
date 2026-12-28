@@ -29,6 +29,7 @@ class ListInfo extends StatelessWidget {
     required this.onArchive,
     required this.onRestore,
     required this.onDelete,
+    this.owner,
     this.extra = const [],
   });
 
@@ -42,6 +43,9 @@ class ListInfo extends StatelessWidget {
 
   /// Delete is the owner's alone.
   final bool mayDelete;
+
+  /// The owner's name — said to whoever archives the list without owning it.
+  final String? owner;
   final AsyncCallback onArchive;
   final AsyncCallback onRestore;
   final AsyncCallback onDelete;
@@ -79,7 +83,11 @@ class ListInfo extends StatelessWidget {
             besides: [
               InfoExportButton(item: ItemRef.todoList(list.id)),
               if (!archived)
-                _ArchiveListButton(onArchive: onArchive, onRestore: onRestore),
+                _ArchiveListButton(
+                  list: list,
+                  onArchive: onArchive,
+                  onRestore: onRestore,
+                ),
             ],
             label: l.todoDeleteList,
             confirmTitle: l.todoDeleteListConfirm,
@@ -98,6 +106,9 @@ class ListInfo extends StatelessWidget {
                 InfoExportButton(item: ItemRef.todoList(list.id)),
                 if (mayChange && !archived)
                   _ArchiveListButton(
+                    list: list,
+                    // Not theirs: archived, it is gone for the owner as well.
+                    askingFor: owner ?? '',
                     onArchive: onArchive,
                     onRestore: onRestore,
                   ),
@@ -110,8 +121,18 @@ class ListInfo extends StatelessWidget {
 }
 
 class _ArchiveListButton extends StatelessWidget {
-  const _ArchiveListButton({required this.onArchive, required this.onRestore});
+  const _ArchiveListButton({
+    required this.list,
+    required this.onArchive,
+    required this.onRestore,
+    this.askingFor,
+  });
 
+  final TodoList list;
+
+  /// Set when the list is someone else's: the owner's name, empty when not known.
+  /// Archiving asks first then.
+  final String? askingFor;
   final AsyncCallback onArchive;
   final AsyncCallback onRestore;
 
@@ -119,6 +140,14 @@ class _ArchiveListButton extends StatelessWidget {
   Widget build(BuildContext context) => InfoArchiveButton(
     label: L.of(context).todoArchiveList,
     onArchive: () async {
+      if (askingFor case final owner?) {
+        final archive = await confirmArchiveListForEveryone(
+          context,
+          list: list.name,
+          owner: owner.isEmpty ? null : owner,
+        );
+        if (!archive) return;
+      }
       await onArchive();
       if (!context.mounted) return;
       // Back to the overview, where the list no longer is — "Undo" brings it back.

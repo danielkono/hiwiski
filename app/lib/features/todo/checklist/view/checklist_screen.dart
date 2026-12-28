@@ -160,6 +160,7 @@ class _ChecklistPageState extends ConsumerState<_ChecklistPage> {
         writable: state.writable,
         mayChange: state.mayChange,
         mayDelete: state.mayDelete,
+        owner: state.owner,
         onArchive: () =>
             ref.read(checklistViewModelProvider(listId).notifier).archive(list),
         onRestore: () => container

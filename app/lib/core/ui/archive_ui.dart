@@ -64,6 +64,39 @@ void showArchivedSnackBar(
   onUndo: onUndo,
 );
 
+/// Whether to archive [list] for everyone — asked of a member who may write to it
+/// without it being theirs. Archived with one tap, it was gone for the whole family,
+/// its owner included, before anyone had seen whose it was.
+Future<bool> confirmArchiveListForEveryone(
+  BuildContext context, {
+  required String list,
+  required String? owner,
+}) async {
+  final l = L.of(context);
+  final archive = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(l.todoArchiveListForAllTitle(list)),
+      content: Text(switch (owner) {
+        final owner? => l.todoArchiveListForAllBody(owner),
+        null => l.todoArchiveListForAllBodyUnnamed,
+      }),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l.actionCancel),
+        ),
+        FilledButton(
+          key: CoreKeys.archiveConfirm,
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l.todoArchiveList),
+        ),
+      ],
+    ),
+  );
+  return archive ?? false;
+}
+
 /// "Only this page" or "With its 4 subpages" — `null` when cancelled.
 ///
 /// Asked only when there are subpages to take along; a single page is archived or
