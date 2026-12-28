@@ -36,7 +36,10 @@ class TodoDetailState {
   });
 
   final Todo todo;
-  final TodoList list;
+
+  /// `null` when the member sees the task without its list: it was assigned to them
+  /// in a list not shared with them. The task opens all the same.
+  final TodoList? list;
 
   /// The reader's level on the task: *check off* toggles the box and nothing else;
   /// *read* not even that.
@@ -53,19 +56,20 @@ class TodoDetailState {
   final List<TodoOccurrence> occurrences;
 
   /// A task in an archived list is read-only with it.
-  bool get archived => list.archivedAt != null;
+  bool get archived => list?.archivedAt != null;
 
   bool get writable => mayWrite(level) && !archived;
 
   bool get mayCheckOff => mayCheck(level) && !archived;
 
   /// A shopping item has a category instead of a due date and a repeat.
-  bool get shopping => list.kind == ListKinds.shopping;
+  bool get shopping => list?.kind == ListKinds.shopping;
 
   /// On a board the column takes the place of the repeat.
-  List<KanbanColumn> get columns => list.kind == kindKanban
-      ? parseColumns(list.columns)
-      : const <KanbanColumn>[];
+  List<KanbanColumn> get columns => switch (list) {
+    final list? when list.kind == kindKanban => parseColumns(list.columns),
+    _ => const <KanbanColumn>[],
+  };
 
   KanbanColumn? get column {
     if (columns.isEmpty) return null;
@@ -82,7 +86,7 @@ class TodoDetailState {
   }
 
   /// Who archived the list, by name.
-  String? get archivedBy => members[list.archivedBy]?.displayName;
+  String? get archivedBy => members[list?.archivedBy]?.displayName;
 }
 
 @riverpod
@@ -117,7 +121,7 @@ Stream<List<Todo>> _siblings(Ref ref, String listId) =>
 Stream<List<Member>> _members(Ref ref) =>
     ref.watch(familyRepositoryProvider).watchMembers();
 
-/// A task's page. `null` once the task or its list is gone.
+/// A task's page. `null` once the task is gone.
 @riverpod
 class TodoDetailViewModel extends _$TodoDetailViewModel {
   @override
@@ -132,9 +136,11 @@ class TodoDetailViewModel extends _$TodoDetailViewModel {
     final occurrences = (todo.rrule ?? '').isEmpty
         ? null
         : ref.watch(_occurrencesProvider(todoId).future);
+    // A task assigned to the member in a list not shared with them comes without
+    // its list. It used to answer "This no longer exists", though the server gives
+    // the assignee the task.
     final row = await list;
-    if (row == null) return null;
-    final shopping = row.kind == ListKinds.shopping;
+    final shopping = row?.kind == ListKinds.shopping;
     final products = shopping ? ref.watch(_productsProvider.future) : null;
     final aisles = shopping ? ref.watch(_aislesProvider.future) : null;
     return TodoDetailState(

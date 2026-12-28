@@ -118,7 +118,7 @@ class _TodoDetailBody extends ConsumerWidget {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        if (state.list.archivedAt case final archivedAt?) ...[
+        if (state.list?.archivedAt case final archivedAt?) ...[
           // The list's mark: restoring happens there, not per task.
           ArchivedBanner(archivedAt: archivedAt, archivedBy: state.archivedBy),
           const SizedBox(height: HiwiskiMetrics.space16),
