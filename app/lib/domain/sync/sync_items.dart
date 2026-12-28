@@ -137,6 +137,8 @@ class LeftBehindItem {
     required this.label,
     required this.deleted,
     required this.leftAt,
+    this.ownerId = '',
+    this.place,
   });
 
   final String entityType;
@@ -144,6 +146,14 @@ class LeftBehindItem {
 
   /// Its title or name.
   final String label;
+
+  /// Whose it is: a list of nearly two hundred bare names did not say which were the
+  /// member's own and which others had changed.
+  final String ownerId;
+
+  /// The name of what it lies in — a task's list, an event's calendar, a page's
+  /// parent — or `null` at the top.
+  final String? place;
 
   /// Deleted on this device after the backup — bringing it back deletes it again.
   final bool deleted;
@@ -157,8 +167,11 @@ class LeftBehindItem {
           other.entityId == entityId &&
           other.label == label &&
           other.deleted == deleted &&
-          other.leftAt == leftAt;
+          other.leftAt == leftAt &&
+          other.ownerId == ownerId &&
+          other.place == place;
 
   @override
-  int get hashCode => Object.hash(entityType, entityId, label, deleted, leftAt);
+  int get hashCode =>
+      Object.hash(entityType, entityId, label, deleted, leftAt, ownerId, place);
 }

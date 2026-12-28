@@ -107,6 +107,24 @@ class LeftBehind {
             ..orderBy([(row) => OrderingTerm.asc(row.label)]))
           .watch();
 
+  /// The name of what each of [rows] lies in, by its id: the copy of a container left
+  /// behind as well, or else the one on the device. A comment lies in what it is on.
+  Future<Map<String, String>> placesOf(List<LeftBehindRow> rows) async {
+    final byKey = {for (final row in rows) (row.entityType, row.entityId): row};
+    final places = <String, String>{};
+    for (final row in rows) {
+      final (:type, :id) = _carrierOf(row);
+      if (id == null || type == null) continue;
+      final label =
+          byKey[(type, id)]?.label ??
+          (await _codec(type)?.stored(_db, id))?.label;
+      if (label != null && label.trim().isNotEmpty) {
+        places[row.entityId] = label;
+      }
+    }
+    return places;
+  }
+
   /// Brings [keys] back — every one if `null`: into the mirror as it was, and into the
   /// outbox, which takes it to the server like any change made here. Containers go
   /// first, a page after its parent page; a change to something the server has newer
