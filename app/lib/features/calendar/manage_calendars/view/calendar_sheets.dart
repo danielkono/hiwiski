@@ -1097,7 +1097,7 @@ class _ImportBodyState extends ConsumerState<_ImportBody> {
                   ? InputChip(
                       key: CalendarKeys.importFile,
                       avatar: const Icon(
-                        HiwiskiSymbols.upload,
+                        HiwiskiSymbols.download,
                         size: HiwiskiMetrics.icon18,
                       ),
                       label: Text(_fileName ?? '', overflow: .ellipsis),
@@ -1107,7 +1107,7 @@ class _ImportBodyState extends ConsumerState<_ImportBody> {
                   : OutlinedButton.icon(
                       key: CalendarKeys.importPickFile,
                       icon: const Icon(
-                        HiwiskiSymbols.upload,
+                        HiwiskiSymbols.download,
                         size: HiwiskiMetrics.icon18,
                       ),
                       label: Text(l.calImportPickFile),
