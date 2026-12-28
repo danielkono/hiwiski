@@ -341,6 +341,9 @@ docs/releasing.md).
   over search. On a phone with the keyboard open, filters and notes filled the
   screen so that no result could be seen, and the page overflowed; they now scroll
   away with the results.
+- **The server's log opens at its newest line.** Settings › Show log opened at
+  the oldest line, the server's start-up, and what had just happened was a long
+  scroll away.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
