@@ -90,6 +90,33 @@ void main() {
     await unmount(tester);
   });
 
+  // Start and end opened one after the other, both titled "Select time": the
+  // second looked like the first opened again.
+  testWidgets('the time field says which time it asks for', (tester) async {
+    await openNewEvent(tester);
+
+    await tester.tap(find.text('Time'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start time'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('End time'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start date'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(DatePickerDialog),
+        matching: find.text('Cancel'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await unmount(tester);
+  });
+
   testWidgets('a missing title is scrolled into view and focused', (
     tester,
   ) async {

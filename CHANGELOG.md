@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **An event's time pickers say which time they set.** The time field opens the
+  start's picker and then the end's, both titled "Select time": the second
+  looked like the first opened again. They are now titled "Start time" and "End
+  time", the date pickers "Start date" and "End date".
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
