@@ -4,6 +4,8 @@
 
 import 'dart:ui' show Rect;
 
+import '../common/release_version.dart';
+
 /// A board: the start board or the dashboard.
 class Board {
   const Board({
@@ -160,3 +162,19 @@ class BoardWidget {
     position,
   ]);
 }
+
+/// Whether the server at [serverVersion] keeps a start page for each device.
+///
+/// A server older than that keeps one start page per member. It took the first
+/// device's start page as that one — without the device, a field it does not know —
+/// and refused every other device's as a second; the refused device pulled, found
+/// no start page of its own and made the next one, hundreds of times a minute. There
+/// the app shows the member's one start page of before. Unknown — a development
+/// build, or no handshake yet — counts as a server that keeps them.
+bool startPagePerDevice(String? serverVersion) {
+  final version = ReleaseVersion.tryParse(serverVersion);
+  return version == null || !(version < _startPagePerDeviceSince);
+}
+
+/// The release whose server keeps a start page for each device.
+const _startPagePerDeviceSince = ReleaseVersion(2026, 1, 16);

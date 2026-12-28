@@ -37,11 +37,18 @@ class StartViewModel extends _$StartViewModel {
       sessionProvider.select((s) => s.member?.displayName ?? ''),
     );
     final answered = ref.watch(syncStatusProvider.select((s) => s.answered));
+    final perDevice = ref.watch(
+      sessionProvider.select(
+        (s) => startPagePerDevice(s.handshake?.serverVersion),
+      ),
+    );
     final repository = ref.watch(boardRepositoryProvider);
-    // This device's own: each device has a start page of its own.
+    // This device's own: each device has a start page of its own — where the
+    // server keeps one for each.
     final board = await repository.startOf(
       await ref.watch(_boardsProvider.future),
       answered: answered,
+      perDevice: perDevice,
     );
     // Too early to tell: rebuilt as soon as the sync answers or the board arrives.
     if (board == null) return Completer<StartState>().future;

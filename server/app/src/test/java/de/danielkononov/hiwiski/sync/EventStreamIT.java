@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.danielkononov.hiwiski.support.Family;
 import de.danielkononov.hiwiski.support.IntegrationTest;
+import de.danielkononov.hiwiski.support.SyncClient;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -39,6 +41,20 @@ class EventStreamIT {
                 }
                 if (line.startsWith(prefix)) {
                     return line;
+                }
+            }
+        }
+
+        /** Fails if a line that starts with [prefix] comes within [window]. */
+        void none(String prefix, Duration window) throws InterruptedException {
+            long until = System.nanoTime() + window.toNanos();
+            while (true) {
+                String line = lines.poll(until - System.nanoTime(), TimeUnit.NANOSECONDS);
+                if (line == null) {
+                    return;
+                }
+                if (line.startsWith(prefix)) {
+                    throw new AssertionError("unexpected " + line + " within " + window);
                 }
             }
         }
@@ -88,6 +104,32 @@ class EventStreamIT {
                     .isNoContent();
 
             stream.await("event:revoked", Duration.ofSeconds(10));
+        } finally {
+            stream.http().shutdownNow();
+        }
+    }
+
+    /**
+     * A refused mutation uses up a sequence number and writes nothing: no device is sent
+     * to pull for it. One app that kept sending a refused change woke every device of
+     * the family four times a second. What is written is announced as before.
+     */
+    @Test
+    void onlyWhatIsWrittenIsAnnounced() throws Exception {
+        var phone = Family.setUp(rest);
+        var sync = new SyncClient(rest, phone);
+        var stream = open(phone);
+        try {
+            stream.await("event:seq", Duration.ofSeconds(10));
+
+            var refused = sync.push(SyncClient.mutation("NO_SUCH_TYPE", UUID.randomUUID(), null, Map.of()));
+            assertThat(refused).allMatch(result -> "rejected".equals(result.get("status")));
+            stream.none("event:seq", Duration.ofSeconds(2));
+
+            var applied = sync.push(SyncClient.mutation(
+                    "TODO_LIST", UUID.randomUUID(), null, Map.of("name", "Groceries", "kind", "SHOPPING")));
+            assertThat(applied).allMatch(result -> "applied".equals(result.get("status")));
+            stream.await("event:seq", Duration.ofSeconds(10));
         } finally {
             stream.http().shutdownNow();
         }
