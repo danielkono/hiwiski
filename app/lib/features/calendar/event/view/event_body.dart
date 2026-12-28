@@ -15,7 +15,6 @@ import '../../../../domain/calendar/calendar_items.dart';
 import '../../../../domain/calendar/calendar_kinds.dart';
 import '../../../../domain/calendar/occurrence.dart';
 import '../../view/event_when.dart';
-import '../../view/reminder_picker.dart';
 import '../event_view_model.dart';
 
 /// What the event's view shows besides comments and info bar: when, the read-only
@@ -105,20 +104,8 @@ class _EventBody extends ConsumerWidget {
                   ),
                 ),
         ),
-        _Line(
-          icon: HiwiskiSymbols.notifications,
-          text: eventReminderLabel(
-            l,
-            row.reminderMinutes,
-            calendar?.defaultReminderMinutes,
-          ),
-        ),
-        _Line(
-          icon: HiwiskiSymbols.assignmentInd,
-          text: state.attendees.isEmpty
-              ? l.calNoAttendees
-              : state.attendees.join(', '),
-        ),
+        // Reminder and the assigned are the info bar's, as a task's due date is:
+        // here as well, each stood twice on the page.
         if (row.description case final note? when note.trim().isNotEmpty) ...[
           const SizedBox(height: HiwiskiMetrics.space16),
           Text(l.calNote, style: context.tokens.text.sectionLabel),

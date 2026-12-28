@@ -814,7 +814,6 @@
   "widgetTitleTodoLists": "Aufgaben-Widget einrichten",
   "calReadOnlySubscription": "Aus einem abonnierten Kalender. Nur lesbar.",
   "calNoLocation": "kein Ort",
-  "calNoAttendees": "Niemand zugewiesen",
   "calOpenMap": "In Karten öffnen",
   "calTimeRange": "{from} – {to} Uhr",
   "calTimeFrom": "ab {time} Uhr",

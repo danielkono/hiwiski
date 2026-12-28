@@ -24,9 +24,15 @@ class ItemInfo extends ConsumerWidget {
     this.properties = const [],
     this.actions = const [],
     this.versionView,
+    this.assignees = true,
   });
 
   final ItemRef item;
+
+  /// Whether the assignees section shows. Left out while a form on the page edits
+  /// them: an event being edited showed "Assigned" twice, as chips in its fields and
+  /// as a row beside them.
+  final bool assignees;
 
   /// Whether the reader may change assignees and tags — the screen knows the level
   /// and whether the item is archived.
@@ -65,6 +71,7 @@ class ItemInfo extends ConsumerWidget {
           versionView: versionView,
           actions: actions,
           editable: editable,
+          assignees: assignees,
           item: item,
           state: state,
         ),
@@ -88,6 +95,7 @@ class _ItemInfoBar extends ConsumerWidget {
     required this.versionView,
     required this.actions,
     required this.editable,
+    required this.assignees,
     required this.item,
     required this.state,
   });
@@ -97,6 +105,7 @@ class _ItemInfoBar extends ConsumerWidget {
   final HistoryVersionView? versionView;
   final List<Widget> actions;
   final bool editable;
+  final bool assignees;
   final ItemRef item;
   final ItemInfoState state;
 
@@ -105,7 +114,7 @@ class _ItemInfoBar extends ConsumerWidget {
     return InfoBar(
       sections: [
         if (properties.isNotEmpty) _Properties(properties),
-        if (state.assignees case final assignees?)
+        if (state.assignees case final assignees? when this.assignees)
           AssigneesSection(
             assignees: assignees,
             onChanged: editable && state.assignable

@@ -1085,7 +1085,6 @@
   "widgetTitleTodoLists": "Set up tasks widget",
   "calReadOnlySubscription": "From a subscribed calendar. Read only.",
   "calNoLocation": "No location",
-  "calNoAttendees": "Nobody assigned",
   "calOpenMap": "Open in maps",
   "calTimeRange": "{from} – {to}",
   "@calTimeRange": {
