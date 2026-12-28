@@ -97,6 +97,13 @@ Stream<Todo?> _todo(Ref ref, String todoId) =>
 Stream<ShareSheet> _shares(Ref ref, String todoId) =>
     ref.watch(accessRepositoryProvider).watchShareSheet(ItemRef.todo(todoId));
 
+/// The share sheet of the task's list — what the task's own stands in for while
+/// that is not known.
+@riverpod
+Stream<ShareSheet> _listShares(Ref ref, String listId) => ref
+    .watch(accessRepositoryProvider)
+    .watchShareSheet(ItemRef.todoList(listId));
+
 @riverpod
 Stream<List<TodoOccurrence>> _occurrences(Ref ref, String todoId) =>
     ref.watch(todoRepositoryProvider).watchOccurrences(todoId);
@@ -127,10 +134,17 @@ class TodoDetailViewModel extends _$TodoDetailViewModel {
   @override
   Future<TodoDetailState?> build(String todoId) async {
     // From the server — not waited for: offline they may never come.
-    final level = ref.watch(_sharesProvider(todoId)).value?.myLevel;
+    final sheet = ref.watch(_sharesProvider(todoId)).value;
     final members = ref.watch(_membersProvider).value ?? const <Member>[];
     final todo = await ref.watch(_todoProvider(todoId).future);
     if (todo == null) return null;
+    // A task never opened online has no sheet offline, and without one everything
+    // was offered: on a list to check off only, a card offered "Edit", "Assign" and
+    // "+ Tag", refused afterwards. Its list's sheet — seen with the list — stands in;
+    // a task's level comes from its list.
+    final level = sheet != null
+        ? sheet.myLevel
+        : ref.watch(_listSharesProvider(todo.listId)).value?.myLevel;
     final list = ref.watch(_listProvider(todo.listId).future);
     final siblings = ref.watch(_siblingsProvider(todo.listId).future);
     final occurrences = (todo.rrule ?? '').isEmpty

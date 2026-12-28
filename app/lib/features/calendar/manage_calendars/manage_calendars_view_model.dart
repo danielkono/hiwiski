@@ -13,6 +13,7 @@ import '../../../domain/calendar/calendar_items.dart';
 import '../../../domain/calendar/calendar_kinds.dart';
 import '../../../domain/calendar/import_target.dart';
 import '../../../domain/common/change.dart';
+import '../../../domain/common/item_ref.dart';
 import '../../../domain/tags/tag.dart';
 
 part 'manage_calendars_view_model.g.dart';
@@ -37,11 +38,13 @@ final createCalendarMutation = Mutation<String>(
   label: 'manageCalendarsViewModel.createCalendar',
 );
 
-/// A calendar with the names of the ICS links it is exported through, and whether
-/// the reader may delete it — its owner only.
+/// A calendar with the names of the ICS links it is exported through, whether the
+/// reader may change it — its owner, or whoever it is shared with to write — and
+/// whether they may delete it — its owner only.
 typedef ManagedCalendar = ({
   Calendar calendar,
   List<String> feeds,
+  bool editable,
   bool deletable,
 });
 
@@ -82,6 +85,12 @@ Stream<List<CalendarSubscription>> _subscriptions(Ref ref) =>
 Stream<List<CalendarFeed>> _feeds(Ref ref) =>
     ref.watch(calendarRepositoryProvider).watchFeeds();
 
+/// The share sheet of a calendar someone else owns: what the member may do there.
+@riverpod
+Stream<ShareSheet> _shares(Ref ref, String calendarId) => ref
+    .watch(accessRepositoryProvider)
+    .watchShareSheet(ItemRef.calendar(calendarId));
+
 @riverpod
 class ManageCalendarsViewModel extends _$ManageCalendarsViewModel {
   @override
@@ -111,6 +120,14 @@ class ManageCalendarsViewModel extends _$ManageCalendarsViewModel {
                   if (tagIdsOf(feed.calendarIds).contains(calendar.id))
                     feed.name,
               ],
+              // A calendar shared to read was listed with its edit button, and a
+              // change made there was refused afterwards. From the server — not
+              // waited for: offline it may never come.
+              editable:
+                  ownsItem(calendar.ownerId, me) ||
+                  mayWrite(
+                    ref.watch(_sharesProvider(calendar.id)).value?.myLevel,
+                  ),
               deletable: ownsItem(calendar.ownerId, me),
             ),
       ],

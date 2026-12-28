@@ -60,6 +60,7 @@ class WikiTree extends StatefulWidget {
   final ValueChanged<WikiPage> onSelect;
 
   /// Something new under `parentId` — `null` means root. The dialog asks what.
+  /// Offered on the pages in [movable] only.
   final ValueChanged<String?>? onCreate;
 
   /// A recipe from an address, into this recipe branch.
@@ -252,8 +253,11 @@ class _WikiTreeState extends State<WikiTree> {
                 groupShared: widget.groupShared[id],
                 onToggle: () => _setOpen(id, open: !_expanded.contains(id)),
                 onSelect: () => widget.onSelect(node.page),
-                onCreate: widget.onCreate,
-                onImport: widget.onImport,
+                // Only where the member may write: a subpage of a page shared to
+                // read was refused, and the page opened for it then said it was
+                // gone. The pages that move are those.
+                onCreate: widget.movable.contains(id) ? widget.onCreate : null,
+                onImport: widget.movable.contains(id) ? widget.onImport : null,
               );
               if (onDrop == null) return row;
               final marked = _DropMark(

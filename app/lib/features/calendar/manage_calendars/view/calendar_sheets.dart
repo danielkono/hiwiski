@@ -938,12 +938,13 @@ class _ImportBodyState extends ConsumerState<_ImportBody> {
     final busy = ref.watch(importIcsMutation).isPending || loading;
     final error = _error ?? previewError;
     // Only our own calendars: a subscribed one belongs to its source. A locked import
-    // takes a further import — that is how it stays current.
+    // takes a further import — that is how it stays current. None shared to read: an
+    // import into one was refused, event by event.
     final calendars = [
       for (final managed
           in ref.watch(manageCalendarsViewModelProvider).value?.calendars ??
               const [])
-        managed.calendar,
+        if (managed.editable) managed.calendar,
     ];
     final target =
         _target ?? (calendars.isEmpty ? _targetNew : _targetExisting);

@@ -20,3 +20,21 @@ bool ownsItem(String ownerId, String? me) => me == null || ownerId == me;
 
 /// Toggling a task's done state — *check off* and *write*.
 bool mayCheck(AccessLevel? level) => level != .read;
+
+/// Of [items], those [me] may put something new into — their own first, then those
+/// shared with them to write, each group in its order. One shared to read or check
+/// off only was offered, even preselected as the first, and refused what went into
+/// it afterwards: an event into the family calendar, a recipe's ingredients onto a
+/// list to tick off. A level not known — offline, a share sheet never seen — hides
+/// nothing, as everywhere else.
+List<T> writableFirst<T>(
+  Iterable<T> items, {
+  required String Function(T item) ownerOf,
+  required AccessLevel? Function(T item) levelOf,
+  required String? me,
+}) => [
+  for (final item in items)
+    if (ownsItem(ownerOf(item), me)) item,
+  for (final item in items)
+    if (!ownsItem(ownerOf(item), me) && mayWrite(levelOf(item))) item,
+];
