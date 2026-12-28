@@ -223,6 +223,11 @@ docs/releasing.md).
 - **The server log no longer shows an error each time an app's live connection
   ends.** Every live connection ends after half an hour, and the app opens the next.
   Each end was logged as an unhandled failure; it now passes quietly.
+- **Members and groups update on every device right away.** A member who joined, was
+  renamed or moved to another group showed up on the other phones, tablets and
+  browsers only after the app was started again — someone added to "Parents" did not
+  even see themselves there. Now every device shows the change within seconds. Needs
+  the server of this version; against an older one it stays as before.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

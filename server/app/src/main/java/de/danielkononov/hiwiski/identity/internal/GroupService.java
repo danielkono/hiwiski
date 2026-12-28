@@ -1,5 +1,6 @@
 package de.danielkononov.hiwiski.identity.internal;
 
+import de.danielkononov.hiwiski.identity.FamilyChanged;
 import de.danielkononov.hiwiski.identity.GroupInfo;
 import de.danielkononov.hiwiski.identity.GroupDeleted;
 import de.danielkononov.hiwiski.identity.GroupMembersChanged;
@@ -60,6 +61,7 @@ class GroupService implements Groups {
             groups.setMembers(id, memberIds);
             events.publishEvent(new GroupMembersChanged(List.of(id)));
         }
+        events.publishEvent(new FamilyChanged());
         return groups.find(id).orElseThrow();
     }
 
@@ -72,6 +74,7 @@ class GroupService implements Groups {
             groups.setMembers(id, memberIds);
             events.publishEvent(new GroupMembersChanged(List.of(id)));
         }
+        events.publishEvent(new FamilyChanged());
         return groups.find(id).orElseThrow();
     }
 
@@ -95,6 +98,7 @@ class GroupService implements Groups {
         // deleted group no longer fell back to its parent's audience, and the share sheet
         // listed a group that did not exist.
         events.publishEvent(new GroupDeleted(id));
+        events.publishEvent(new FamilyChanged());
     }
 
     private static String requireName(String name) {

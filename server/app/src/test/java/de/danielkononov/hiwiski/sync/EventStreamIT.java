@@ -93,6 +93,34 @@ class EventStreamIT {
         }
     }
 
+    /**
+     * Members and groups come over REST: a new group -- or a member who joined, was
+     * renamed or moved to another group -- tells every app to fetch them again. Before,
+     * an app kept the family of the moment it started.
+     */
+    @Test
+    void everyStreamHearsTheFamilyChange() throws Exception {
+        var phone = Family.setUp(rest);
+        var stream = open(phone);
+        try {
+            stream.await("event:seq", Duration.ofSeconds(10));
+
+            rest.post()
+                    .uri("/api/v1/groups")
+                    .headers(phone.auth())
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                    .body(Map.of("name", "Parents"))
+                    .exchange()
+                    .expectStatus()
+                    .isCreated();
+
+            stream.await("event:family", Duration.ofSeconds(10));
+            assertThat(stream.await("data:", Duration.ofSeconds(10))).isEqualTo("data:changed");
+        } finally {
+            stream.http().shutdownNow();
+        }
+    }
+
     @org.springframework.beans.factory.annotation.Autowired
     de.danielkononov.hiwiski.platform.RestoreInProgress restore;
 

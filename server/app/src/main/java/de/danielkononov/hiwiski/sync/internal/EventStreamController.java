@@ -1,6 +1,7 @@
 package de.danielkononov.hiwiski.sync.internal;
 
 import de.danielkononov.hiwiski.identity.DeviceRevoked;
+import de.danielkononov.hiwiski.identity.FamilyChanged;
 import de.danielkononov.hiwiski.platform.ChangeSequence;
 import de.danielkononov.hiwiski.platform.RestoreInProgress;
 import java.io.IOException;
@@ -149,6 +150,16 @@ class EventStreamController {
      * A backup is being restored, or is done: every app hears it at once and shows that
      * it takes no changes -- not only the one that started it.
      */
+    /**
+     * Every app fetches the family again: members and groups come over REST, and an app
+     * otherwise kept the family of the moment it started. After the commit -- fetched
+     * before it, the app would get the family of before.
+     */
+    @TransactionalEventListener
+    void onFamilyChanged(FamilyChanged changed) {
+        listeners.values().forEach(this::family);
+    }
+
     @EventListener
     void onRestore(RestoreInProgress.Changed changed) {
         listeners.values().forEach(emitter -> restoring(emitter, changed.running()));
@@ -159,6 +170,16 @@ class EventStreamController {
             emitter.send(SseEmitter.event().name("restoring").data(String.valueOf(running)));
         } catch (IOException | IllegalStateException closed) {
             log.debug("event stream closed before the restore reached it");
+            close(emitter);
+        }
+    }
+
+    /** Its data is no number: an app that does not know the event takes it for nothing. */
+    private void family(SseEmitter emitter) {
+        try {
+            emitter.send(SseEmitter.event().name("family").data("changed"));
+        } catch (IOException | IllegalStateException closed) {
+            log.debug("event stream closed before the family change reached it");
             close(emitter);
         }
     }
