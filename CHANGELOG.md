@@ -372,7 +372,8 @@ docs/releasing.md).
   time", the date pickers "Start date" and "End date".
 - **Page titles in the wiki's tree take a second line.** Deep in the tree on a
   tablet, a title had room for a few letters: sixty imported pages all read
-  "Anleitun…". A long title now wraps onto a second line before it is cut.
+  "Anleitun…". A long title now wraps onto a second line before it is cut; a
+  single word too wide for the column is cut rather than broken in two.
 - **"Try again" on a change the server refused tries it again.** Before, the server
   was only asked whether it still remembered its answer, and gave the same refusal —
   so a tick refused while its list was archived stayed refused after the list was

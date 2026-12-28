@@ -386,8 +386,6 @@ class _Row extends StatelessWidget {
     this.onImport,
   });
 
-  static const _titleLines = 2;
-
   final WikiNode node;
 
   /// Who sees this root; `null` while not known.
@@ -467,12 +465,8 @@ class _Row extends StatelessWidget {
                       crossAxisAlignment: .start,
                       mainAxisSize: .min,
                       children: [
-                        // Two lines: deep in the tree on a tablet, sixty imported
-                        // pages all read "Anleitun…", and none could be told apart.
-                        Text(
+                        _Title(
                           node.page.title,
-                          maxLines: _titleLines,
-                          overflow: .ellipsis,
                           style: context.texts.bodyLarge?.copyWith(
                             fontWeight: root || selected
                                 ? FontWeight.w600
@@ -599,4 +593,48 @@ class _AccessHint extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A page's title in the tree: on two lines where its words fit whole, else on one.
+///
+/// Two lines: deep in the tree on a tablet, sixty imported pages all read
+/// "Anleitun…", and none could be told apart. But a word wider than the column broke
+/// wherever the line ended — "Käsespätz" over "le" —, and cut off it reads better.
+class _Title extends StatelessWidget {
+  const _Title(this.title, {required this.style});
+
+  static const _lines = 2;
+  static final _spaces = RegExp(r'\s+');
+
+  final String title;
+  final TextStyle? style;
+
+  bool _wordsFit(BuildContext context, double width) {
+    if (!width.isFinite) return true;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    try {
+      return title.split(_spaces).every((word) {
+        painter
+          ..text = TextSpan(text: word, style: style)
+          ..layout();
+        return painter.width <= width;
+      });
+    } finally {
+      painter.dispose();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => Text(
+      title,
+      maxLines: _wordsFit(context, constraints.maxWidth) ? _lines : 1,
+      overflow: .ellipsis,
+      style: style,
+    ),
+  );
 }
