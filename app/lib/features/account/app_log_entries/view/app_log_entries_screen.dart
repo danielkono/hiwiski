@@ -109,6 +109,17 @@ class _Entries extends StatelessWidget {
                   NoticeBar.offline(context, text: l.appLogIsOff),
                   const SizedBox(height: HiwiskiMetrics.space8),
                 ],
+                if (state.trimmedUntil case final until?) ...[
+                  NoticeBar.offline(
+                    context,
+                    text: l.appLogTrimmed(
+                      DateFormat.yMd(
+                        Localizations.localeOf(context).toLanguageTag(),
+                      ).add_Hm().format(until),
+                    ),
+                  ),
+                  const SizedBox(height: HiwiskiMetrics.space8),
+                ],
                 Text(
                   entries.isEmpty
                       ? l.appLogEmpty

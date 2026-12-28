@@ -472,6 +472,14 @@
   "appLogDeleted": "App log deleted.",
   "appLogEntriesTitle": "Log entries",
   "appLogEmpty": "No entries yet.",
+  "appLogTrimmed": "The app log keeps at most 10 MB. To make room, the entries up to {time} were removed.",
+  "@appLogTrimmed": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "appLogIsOff": "The app log is off. Switch it on, and what happens from then on is recorded.",
   "appLogCount": "{count, plural, =1{1 entry, newest first.} other{{count} entries, newest first.}} An export contains exactly these.",
   "@appLogCount": {

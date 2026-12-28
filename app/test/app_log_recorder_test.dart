@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiwiski/core/common/app_log.dart';
+import 'package:hiwiski/core/common/log_record.dart';
 import 'package:hiwiski/core/storage/app_log_recorder.dart';
 import 'package:hiwiski/core/storage/log_files.dart';
 
@@ -132,6 +133,56 @@ void main() {
     expect(names, isNot(contains('background-0')));
     final size = (await files.list()).fold<int>(0, (sum, s) => sum + s.size);
     expect(size, lessThanOrEqualTo(AppLogRecorder.sizeCap));
+  });
+
+  // On the web a busy hour filled the cap, and the log reached back far less than
+  // the days chosen without a word.
+  test('what the cap took, the log says, with how far it took', () async {
+    final big = '${'x' * (2 * 1024 * 1024)}\n';
+    for (int minute = 0; minute < 6; minute++) {
+      await withClock(
+        Clock.fixed(start.add(Duration(minutes: minute))),
+        () => files.append('background-$minute', big),
+      );
+    }
+    final log = recorder(
+      settings: const AppLogSettings(
+        enabled: true,
+        retention: Duration(days: 1),
+      ),
+    );
+    final entries = await withClock(
+      Clock.fixed(start.add(const Duration(minutes: 7))),
+      () async {
+        await log.open();
+        return log.read();
+      },
+    );
+
+    final trimmed = entries.where(
+      (entry) => entry.event == LogFormat.trimmedEvent,
+    );
+    expect(trimmed, hasLength(1));
+    expect(
+      DateTime.parse(
+        trimmed.single.fields[LogFormat.trimmedUntilKey]! as String,
+      ),
+      equals(start.add(const Duration(minutes: 1))),
+      reason: 'twelve MB and their line ends: the second segment goes too',
+    );
+  });
+
+  test('a log within its cap says nothing of it', () async {
+    final log = recorder();
+    final entries = await withClock(Clock.fixed(start), () async {
+      await log.open();
+      AppLog.sync('sync.done');
+      return log.read();
+    });
+    expect(
+      entries.where((entry) => entry.event == LogFormat.trimmedEvent),
+      isEmpty,
+    );
   });
 
   test('both engines are read as one log, in order of time', () async {

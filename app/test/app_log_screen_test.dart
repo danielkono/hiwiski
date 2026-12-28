@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hiwiski/app/data_providers.dart';
 import 'package:hiwiski/core/api/hiwiski_failure.dart';
 import 'package:hiwiski/core/common/app_log.dart';
+import 'package:hiwiski/core/common/log_record.dart';
 import 'package:hiwiski/core/l10n/generated/app_localizations.dart';
 import 'package:hiwiski/core/storage/app_log_recorder.dart';
 import 'package:hiwiski/core/storage/local_settings.dart';
@@ -166,6 +167,32 @@ void main() {
 
     expect(find.text('No entries yet.'), findsOneWidget);
     expect(find.textContaining('The app log is off.'), findsOneWidget);
+  });
+
+  // The cap took the oldest entries without a word, and the log reached back far
+  // less than the reach chosen.
+  testWidgets('trimmed by its cap, the entries say up to when', (tester) async {
+    await recorder.apply(const AppLogSettings(enabled: true));
+    final now = DateTime.now().toUtc();
+    await files.append(
+      'app-0',
+      '${jsonEncode({
+        LogFormat.versionKey: LogFormat.version,
+        LogFormat.timeKey: now.toIso8601String(),
+        LogFormat.kindKey: 'app',
+        LogFormat.eventKey: LogFormat.trimmedEvent,
+        LogFormat.engineKey: 'app',
+        LogFormat.startKey: 'earlier',
+        LogFormat.seqKey: 1,
+        LogFormat.fieldsKey: {LogFormat.trimmedUntilKey: now.toIso8601String()},
+      })}\n',
+    );
+    await pump(tester, const AppLogEntriesScreen());
+
+    expect(
+      find.textContaining('To make room, the entries up to'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an error of the device leads to its entry', (tester) async {
