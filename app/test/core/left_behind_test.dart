@@ -39,6 +39,7 @@ void main() {
     String title,
     int version, {
     String list = 'l1',
+    String status = TodoStatuses.done,
   }) => const TodoCodec().upsert(
     db,
     id: id,
@@ -46,7 +47,7 @@ void main() {
     version: version,
     containerId: list,
     entityKey: null,
-    fields: {WireFields.title: title, WireFields.status: TodoStatuses.done},
+    fields: {WireFields.title: title, WireFields.status: status},
   );
 
   /// The device before the restore, the restore, the restored state coming in.
@@ -89,7 +90,8 @@ void main() {
       await list('l2', 'Baumarkt', 2);
       await todo('t2', 'Schrauben', 1, list: 'l2');
       await todo('t1', 'Obst', 5);
-      await restoreWith(() => todo('t1', 'Obst', 4));
+      // The backup knew "Obst" before it was ticked.
+      await restoreWith(() => todo('t1', 'Obst', 4, status: TodoStatuses.open));
 
       await left.restore();
 
@@ -100,9 +102,11 @@ void main() {
       }, equals({'l2', 't2', 't1'}));
       final obst = queued.firstWhere((entry) => entry.entityId == 't1');
       expect(obst.baseVersion, equals(4), reason: "on the server's version");
+      // Only what differs, as with any change: sent whole, the history listed
+      // every field as changed.
       expect(
-        (jsonDecode(obst.fields) as Map)[WireFields.status],
-        equals(TodoStatuses.done),
+        jsonDecode(obst.fields),
+        equals({WireFields.status: TodoStatuses.done}),
       );
       final screws = queued.firstWhere((entry) => entry.entityId == 't2');
       expect(screws.baseVersion, isNull, reason: 'new to the server');
@@ -112,6 +116,16 @@ void main() {
       expect(await left.watch().first, isEmpty);
     },
   );
+
+  test('newer on the device, alike in every field: nothing goes', () async {
+    await todo('t1', 'Obst', 5);
+    await restoreWith(() => todo('t1', 'Obst', 4));
+
+    await left.restore();
+
+    expect(await Outbox(db).pending(limit: 10), isEmpty);
+    expect(await left.watch().first, isEmpty);
+  });
 
   test('a deletion the restore undid is done again', () async {
     await todo('t1', 'Alt', 3);

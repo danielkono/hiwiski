@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
+import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
 import '../common/ids.dart';
@@ -144,6 +145,23 @@ class LeftBehind {
       if (codec == null) continue;
       final serverVersion = await codec.localVersion(_db, left.entityId);
       final fields = (jsonDecode(left.fields) as Map).cast<String, dynamic>();
+      // Of what the server still has, only what differs goes out, as with any
+      // change. Sent whole, its history read "changed: Amount, Assigned, Column,
+      // Text, Due …" for an item of which one field had been changed.
+      final server = left.deleted || serverVersion == null
+          ? null
+          : await codec.stored(_db, left.entityId);
+      final changes = server == null || server.deleted
+          ? fields
+          : {
+              for (final MapEntry(:key, :value) in fields.entries)
+                if (!_sameValue.equals(server.fields[key], value)) key: value,
+            };
+      if (!left.deleted && changes.isEmpty) {
+        // A newer version with nothing different: nothing to bring back.
+        await _forget(left);
+        continue;
+      }
       if (left.deleted) {
         if (serverVersion != null) {
           await codec.markDeleted(_db, left.entityId, serverVersion);
@@ -175,7 +193,7 @@ class LeftBehind {
                 ),
                 containerId: left.containerId,
                 op: left.deleted ? SyncOps.delete : SyncOps.upsert,
-                fields: left.deleted ? '{}' : left.fields,
+                fields: left.deleted ? '{}' : jsonEncode(changes),
                 baseVersion: serverVersion,
                 dependsOn: _after(left, queued),
                 state: OutboxStates.pending,
@@ -206,6 +224,8 @@ class LeftBehind {
                 item.entityId.equals(row.entityId),
           ))
           .go();
+
+  static const _sameValue = DeepCollectionEquality();
 
   /// The elements a connection's copy joins.
   static Set<String> _endsOf(LeftBehindRow row) => switch (jsonDecode(
