@@ -76,6 +76,8 @@ void main() {
       final diary = await container
           .read(wikiRepositoryProvider)
           .createPage(title: 'Diary');
+      // Sent: a page still waiting to be created has no sheet to ask for.
+      await db.delete(db.outboxEntries).go();
       await container
           .read(accessRepositoryProvider)
           .shareSheet(ItemRef.wikiPage(diary));
