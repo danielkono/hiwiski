@@ -299,7 +299,13 @@ AdminRepository adminRepository(Ref ref) {
 @Riverpod(keepAlive: true)
 DeviceRepository deviceRepository(Ref ref) {
   ref.watch(sessionKeyProvider);
-  return DeviceRepository(ref.watch(hiwiskiApiProvider));
+  final repository = DeviceRepository(ref.watch(hiwiskiApiProvider));
+  // An open device list shows when each device last synced — this one's too.
+  ref.listen(
+    syncStatusProvider.select((status) => status.lastSyncedAt),
+    (_, _) => repository.refresh(),
+  );
+  return repository;
 }
 
 @Riverpod(keepAlive: true)
