@@ -576,6 +576,11 @@ class CalendarCodec extends EntityCodec {
               WireFields.defaultReminderMinutes,
               (value) => (value as num?)?.toInt(),
             ),
+            publishable: EntityCodec.required(
+              fields,
+              WireFields.publishable,
+              (value) => value == true,
+            ),
             deletedAt: const Value(null),
           ),
         );
@@ -621,6 +626,7 @@ class CalendarCodec extends EntityCodec {
         WireFields.position: row.position,
         WireFields.tags: EntityCodec._ids(row.tags),
         WireFields.defaultReminderMinutes: row.defaultReminderMinutes,
+        WireFields.publishable: row.publishable,
       },
     );
   }

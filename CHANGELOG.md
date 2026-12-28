@@ -161,6 +161,14 @@ docs/releasing.md).
 
 ### Fixed
 
+- **A shared calendar goes into a calendar link only with its owner's say.** "Create
+  link" offered every calendar a member sees, but a link only ever delivered its
+  maker's own calendars: a shared one chosen for it stayed empty, without a word. A
+  calendar's owner can now allow it under **Members may share it as a link**; then
+  whoever sees the calendar may put it into a link of their own, and the owner sees
+  whose links hold it and can take it out of each. Switched off, it leaves those
+  links at once. A calendar its owner keeps to the family is greyed out under
+  **Create link**, with who may share it.
 - **Android's back no longer closes the app on the way.** From the tasks to the
   account and on to *Family*, back twice closed the app instead of going back. Where
   nothing is left to go back to, back now goes to the start page, and leaves the app

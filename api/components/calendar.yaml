@@ -187,3 +187,33 @@ AgendaOccurrence:
     moved:
       type: boolean
       description: An occurrence of a series that was moved away from its rule.
+
+CalendarLinks:
+  type: object
+  required: [links]
+  properties:
+    links:
+      type: array
+      items:
+        $ref: '#/CalendarLinkInfo'
+
+CalendarLinkInfo:
+  type: object
+  description: Another member's calendar link that publishes the calendar -- never its address.
+  required: [feedId, ownerId, name]
+  properties:
+    feedId:
+      type: string
+      format: uuid
+    ownerId:
+      type: string
+      format: uuid
+      description: The member who made the link.
+    name:
+      type: string
+      description: The name the link was given.
+    lastAccessAt:
+      type: string
+      format: date-time
+      nullable: true
+      description: When a calendar program last fetched it.

@@ -62,6 +62,8 @@ Oma braucht kein Konto: Sie abonniert eine Adresse in ihrem eigenen Kalender.
 3. Kopiere die Adresse und richte sie auf Omas Handy als Kalender-Abonnement ein.
 4. Den Link kannst du jederzeit widerrufen.
 
+Ein Kalender, den jemand anderes mit dir teilt, kommt nur in deinen Link, wenn sein Besitzer es erlaubt: in den Einstellungen des Kalenders, **Mitglieder dürfen ihn als Link teilen**. Sonst ist er unter **Link anlegen** ausgegraut. Der Besitzer sieht dort, in wessen Links der Kalender steckt, und kann ihn aus jedem herausnehmen.
+
 {{< scene name="ics-link" height=440 >}}Eigene ICS-Links.{{< /scene >}}
 
 *Hinweis:* Omas Handy muss den Server dafür erreichen können.

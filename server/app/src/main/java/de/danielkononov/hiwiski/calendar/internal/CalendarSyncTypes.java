@@ -106,7 +106,10 @@ class CalendarSyncTypes {
                         SyncField.uuidArray("tags", CALENDAR.TAGS),
                         // For every event without a reminder of its own; the app applies
                         // it, like the tags.
-                        SyncField.integer("defaultReminderMinutes", CALENDAR.DEFAULT_REMINDER_MINUTES));
+                        SyncField.integer("defaultReminderMinutes", CALENDAR.DEFAULT_REMINDER_MINUTES),
+                        // Whether members who see it may put it into a calendar link of
+                        // their own -- the owner's to say (CalendarOwnables).
+                        SyncField.flag("publishable", CALENDAR.PUBLISHABLE));
             }
 
             /**

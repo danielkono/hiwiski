@@ -2154,6 +2154,103 @@ paths:
       summary: Import an ICS file or address into a calendar
       tags:
       - calendar
+  /api/v1/calendars/{calendarId}/links:
+    get:
+      description: |
+        For the calendar's owner: whose calendar links (ICS addresses) take this calendar
+        along, while its owner lets members publish it (`publishable`). The owner's own
+        links are not listed -- they are among the owner's synced feeds. A calendar the
+        reader does not see answers like a missing one; one they see but do not own is
+        refused.
+      operationId: listCalendarLinks
+      parameters:
+      - in: path
+        name: calendarId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarLinks"
+          description: "The links, newest first"
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Not logged in
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Not shared -- or `auth.password_change_required`: a session whose password
+            has to be changed first may call almost nothing (`Session.mustChangePassword`).
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Does not exist **or** is not visible. The same answer for both -- a `403` would
+            give away that it exists.
+      summary: The other members' calendar links that publish this calendar
+      tags:
+      - calendar
+  /api/v1/calendars/{calendarId}/links/{feedId}:
+    delete:
+      description: |
+        For the calendar's owner: the link stops carrying this calendar at once, and its
+        maker's devices learn of it with the next sync. The link itself stays, with
+        whatever else it publishes. A link that does not carry the calendar answers like a
+        missing one.
+      operationId: removeCalendarFromLink
+      parameters:
+      - in: path
+        name: calendarId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - in: path
+        name: feedId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "204":
+          description: Taken out
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Not logged in
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Not shared -- or `auth.password_change_required`: a session whose password
+            has to be changed first may call almost nothing (`Session.mustChangePassword`).
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Does not exist **or** is not visible. The same answer for both -- a `403` would
+            give away that it exists.
+      summary: Take this calendar out of another member's calendar link
+      tags:
+      - calendar
   /api/v1/calendar/agenda:
     get:
       description: |
@@ -5110,6 +5207,54 @@ components:
       required:
       - importedCount
       - updatedCount
+      type: object
+    CalendarLinks:
+      example:
+        links:
+        - feedId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          ownerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: name
+          lastAccessAt: 2000-01-23T04:56:07.000+00:00
+        - feedId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          ownerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: name
+          lastAccessAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        links:
+          items:
+            $ref: "#/components/schemas/CalendarLinkInfo"
+          type: array
+      required:
+      - links
+      type: object
+    CalendarLinkInfo:
+      description: Another member's calendar link that publishes the calendar -- never
+        its address.
+      example:
+        feedId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        ownerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        name: name
+        lastAccessAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        feedId:
+          format: uuid
+          type: string
+        ownerId:
+          description: The member who made the link.
+          format: uuid
+          type: string
+        name:
+          description: The name the link was given.
+          type: string
+        lastAccessAt:
+          description: When a calendar program last fetched it.
+          format: date-time
+          nullable: true
+          type: string
+      required:
+      - feedId
+      - name
+      - ownerId
       type: object
     Agenda:
       description: |

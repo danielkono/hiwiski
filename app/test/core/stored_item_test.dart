@@ -59,6 +59,7 @@ void main() {
         WireFields.position: 1,
         WireFields.tags: ['t1', 't2'],
         WireFields.defaultReminderMinutes: 30,
+        WireFields.publishable: true,
       },
     ),
     EntityTypes.event: (

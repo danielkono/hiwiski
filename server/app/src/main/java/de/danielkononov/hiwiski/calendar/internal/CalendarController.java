@@ -1,12 +1,15 @@
 package de.danielkononov.hiwiski.calendar.internal;
 
 import static de.danielkononov.hiwiski.db.generated.Tables.CALENDAR;
+import static de.danielkononov.hiwiski.db.generated.Tables.CALENDAR_FEED;
 import static de.danielkononov.hiwiski.db.generated.Tables.CALENDAR_SUBSCRIPTION;
 
 import de.danielkononov.hiwiski.access.Access;
 import de.danielkononov.hiwiski.access.AccessLevel;
 import de.danielkononov.hiwiski.api.CalendarApi;
 import de.danielkononov.hiwiski.api.model.Agenda;
+import de.danielkononov.hiwiski.api.model.CalendarLinkInfo;
+import de.danielkononov.hiwiski.api.model.CalendarLinks;
 import de.danielkononov.hiwiski.api.model.IcsImportRequest;
 import de.danielkononov.hiwiski.api.model.IcsImportResult;
 import de.danielkononov.hiwiski.api.model.PreviewEvent;
@@ -15,9 +18,13 @@ import de.danielkononov.hiwiski.api.model.SubscriptionPreview;
 import de.danielkononov.hiwiski.api.model.SubscriptionPreviewRequest;
 import de.danielkononov.hiwiski.identity.CurrentUser;
 import de.danielkononov.hiwiski.platform.HiwiskiException;
+import de.danielkononov.hiwiski.sync.ServerWrites;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jooq.DSLContext;
+import org.jooq.impl.DSL;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -42,12 +49,79 @@ class CalendarController implements CalendarApi {
     private final SubscriptionService subscriptions;
     private final Access access;
     private final AgendaService agenda;
+    private final ServerWrites writes;
 
-    CalendarController(DSLContext db, SubscriptionService subscriptions, Access access, AgendaService agenda) {
+    CalendarController(
+            DSLContext db,
+            SubscriptionService subscriptions,
+            Access access,
+            AgendaService agenda,
+            ServerWrites writes) {
         this.db = db;
         this.subscriptions = subscriptions;
         this.access = access;
         this.agenda = agenda;
+        this.writes = writes;
+    }
+
+    @Override
+    public ResponseEntity<CalendarLinks> listCalendarLinks(UUID calendarId) {
+        var principal = CurrentUser.require();
+        requireOwner(principal.memberId(), calendarId);
+        var links = db.select(CALENDAR_FEED.ID, CALENDAR_FEED.OWNER_ID, CALENDAR_FEED.NAME, CALENDAR_FEED.LAST_ACCESS_AT)
+                .from(CALENDAR_FEED)
+                .where(CALENDAR_FEED.DELETED_AT.isNull())
+                .and(CALENDAR_FEED.OWNER_ID.ne(principal.memberId()))
+                .and(DSL.val(calendarId).eq(DSL.any(CALENDAR_FEED.CALENDAR_IDS)))
+                .orderBy(CALENDAR_FEED.CREATED_AT.desc())
+                .fetch(record -> {
+                    var link = new CalendarLinkInfo(record.value1(), record.value2(), record.value3());
+                    link.setLastAccessAt(record.value4());
+                    return link;
+                });
+        return ResponseEntity.ok(new CalendarLinks(links));
+    }
+
+    @Override
+    public ResponseEntity<Void> removeCalendarFromLink(UUID calendarId, UUID feedId) {
+        var principal = CurrentUser.require();
+        requireOwner(principal.memberId(), calendarId);
+        UUID[] carried = db.select(CALENDAR_FEED.CALENDAR_IDS)
+                .from(CALENDAR_FEED)
+                .where(CALENDAR_FEED.ID.eq(feedId))
+                .and(CALENDAR_FEED.DELETED_AT.isNull())
+                .and(CALENDAR_FEED.OWNER_ID.ne(principal.memberId()))
+                .fetchOne(CALENDAR_FEED.CALENDAR_IDS);
+        if (carried == null || !Arrays.asList(carried).contains(calendarId)) {
+            // Whatever else the link is, it is not this owner's to see.
+            throw HiwiskiException.notFound("calendar.feed_not_found");
+        }
+        List<String> kept = Arrays.stream(carried)
+                .filter(id -> !id.equals(calendarId))
+                .map(UUID::toString)
+                .toList();
+        // Through the log like any change: the link's maker sees on their devices that
+        // the calendar left it, and by whom.
+        writes.upsert(CalendarSyncTypes.FEED_TYPE, feedId, null, null, Map.of("calendarIds", kept), principal.memberId());
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Who publishes a calendar is its owner's to see and to undo. A calendar the member
+     * does not see answers like a missing one; one they see without owning it is refused.
+     */
+    private void requireOwner(UUID memberId, UUID calendarId) {
+        UUID owner = db.select(CALENDAR.OWNER_ID)
+                .from(CALENDAR)
+                .where(CALENDAR.ID.eq(calendarId))
+                .and(CALENDAR.DELETED_AT.isNull())
+                .fetchOne(CALENDAR.OWNER_ID);
+        if (owner == null || access.levelOf(memberId, CalendarSyncTypes.CALENDAR_TYPE, calendarId).isEmpty()) {
+            throw HiwiskiException.notFound("access.item_not_found", "id", calendarId);
+        }
+        if (!owner.equals(memberId)) {
+            throw HiwiskiException.forbidden("access.denied");
+        }
     }
 
     @Override
