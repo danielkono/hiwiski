@@ -89,6 +89,20 @@ class SessionStore extends Store<SessionState> {
   /// server's handshake says so.
   void beginRestore() => value = value.copyWith(restoreBegun: true);
 
+  /// Asks the server for its handshake again: an update restarts the server under a
+  /// running app, which kept showing the version it started with — in "About" and in
+  /// the note about an older server — until it was started again.
+  Future<void> refreshHandshake() async {
+    if (value.stage == .localOnly) return;
+    try {
+      final handshake = await _repository.handshake();
+      value = value.copyWith(handshake: handshake);
+    } on Object catch (error) {
+      // Unreachable for a moment: the next connection asks again.
+      AppLog.warning('handshake refresh failed', error);
+    }
+  }
+
   /// Asks the server whether the restore is still running.
   Future<void> checkRestore() async {
     try {

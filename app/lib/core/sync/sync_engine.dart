@@ -36,6 +36,10 @@ abstract interface class SyncSession {
   /// event stream, or by a change it refused meanwhile.
   void restoreRunning({required bool running});
 
+  /// The event stream is about to connect: the server answered. After an update it
+  /// may be another version than the one the app started with.
+  void serverReached();
+
   /// Makes the local data the signed-in member's — cleared first if it belongs to
   /// someone else. Done before every sync writes into it.
   Future<void> claimLocalData();
@@ -1093,6 +1097,8 @@ class SyncEngine implements SyncTrigger {
     try {
       final ticket = await HiwiskiApi.run(() => _api.sync.createEventTicket());
       if (generation != _signalGeneration) return;
+      // A server update restarts the server, and the stream comes here again.
+      _session.serverReached();
       final stream = EventStream();
       _events = stream;
       _signal = stream

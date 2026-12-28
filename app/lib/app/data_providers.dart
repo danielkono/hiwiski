@@ -187,4 +187,8 @@ class _SessionForSync implements SyncSession {
     // Begun: waits at once. Ended: the handshake says so, and the watch stops.
     running ? store.beginRestore() : unawaited(store.checkRestore());
   }
+
+  @override
+  void serverReached() =>
+      unawaited(_ref.read(sessionStoreProvider).refreshHandshake());
 }
