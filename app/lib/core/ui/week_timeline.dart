@@ -1277,6 +1277,14 @@ class _Hours extends StatelessWidget {
 }
 
 class _DayBlock extends StatelessWidget {
+  /// The narrowest block that shows its title: the title's least room, with the
+  /// stripe, the padding and the gap beside it.
+  static const _narrowest =
+      HiwiskiMetrics.weekBlockTextMinWidth +
+      HiwiskiMetrics.calendarStripeWidth +
+      2 * HiwiskiMetrics.space2 +
+      2 * HiwiskiMetrics.hairline;
+
   const _DayBlock({
     required this.timeline,
     required this.locale,
@@ -1352,15 +1360,21 @@ class _DayBlock extends StatelessWidget {
                 child: Semantics(
                   label: '$time ${piece.occurrence.event.title}',
                   excludeSemantics: true,
-                  child: Text(
-                    // The time only where there is room for it below the title.
-                    height > 30 && width > 44
-                        ? '${piece.occurrence.event.title}\n$time'
-                        : piece.occurrence.event.title,
-                    maxLines: math.max(1, (height - 2) ~/ 13),
-                    overflow: .clip,
-                    style: style,
-                  ),
+                  // Without room for a word the block keeps only its color: the
+                  // title broke into a letter a line ("R", "a") and read as
+                  // nothing. A screen reader still hears it, and a tap opens it.
+                  child: width < _narrowest
+                      ? const SizedBox.expand()
+                      : Text(
+                          // The time only where there is room for it below the
+                          // title.
+                          height > 30 && width > 44
+                              ? '${piece.occurrence.event.title}\n$time'
+                              : piece.occurrence.event.title,
+                          maxLines: math.max(1, (height - 2) ~/ 13),
+                          overflow: .clip,
+                          style: style,
+                        ),
                 ),
               ),
             ),
