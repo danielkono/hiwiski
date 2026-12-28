@@ -375,6 +375,11 @@ docs/releasing.md).
 - **Page titles in the wiki's tree take a second line.** Deep in the tree on a
   tablet, a title had room for a few letters: sixty imported pages all read
   "Anleitun…". A long title now wraps onto a second line before it is cut.
+- **"Try again" on a change the server refused tries it again.** Before, the server
+  was only asked whether it still remembered its answer, and gave the same refusal —
+  so a tick refused while its list was archived stayed refused after the list was
+  back, and the only way out was to discard it and tick again. The server now judges
+  the change anew.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

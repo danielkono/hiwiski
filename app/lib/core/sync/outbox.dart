@@ -349,16 +349,44 @@ class Outbox {
   }
 
   /// "Try again" on the visible list.
-  Future<void> retryAll() =>
-      (_db.update(
+  ///
+  /// An entry the server refused goes out under a new mutation id. The server keeps
+  /// the answer to every mutation id and gives a resent one the same answer, a
+  /// refusal included — so under its old id a change refused while its list was
+  /// archived stayed refused after the list was back, and "Try again" could never
+  /// succeed. The new id keeps the entry's place in the queue, which `createdAt`
+  /// decides first, and what waited for it now waits for the new id.
+  ///
+  /// An entry held on the device ([hold]) never reached the server and keeps its id.
+  Future<void> retryAll() => _db.transaction(() async {
+    final stuck =
+        await (_db.select(_db.outboxEntries)
+              ..where((entry) => entry.state.isIn(_stuck))
+              ..orderBy([
+                (entry) => OrderingTerm.asc(entry.createdAt),
+                (entry) => OrderingTerm.asc(entry.mutationId),
+              ]))
+            .get();
+    for (final entry in stuck) {
+      final refused = entry.state == OutboxStates.rejected && !_isHeld(entry);
+      final mutationId = refused ? newId() : entry.mutationId;
+      await (_db.update(
         _db.outboxEntries,
-      )..where((entry) => entry.state.isIn(_stuck))).write(
-        const OutboxEntriesCompanion(
-          state: Value(OutboxStates.pending),
-          errorCode: Value(null),
-          attempts: Value(0),
+      )..where((row) => row.mutationId.equals(entry.mutationId))).write(
+        OutboxEntriesCompanion(
+          mutationId: Value(mutationId),
+          state: const Value(OutboxStates.pending),
+          errorCode: const Value(null),
+          attempts: const Value(0),
         ),
       );
+      if (refused) {
+        await (_db.update(_db.outboxEntries)
+              ..where((row) => row.dependsOn.equals(entry.mutationId)))
+            .write(OutboxEntriesCompanion(dependsOn: Value(mutationId)));
+      }
+    }
+  });
 
   /// "Discard" — the user has seen the list and decided. Returns what was given up,
   /// for the sync to take it back on the device as well (`SyncEngine.discardStuck`).
