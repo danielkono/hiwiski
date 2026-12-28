@@ -206,7 +206,7 @@ class _TodoDetailPageState extends ConsumerState<_TodoDetailPage> {
     Future<void> pickDue() async {
       final picked = await showDatePicker(
         context: context,
-        initialDate: row.dueDate ?? clock.now(),
+        initialDate: row.due ?? clock.now(),
         firstDate: DateTime(clock.now().year - 5),
         lastDate: DateTime(clock.now().year + 10),
       );
@@ -271,7 +271,8 @@ class _TodoDetailPageState extends ConsumerState<_TodoDetailPage> {
         else
           InfoProperty(
             label: l.todoDue,
-            value: switch (row.dueDate) {
+            // A series shows the occurrence it is due on now.
+            value: switch (row.due) {
               null => l.todoNoDue,
               final due => DateFormat(
                 DatePatterns.weekdayDayMonth,

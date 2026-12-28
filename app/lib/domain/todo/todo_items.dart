@@ -100,7 +100,8 @@ class Todo {
     this.amount,
     this.unit,
     this.productId,
-  });
+    DateTime? seriesDue,
+  }) : due = seriesDue ?? dueDate;
 
   final String id;
   final String ownerId;
@@ -121,6 +122,12 @@ class Todo {
   final double? amount;
   final String? unit;
   final String? productId;
+
+  /// The day the task is due now. For a series its first occurrence not ticked off
+  /// or skipped yet — `dueDate` is where the series starts, and the repository works
+  /// this out from the occurrences (`Series.firstOpen`); for any other task its due
+  /// date.
+  final DateTime? due;
 
   @override
   bool operator ==(Object other) =>
@@ -144,7 +151,8 @@ class Todo {
           other.position == position &&
           other.amount == amount &&
           other.unit == unit &&
-          other.productId == productId;
+          other.productId == productId &&
+          other.due == due;
 
   @override
   int get hashCode => Object.hashAll([
@@ -167,6 +175,7 @@ class Todo {
     amount,
     unit,
     productId,
+    due,
   ]);
 }
 
