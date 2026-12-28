@@ -72,6 +72,11 @@ class const AccountState({
   /// The public demo: nothing to connect and nothing to delete, only a reset.
   final bool demo = false,
 
+  /// Whether "Free up storage" has anything to throw away: the images kept on the
+  /// device. The browser keeps none, and the button there did nothing visible below
+  /// the sentence that nothing is stored.
+  final bool canFreeStorage = true,
+
   /// Whether this device has home screen widgets to set up — phones and tablets.
   final bool homeWidgets = false,
 
@@ -163,6 +168,7 @@ class AccountViewModel extends _$AccountViewModel {
       theme: theme,
       pending: await pending,
       storage: storage,
+      canFreeStorage: ref.watch(mediaRepositoryProvider).keepsImages,
       imagePreviews: ref.watch(mediaRepositoryProvider).keepsThumbnails
           ? ref.watch(preferencesProvider.select((p) => p.imagePreviews))
           : null,

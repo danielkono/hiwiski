@@ -95,7 +95,7 @@ class StorageSection extends ConsumerWidget {
               style: context.texts.bodySmall?.copyWith(color: muted),
             ),
           ),
-        if (!state.demo) ...[
+        if (!state.demo && state.canFreeStorage) ...[
           const SizedBox(height: HiwiskiMetrics.space8),
           Align(
             alignment: Alignment.centerLeft,

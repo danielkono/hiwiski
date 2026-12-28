@@ -426,6 +426,9 @@ class MediaRepository {
     await _settings?.setImageList(null);
   }
 
+  /// Whether this device keeps images at all — not the browser.
+  bool get keepsImages => ImageDiskCache.available;
+
   /// Whether this device can keep thumbnails at all: it has a cache, it has a server,
   /// and the server makes them. Where it cannot, there is nothing to choose.
   bool get keepsThumbnails =>
