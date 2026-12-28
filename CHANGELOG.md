@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **Shopping list categories go by what a thing is.** An entry went to the
+  category of any product name found inside it: "Salzstangen" (pretzel sticks)
+  landed under spices for its "Salz", "Milchreis" under dairy. A product name now
+  counts where it ends a word, as in "Hafermilch" or "Bio passierte Tomaten".
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

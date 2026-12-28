@@ -134,7 +134,9 @@ String catalogNameFor(
 /// The category ID of a row: via the product, otherwise via the name.
 ///
 /// "Hokkaido-Kürbis" finds "Kürbis", "Hafermilch" finds "Hafermilch" before "Milch" —
-/// an exact name wins, otherwise the longest contained one.
+/// an exact name wins, otherwise the longest that ends a word of the row: what a
+/// compound is, is its last part. Contained anywhere, "Salzstangen" went to the
+/// spices for its "Salz", and "Milchreis" to the dairy.
 String? aisleFor(
   String title,
   String? productId,
@@ -148,16 +150,42 @@ String? aisleFor(
   }
   final name = title.trim().toLowerCase();
   if (name.isEmpty) return null;
+  final words = _wordsOf(name);
   CatalogProduct? best;
   for (final product in products) {
     final candidate = product.name.toLowerCase();
     if (candidate == name) return product.aisleId;
-    if (name.contains(candidate) &&
+    if (_ends(words, _wordsOf(candidate)) &&
         (best == null || candidate.length > best.name.length)) {
       best = product;
     }
   }
   return best?.aisleId;
+}
+
+final _notLetters = RegExp(r'[^\p{L}]+', unicode: true);
+
+List<String> _wordsOf(String text) =>
+    text.split(_notLetters).where((word) => word.isNotEmpty).toList();
+
+/// Whether [candidate]'s words stand in [words] in a row, the last of them the end
+/// of a word: "Kürbis" in "Hokkaido-Kürbis", "Milch" in "Hafermilch", "Oat milk" in
+/// "Organic oat milk".
+bool _ends(List<String> words, List<String> candidate) {
+  if (candidate.isEmpty) return false;
+  final last = candidate.length - 1;
+  for (int start = 0; start + last < words.length; start++) {
+    bool fits = true;
+    for (int i = 0; i <= last && fits; i++) {
+      final word = words[start + i];
+      // The first and the last may be the end of a compound; between them, whole.
+      fits = i == 0 || i == last
+          ? word.endsWith(candidate[i])
+          : word == candidate[i];
+    }
+    if (fits) return true;
+  }
+  return false;
 }
 
 /// The shopping rows grouped by category, in the family's order; what has none — or
