@@ -302,6 +302,11 @@ class HiwiskiMetrics {
   /// The week timeline in a dashboard tile on the kiosk.
   static const double weekTimelineHeightKiosk = 380;
 
+  /// The least room for an event's title in a week's day: three letters. Narrower —
+  /// three events at once in a day of the week's tile — a block shows only its
+  /// color.
+  static const double weekBlockTextMinWidth = 20;
+
   /// The card an event opens into in the week view — on hover, or a long press.
   static const double weekPreviewWidth = 340;
   static const double weekPreviewMaxHeight = 420;
