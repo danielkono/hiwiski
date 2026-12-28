@@ -1223,6 +1223,20 @@ class SyncEngine implements SyncTrigger {
     await _refreshCounts();
   }
 
+  /// "Discard all": the stuck changes are given up — on this device too, as the
+  /// list promises. Only the outbox entries went before: what the server never took
+  /// stayed on the device, a pinboard element said to be gone among them. A new item
+  /// is removed; a change or a deletion is undone by the snapshot that follows, which
+  /// writes the server's state over every visible item.
+  Future<void> discardStuck() async {
+    for (final entry in await _outbox.discardStuck()) {
+      await _rollBack(entry);
+    }
+    await _refreshCounts();
+    // The sync reports its own failures: banner, retry.
+    syncNow().ignore();
+  }
+
   /// Recounts the stuck entries and conflicts.
   ///
   /// Public, because the list of rejected entries asks for it: whoever discards there
