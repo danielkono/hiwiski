@@ -161,6 +161,13 @@ docs/releasing.md).
 
 ### Fixed
 
+- **Reminders on Android come on time.** Android was free to deliver a reminder up to
+  an hour late, so one set for the start of an event could ring well into it. Where
+  the phone allows exact alarms, reminders now ring on the minute.
+
+  *Upgrade notes:* from Android 14 on, members allow this themselves, under
+  **Alarms & reminders** in the phone's settings for Hiwiski. Until then reminders
+  come as before.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

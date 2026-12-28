@@ -70,6 +70,7 @@ Oma braucht kein Konto: Sie abonniert eine Adresse in ihrem eigenen Kalender.
 ## Gut zu wissen
 
 - Erinnerungen sind lokale Benachrichtigungen der Apps; im Browser gibt es keine.
+- Unter Android 14 und neuer kommt eine Erinnerung nur dann auf die Minute, wenn Hiwiski in den Einstellungen des Telefons **Wecker und Erinnerungen** erlaubt ist. Sonst darf Android sie bis zu einer Stunde später zustellen.
 - Beim Abmelden verschwinden die Erinnerungen vom Gerät. Wer sie weiter bekommen möchte, bis sich wieder jemand anmeldet, stellt das unter **Konto → Anpassen** ein.
 - Abonnierte Kalender sind schreibgeschützt.
 - Abonnements, Importe und ICS-Links brauchen einen Server.

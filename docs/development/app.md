@@ -502,7 +502,9 @@ symbol: use `HiwiskiSymbols.<name>`, then `python3 tool/generate_symbols.py`
 - **Web**: the token is kept in local storage — there is no keychain outside a secure
   context, and on a home network the app is usually served over plain HTTP.
 - **Notifications** are local (reminders scheduled on the device); there is no push and
-  none on the web.
+  none on the web. On Android a reminder is an exact alarm where the system grants
+  `SCHEDULE_EXACT_ALARM` (with the install up to Android 13, by the member from 14),
+  and inexact otherwise — Android then spreads it over a window of up to an hour.
 - **Home screen widgets** on Android and iOS are native — Glance and WidgetKit — and get
   their settings and the app's picture of their content through a method channel
   ([`home-widgets.md`](home-widgets.md)). The iOS widgets' client is generated with

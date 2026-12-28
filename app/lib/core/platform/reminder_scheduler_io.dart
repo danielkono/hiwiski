@@ -78,13 +78,14 @@ class LocalNotificationScheduler implements ReminderScheduler {
     // shown, and this runs after every sync.
     await _plugin.cancelAllPendingNotifications();
     final location = _location ?? tz.UTC;
+    final mode = await _androidMode();
 
     for (final reminder in reminders) {
       // One that passed while the others were being scheduled is skipped here: the
       // platform refuses a date in the past.
       if (!reminder.when.isAfter(clock.now())) continue;
       try {
-        await _schedule(reminder, location);
+        await _schedule(reminder, location, mode);
       } on Object catch (error) {
         // One refused reminder must not cost the rest. It used to end the loop, after
         // the old ones had already been cancelled: no reminders until the next run.
@@ -113,9 +114,31 @@ class LocalNotificationScheduler implements ReminderScheduler {
     return details?.notificationResponse?.payload;
   }
 
+  /// **On time where the system allows it.** An inexact alarm is spread over a window
+  /// of three quarters of the time until it — at least ten minutes, at most an hour —
+  /// and a reminder "at start" rang well into the event, or after the app had been
+  /// ended, never. An exact one needs "Alarms & reminders": granted with the install up
+  /// to Android 13, turned on by the member from Android 14. Without it the reminder
+  /// stays inexact — late rather than refused.
+  Future<AndroidScheduleMode> _androidMode() async {
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) return .inexactAllowWhileIdle;
+    try {
+      final exact = await android.canScheduleExactNotifications() ?? false;
+      return exact ? .exactAllowWhileIdle : .inexactAllowWhileIdle;
+    } on Object catch (error) {
+      AppLog.warning('exact alarms not asked', error);
+      return .inexactAllowWhileIdle;
+    }
+  }
+
   Future<void> _schedule(
     PendingReminder reminder,
     tz.Location location,
+    AndroidScheduleMode mode,
   ) => _plugin.zonedSchedule(
     id: reminder.id,
     title: reminder.title,
@@ -134,10 +157,8 @@ class LocalNotificationScheduler implements ReminderScheduler {
       iOS: DarwinNotificationDetails(),
       macOS: DarwinNotificationDetails(),
     ),
-    // `inexact`, because `exact` needs a permission of its own since Android 13 —
-    // and a reminder that wobbles by a minute is better than one that fails on a
-    // permission prompt.
-    androidScheduleMode: .inexactAllowWhileIdle,
+    // Exact only with the permission: see [_androidMode].
+    androidScheduleMode: mode,
     // No `matchDateTimeComponents`: every occurrence of a series is scheduled
     // separately. A repeating notification does not know the series' exceptions
     // and would remind of cancelled events.
