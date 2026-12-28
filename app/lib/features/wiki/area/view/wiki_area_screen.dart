@@ -234,7 +234,7 @@ class _WikiAreaScreenState extends ConsumerState<WikiAreaScreen> {
     // "Above it the tag filter bar."
     final tree_ = WikiTree(
       nodes: state.shown,
-      groupShared: state.groupShared,
+      reach: state.reach,
       selectedId: _selectedId,
       onSelect: (page) => _select(page.id),
       onCreate: _create,

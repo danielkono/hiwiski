@@ -48,7 +48,7 @@ void main() {
         home: Scaffold(
           body: WikiTree(
             nodes: WikiNode.build(pages),
-            groupShared: const {},
+            reach: const {},
             selectedId: selectedId,
             onSelect: (_) {},
             onDrop: onDrop,

@@ -161,6 +161,11 @@ docs/releasing.md).
 
 ### Fixed
 
+- **The wiki's locks stay, and mean private.** On a slow or hanging connection
+  every lock and group symbol in the wiki list was gone until the server answered,
+  so a private diary looked like any other page; the list now shows what the
+  server said last until it answers. A page shared with single people showed the
+  lock of a private page, to them as well; it now shows a person.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

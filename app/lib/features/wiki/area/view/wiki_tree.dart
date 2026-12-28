@@ -10,6 +10,7 @@ import '../../../../core/theme/hiwiski_symbols.dart';
 import '../../../../core/theme/hiwiski_tokens.dart';
 import '../../../../core/ui/drag_auto_scroll.dart';
 import '../../../../core/ui/item_draggable.dart';
+import '../../../../domain/access/access_rules.dart';
 import '../../../../domain/wiki/page_moves.dart';
 import '../../../../domain/wiki/wiki_models.dart';
 import '../../../../domain/wiki/wiki_page.dart';
@@ -33,7 +34,7 @@ class WikiTree extends StatefulWidget {
   const WikiTree({
     super.key,
     required this.nodes,
-    required this.groupShared,
+    required this.reach,
     required this.selectedId,
     required this.onSelect,
     this.onCreate,
@@ -54,8 +55,8 @@ class WikiTree extends StatefulWidget {
 
   final List<WikiNode> nodes;
 
-  /// For a root: whether a group sees it; missing while not known.
-  final Map<String, bool> groupShared;
+  /// For a root: who sees it; missing while not known.
+  final Map<String, ShareReach> reach;
   final String? selectedId;
   final ValueChanged<WikiPage> onSelect;
 
@@ -245,7 +246,7 @@ class _WikiTreeState extends State<WikiTree> {
                 depth: depth,
                 open: _expanded.contains(id),
                 selected: id == widget.selectedId,
-                groupShared: widget.groupShared[id],
+                reach: widget.reach[id],
                 onToggle: () => _setOpen(id, open: !_expanded.contains(id)),
                 onSelect: () => widget.onSelect(node.page),
                 onCreate: widget.onCreate,
@@ -370,7 +371,7 @@ class _Row extends StatelessWidget {
     required this.depth,
     required this.open,
     required this.selected,
-    required this.groupShared,
+    required this.reach,
     required this.onToggle,
     required this.onSelect,
     this.onCreate,
@@ -379,8 +380,8 @@ class _Row extends StatelessWidget {
 
   final WikiNode node;
 
-  /// Whether a group sees this root; `null` while not known.
-  final bool? groupShared;
+  /// Who sees this root; `null` while not known.
+  final ShareReach? reach;
   final int depth;
   final bool open;
   final bool selected;
@@ -480,8 +481,7 @@ class _Row extends StatelessWidget {
                     ),
                   ),
                   // The recipe symbol is in the tile now; the access hint stays.
-                  if (root && !node.isRecipeBranch)
-                    _AccessHint(groupShared: groupShared),
+                  if (root && !node.isRecipeBranch) _AccessHint(reach: reach),
                   if ((onCreate, onImport)
                       case (final onCreate?, final onImport?)
                       when node.isRecipeBranch)
@@ -557,24 +557,30 @@ class _PageTile extends StatelessWidget {
   }
 }
 
-/// Who sees a root, at a glance: **group** if a group sees it, **lock** if only
-/// individual people or only the owner do. Subpages inherit and therefore carry none.
+/// Who sees a root, at a glance: **group** if a group sees it, **person** if single
+/// people do, **lock** if only its owner does. Subpages inherit and therefore carry
+/// none.
 ///
-/// The information comes from the same call as the share sheet; offline nothing shows
-/// rather than a guessed lock.
+/// The information comes from the share sheet — the last one the server sent while
+/// the current one is on its way; with none ever fetched nothing shows rather than
+/// a guessed lock.
 class _AccessHint extends StatelessWidget {
-  const _AccessHint({required this.groupShared});
+  const _AccessHint({required this.reach});
 
-  final bool? groupShared;
+  final ShareReach? reach;
 
   @override
   Widget build(BuildContext context) {
-    final shared = groupShared;
-    if (shared == null) return const SizedBox.shrink();
+    final reach = this.reach;
+    if (reach == null) return const SizedBox.shrink();
     return Padding(
       padding: const .only(left: HiwiskiMetrics.space4),
       child: Icon(
-        shared ? HiwiskiSymbols.group : HiwiskiSymbols.lock,
+        switch (reach) {
+          .private => HiwiskiSymbols.lock,
+          .people => HiwiskiSymbols.person,
+          .group => HiwiskiSymbols.group,
+        },
         size: HiwiskiMetrics.icon18,
         color: context.scheme.onSurfaceVariant,
       ),

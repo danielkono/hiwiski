@@ -31,7 +31,7 @@ class WikiAreaState {
     required this.pages,
     required this.tree,
     required this.shown,
-    required this.groupShared,
+    required this.reach,
     required this.tags,
     required this.filter,
     required this.movable,
@@ -66,10 +66,9 @@ class WikiAreaState {
   /// carries one of the selected tags — otherwise the paths there would vanish.
   final List<WikiNode> shown;
 
-  /// Who sees a root, at a glance: `true` if a group sees it, `false` if only
-  /// individual people or only the owner do; missing while not known — offline
-  /// nothing shows rather than a guessed lock.
-  final Map<String, bool> groupShared;
+  /// Who sees a root, at a glance; missing while not known — nothing shows rather
+  /// than a guessed lock.
+  final Map<String, ShareReach> reach;
 
   final List<Tag> tags;
   final Set<String> filter;
@@ -162,23 +161,26 @@ class WikiAreaViewModel extends _$WikiAreaViewModel {
     final pages = await pageList;
     final tree = WikiNode.buildActive(pages);
     final shown = filter.isEmpty ? tree : _filter(tree, filter);
+    final access = ref.watch(accessRepositoryProvider);
+    // Until the server answers, the sheet it sent last: the tree is opened anew
+    // each time, and every lock was missing until the answer came — on a hanging
+    // connection for the 20 seconds until it counted as offline, so a private
+    // diary looked like any other page.
     final sheets = {
       for (final root in tree)
-        root.page.id: ref.watch(_sharesProvider(root.page.id)).value,
+        root.page.id:
+            ref.watch(_sharesProvider(root.page.id)).value ??
+            access.lastKnownSheet(ItemRef.wikiPage(root.page.id)),
     };
     return WikiAreaState(
       canImport: ref.watch(sessionProvider.select((s) => s.hasServer)),
       pages: pages,
       tree: tree,
       shown: shown,
-      // From the server — not waited for: offline nothing shows rather than a
-      // guessed lock.
-      groupShared: {
+      reach: {
         for (final root in tree)
           if (sheets[root.page.id] case final sheet?)
-            root.page.id: sheet.entries.any(
-              (entry) => entry.source != .owner && entry.subjectType == .group,
-            ),
+            root.page.id: reachOf(sheet),
       },
       tags: rankTags(await tags, tagUses),
       filter: filter,
