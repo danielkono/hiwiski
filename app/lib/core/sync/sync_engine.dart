@@ -540,6 +540,18 @@ class SyncEngine implements SyncTrigger {
       (failure.code == FailureCodes.requestInvalid ||
           failure.code == FailureCodes.requestTooLarge);
 
+  /// The readable key an item had on the server before a restore lost it — sent with
+  /// its creation, so the server gives it again and a mention written since the backup
+  /// (`#TD-405`) leads to it, not to whichever item the number went to next. Only an
+  /// item brought back has one here before it was created: keys come from the server.
+  Future<String?> _formerKey(OutboxRow entry) async {
+    if (entry.op != SyncOps.upsert || entry.baseVersion != null) return null;
+    final codec = _codecs
+        .where((candidate) => candidate.entityType == entry.entityType)
+        .firstOrNull;
+    return (await codec?.stored(_db, entry.entityId))?.entityKey;
+  }
+
   /// How many runs a parked entry waits for its board before it is given up.
   static const _parkedRuns = 20;
 
@@ -583,6 +595,7 @@ class SyncEngine implements SyncTrigger {
             containerId: entry.containerId,
             baseVersion: entry.baseVersion,
             fields: jsonDecode(entry.fields) as Map<String, dynamic>,
+            entityKey: await _formerKey(entry),
           ),
       ];
 

@@ -91,6 +91,17 @@ class EntityRepository {
         return record == null ? Optional.empty() : Optional.of(toSnapshot(type, record));
     }
 
+    /**
+     * Whether no item of this type's table holds the readable key -- a deleted one
+     * neither: the key is unique over all of them, and a mention of it may still lead
+     * to the trash.
+     */
+    boolean keyFree(SyncType type, String key) {
+        return type.keyColumn()
+                .map(column -> !db.fetchExists(db.selectOne().from(type.table()).where(column.eq(key))))
+                .orElse(false);
+    }
+
     /** When the item was deleted -- empty while it lives or if there is none. */
     Optional<OffsetDateTime> deletedAt(SyncType type, UUID entityId) {
         return Optional.ofNullable(db.select(deletedAt(type))

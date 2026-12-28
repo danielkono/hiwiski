@@ -177,6 +177,8 @@ The outbox holds one entry per local change. Every mutation carries:
   that sent whole rows would blank the fields it does not know.
 - **`baseVersion`** — the version it builds on, from the last pull. **It is never
   incremented locally**; doing so would turn every later change into a conflict.
+- **`entityKey`**, only with the creation of an item brought back after a restore: the
+  readable key it had, which the server gives again if the restore lost it.
 
 | Result | Meaning | The client |
 | --- | --- | --- |
@@ -464,6 +466,9 @@ tables, never a foreign key; the UUID is the identity. It cannot be the other wa
 an item created offline needs its identity before any counter can be reached, and
 "have a look at TD-14" is something you can say on the phone. Imported events get no
 key. A changed prefix applies to what is created afterwards; old numbers stay valid.
+A restore never hands out a number twice, and an item brought back after it keeps its
+number, so a mention written since the backup still leads to it
+([`server.md`](server.md), "Backup and restore").
 
 ### access and sync
 

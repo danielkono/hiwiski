@@ -161,6 +161,13 @@ docs/releasing.md).
 
 ### Fixed
 
+- **Short references keep their target after a restore.** A restore set the counters
+  for `#TD-…`, `#LST-…` and the other short references back to the backup, and handed
+  the numbers issued since to new items: a `#TD-405` written after the backup led to a
+  different task. The counters now go on past every number handed out, and a task,
+  list, event or page brought back after the restore gets its old number again. On a
+  new server, numbers start 1,000 past the archive's to keep room for what the devices
+  bring back.
 - **Android's back no longer closes the app on the way.** From the tasks to the
   account and on to *Family*, back twice closed the app instead of going back. Where
   nothing is left to go back to, back now goes to the start page, and leaves the app

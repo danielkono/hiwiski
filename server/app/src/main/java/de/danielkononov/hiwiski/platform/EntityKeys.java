@@ -21,4 +21,16 @@ public interface EntityKeys {
      * again.
      */
     String next(KeyedEntityType type);
+
+    /**
+     * Whether {@code claimed} may be given again: a key of this type, with its current
+     * prefix, whose number a restore lost -- issued after the backup, so in the texts
+     * written since, but on no item once the archive was back. Whether no item holds it
+     * is the caller's to check, who knows the table. Runs in the caller's transaction.
+     *
+     * <p>A device brings it along with an item the restore lost; given again, a
+     * mention like {@code #TD-405} leads to that item, not to whichever new one the
+     * counter gave the number to.
+     */
+    boolean claimable(KeyedEntityType type, String claimed);
 }
