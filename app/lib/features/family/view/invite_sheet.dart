@@ -13,6 +13,7 @@ import '../../../core/theme/hiwiski_tokens.dart';
 import '../../../core/ui/failure_text.dart';
 import '../../../core/ui/hiwiski_sheet.dart';
 import '../family_view_model.dart';
+import '../../../core/ui/readable_text.dart';
 import 'group_names.dart';
 
 /// "New member" — **sheet on the phone, dialog on the desktop, one component**.
@@ -209,7 +210,7 @@ class _InviteResult extends ConsumerWidget {
         ),
         const SizedBox(height: HiwiskiMetrics.space16),
         Center(
-          child: SelectableText(_code, style: context.tokens.text.inviteCode),
+          child: ReadableText(_code, style: context.tokens.text.inviteCode),
         ),
         const SizedBox(height: HiwiskiMetrics.space16),
         // The summary: For / Groups / Valid.
@@ -345,7 +346,7 @@ class _PasswordResetBody extends ConsumerWidget {
           )
         else ...[
           Center(
-            child: SelectableText(
+            child: ReadableText(
               temporary,
               style: context.tokens.text.inviteCode,
             ),

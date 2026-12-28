@@ -42,6 +42,7 @@ import 'package:hiwiski/features/wiki/view/pinboard/pinboard_link.dart';
 import 'package:hiwiski/features/wiki/view/pinboard/pinboard_note.dart';
 import 'package:hiwiski/features/wiki/view/pinboard/pinboard_picture.dart';
 import 'package:hiwiski/features/wiki/view/pinboard/pinboard_scene.dart';
+import 'package:hiwiski/core/ui/readable_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
@@ -2846,10 +2847,10 @@ void main() {
     // Both values of the position as one — "300, 120" — each side marked against
     // the other's "0, 0".
     final values = [
-      for (final widget in tester.widgetList<SelectableText>(
-        find.byType(SelectableText),
+      for (final widget in tester.widgetList<ReadableText>(
+        find.byType(ReadableText),
       ))
-        ?widget.textSpan?.toPlainText(),
+        ?widget.span?.toPlainText(),
     ];
     expect(values, equals(['3000, 1200', '0300, 0120']));
     await tester.tap(find.text('Show on the pinboard'));
@@ -2892,10 +2893,10 @@ void main() {
       await tester.tap(find.text('View'));
       await settle(tester);
       final values = [
-        for (final widget in tester.widgetList<SelectableText>(
-          find.byType(SelectableText),
+        for (final widget in tester.widgetList<ReadableText>(
+          find.byType(ReadableText),
         ))
-          ?widget.textSpan?.toPlainText(),
+          ?widget.span?.toPlainText(),
       ];
       expect(values, hasLength(2));
       for (final value in values) {
@@ -2942,10 +2943,10 @@ void main() {
     await tester.tap(find.text('View'));
     await settle(tester);
     final values = [
-      for (final widget in tester.widgetList<SelectableText>(
-        find.byType(SelectableText),
+      for (final widget in tester.widgetList<ReadableText>(
+        find.byType(ReadableText),
       ))
-        ?widget.textSpan?.toPlainText(),
+        ?widget.span?.toPlainText(),
     ];
     // Theirs, then this device's — each marked against the other.
     expect(values, equals(['BenAnna', 'AnnaBen']));

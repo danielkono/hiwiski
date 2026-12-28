@@ -16,6 +16,7 @@ import '../../../domain/sync/conflict_values.dart';
 import '../../../domain/sync/sync_items.dart';
 import '../../../domain/wiki/pinboard.dart';
 import '../sync_banner_view_model.dart';
+import '../../../core/ui/readable_text.dart';
 
 /// **A conflict, resolved by looking at it** — what it was, what the server has now,
 /// and one's own version, each change against the starting point highlighted.
@@ -238,10 +239,8 @@ class _Plain extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => SelectableText(
-    text.isEmpty ? '—' : text,
-    style: context.texts.bodyMedium,
-  );
+  Widget build(BuildContext context) =>
+      ReadableText(text.isEmpty ? '—' : text, style: context.texts.bodyMedium);
 }
 
 /// [after], with what changed against [before] marked: added on a tint, removed struck
@@ -257,7 +256,7 @@ class _Diff extends StatelessWidget {
     final scheme = context.scheme;
     final style = context.texts.bodyMedium;
     if (after.isEmpty && before.isEmpty) return const _Plain(text: '');
-    return SelectableText.rich(
+    return ReadableText.rich(
       TextSpan(
         style: style,
         children: [
