@@ -408,6 +408,11 @@ a quote bar, a chip, an image). Whatever is saved, synced, parsed for links or e
 is therefore exactly what was typed, and the `#` suggestions, the toolbar, Tab and the
 list continuation work on the same text in both modes.
 
+A line break typed inside a paragraph stays a line break where the text is shown —
+`LinkedMarkdown` renders with `softLineBreak`, and `LinkedFlow` (a pinboard's notes)
+keeps it too — because the field shows it as one. Markdown itself joins such lines
+with a space.
+
 Inline markers show, faded, while the cursor touches what they format. A line's prefix
 (`## `, `- `, `- [ ] `, `> `) and a chip or an image are one piece: the controller keeps
 the cursor out of them (`MarkdownPreview.snap`), and Backspace takes them whole

@@ -161,6 +161,9 @@ docs/releasing.md).
 
 ### Fixed
 
+- **Lines typed one under the other stay that way.** A single line break in a page,
+  a description or a pinboard note was shown as a space once saved, and the lines
+  ran together into one paragraph. It now stays a line break, as in the editor.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
