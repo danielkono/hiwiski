@@ -30,7 +30,7 @@
   "recipeIngredientRemove": "Zutat entfernen",
   "recipeIngredientAmount": "Menge",
   "recipeIngredientUnit": "Einheit",
-  "recipeIngredientProduct": "Zutat",
+  "recipeIngredientName": "Zutat",
   "searchClear": "Suche leeren",
   "commentSend": "Kommentar senden",
   "wikiSubpagesShow": "Unterseiten zeigen",

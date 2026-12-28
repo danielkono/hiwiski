@@ -30,7 +30,7 @@
   "recipeIngredientRemove": "Remove ingredient",
   "recipeIngredientAmount": "Amount",
   "recipeIngredientUnit": "Unit",
-  "recipeIngredientProduct": "Ingredient",
+  "recipeIngredientName": "Ingredient",
   "searchClear": "Clear search",
   "commentSend": "Send comment",
   "wikiSubpagesShow": "Show subpages",

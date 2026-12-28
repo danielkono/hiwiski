@@ -88,10 +88,10 @@ class IngredientEditor extends StatelessWidget {
               ),
               Expanded(
                 child: Semantics(
-                  label: l.recipeIngredientProduct,
+                  label: l.recipeIngredientName,
                   child: TextFormField(
                     initialValue: ingredient.label,
-                    decoration: _named(l.recipeIngredientProduct),
+                    decoration: _named(l.recipeIngredientName),
                     onChanged: (value) => onChanged(
                       ingredient.copyWith(label: value, uncertain: false),
                     ),
