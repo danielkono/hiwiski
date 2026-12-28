@@ -298,6 +298,7 @@
   "appLogDeleted": "App-Protokoll gelöscht.",
   "appLogEntriesTitle": "Protokolleinträge",
   "appLogEmpty": "Noch keine Einträge.",
+  "appLogTrimmed": "Das App-Protokoll behält höchstens 10 MB. Um Platz zu schaffen, wurden die Einträge bis {time} entfernt.",
   "appLogIsOff": "Das App-Protokoll ist aus. Schalte es ein, dann wird ab da aufgezeichnet, was passiert.",
   "appLogCount": "{count, plural, =1{1 Eintrag, der neueste zuerst.} other{{count} Einträge, die neuesten zuerst.}} Ein Export enthält genau diese.",
   "appLogExport": "Exportieren",

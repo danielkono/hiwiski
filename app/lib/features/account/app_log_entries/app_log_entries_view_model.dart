@@ -28,6 +28,10 @@ class const AppLogEntriesState({
 
   /// Whether the log records now; off, the list ends where it was switched off.
   required final bool recording,
+
+  /// Up to when the size cap took the oldest entries, the last time it did;
+  /// `null` while it never had to.
+  final DateTime? trimmedUntil,
 });
 
 @riverpod
@@ -45,6 +49,16 @@ class AppLogEntriesViewModel extends _$AppLogEntriesViewModel {
     return AppLogEntriesState(
       entries: entries.reversed.toList(),
       recording: recording,
+      trimmedUntil: entries
+          .where((entry) => entry.event == LogFormat.trimmedEvent)
+          .map(
+            (entry) => switch (entry.fields[LogFormat.trimmedUntilKey]) {
+              final String until => DateTime.tryParse(until)?.toLocal(),
+              _ => null,
+            },
+          )
+          .nonNulls
+          .lastOrNull,
     );
   }
 

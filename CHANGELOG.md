@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **The app log says when it ran out of room.** It keeps at most 10 MB; when a
+  busy stretch filled that, the oldest entries went without a word, and the log
+  reached back far less than the days chosen. The log now records that it was
+  trimmed and up to when, and its entries page says so.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

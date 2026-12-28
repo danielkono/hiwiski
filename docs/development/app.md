@@ -354,7 +354,9 @@ it lives in memory and goes with the tab.
   begins it anew with that entry while it records. Entries are buffered and
   written every two seconds; an error at once; everything when the app goes to the
   background. Each engine writes its own segment files in the app's support directory;
-  a segment older than the reach is deleted whole, and beyond 10 MB the oldest go first.
+  a segment older than the reach is deleted whole, and beyond 10 MB the oldest go first
+  — then a `log.trimmed` entry names in `until` the time of the newest entry taken,
+  and the entries page says that the log reaches back only that far.
   The writes go one after another; one that failed fails only for its caller, and the
   next goes on.
 - **An error on screen leads to its entry.** `FailedProviders`, the database, the sync,
