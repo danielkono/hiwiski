@@ -161,6 +161,9 @@ docs/releasing.md).
 
 ### Fixed
 
+- **Page titles in the wiki's tree take a second line.** Deep in the tree on a
+  tablet, a title had room for a few letters: sixty imported pages all read
+  "Anleitun…". A long title now wraps onto a second line before it is cut.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

@@ -377,6 +377,8 @@ class _Row extends StatelessWidget {
     this.onImport,
   });
 
+  static const _titleLines = 2;
+
   final WikiNode node;
 
   /// Whether a group sees this root; `null` while not known.
@@ -456,8 +458,11 @@ class _Row extends StatelessWidget {
                       crossAxisAlignment: .start,
                       mainAxisSize: .min,
                       children: [
+                        // Two lines: deep in the tree on a tablet, sixty imported
+                        // pages all read "Anleitun…", and none could be told apart.
                         Text(
                           node.page.title,
+                          maxLines: _titleLines,
                           overflow: .ellipsis,
                           style: context.texts.bodyLarge?.copyWith(
                             fontWeight: root || selected
