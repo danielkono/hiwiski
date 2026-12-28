@@ -22,11 +22,6 @@ class WikiNode {
   /// A recipe collection: a folder meant for recipes, a recipe branch even while empty.
   bool get isRecipeFolder => page.kind == kindRecipeFolder;
 
-  /// Whether recipes live under this node — then the "+" menu offers "Folder" and
-  /// "Recipe" instead of "Subpage".
-  ///
-  /// A recipe collection counts from the start. Before, a branch only became one through
-  /// a recipe in it — and the only way to the first recipe was the import.
   /// The pages right below this one — what the tree's row counts for a page.
   int get subpageCount => children.length;
 
@@ -36,10 +31,19 @@ class WikiNode {
     (total, child) => total + (child.isRecipe ? 1 : 0) + child.recipeCount,
   );
 
+  /// Whether recipes live under this node — then the "+" menu offers "Folder" and
+  /// "Recipe" instead of "Subpage".
+  ///
+  /// A recipe collection counts from the start. Before, a branch only became one through
+  /// a recipe in it — and the only way to the first recipe was the import.
+  ///
+  /// A page of another kind only when everything right below it is recipes: with
+  /// any recipe below, an imported family wiki of household and school pages read
+  /// as a recipe folder with "45 recipes", and offered recipes where pages belong.
   bool get isRecipeBranch =>
       isRecipe ||
       isRecipeFolder ||
-      children.any((child) => child.isRecipe || child.isRecipeBranch);
+      (children.isNotEmpty && children.every((child) => child.isRecipeBranch));
 
   /// The tree without the archived pages.
   ///

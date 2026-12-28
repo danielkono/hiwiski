@@ -161,6 +161,11 @@ docs/releasing.md).
 
 ### Fixed
 
+- **A wiki page with a recipe folder among its pages stays a page.** Any recipe
+  below made the whole branch a recipe folder: an imported family wiki of
+  household and school pages showed "45 recipes" and offered a recipe where a
+  page belongs. A page now counts as a recipe folder only when it holds nothing
+  but recipes.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
