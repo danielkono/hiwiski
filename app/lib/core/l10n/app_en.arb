@@ -1255,6 +1255,9 @@
     }
   },
   "shareFromList": "inherited from the list",
+  "shareFromCalendar": "inherited from the calendar",
+  "shareFromPage": "inherited from the page above",
+  "shareFromAbove": "inherited",
   "todoSeriesRecent": "Series · recent occurrences",
   "todoSeriesNone": "Nothing checked off yet.",
   "todoSkipped": "skipped",

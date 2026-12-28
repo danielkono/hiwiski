@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/generated/export.dart';
 import '../../../core/api/hiwiski_failure.dart';
+import '../../../core/common/wire.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/theme/hiwiski_metrics.dart';
 import '../../../core/theme/hiwiski_symbols.dart';
@@ -56,6 +57,7 @@ class _ShareBody extends ConsumerWidget {
             sheet: state.sheet,
             target: item,
             directory: state.directory,
+            inheritedFrom: state.inheritedFrom,
           ),
         );
   }
@@ -66,11 +68,13 @@ class _Entries extends ConsumerWidget {
     required this.sheet,
     required this.target,
     required this.directory,
+    required this.inheritedFrom,
   });
 
   final ShareSheet sheet;
   final ItemRef target;
   final ShareDraftState directory;
+  final String? inheritedFrom;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -127,8 +131,11 @@ class _Entries extends ConsumerWidget {
             entry: entry,
             members: members,
             groups: groups,
-            note: l.shareInherited(
-              sheet.inheritedFromName ?? sheet.inheritedFromType ?? '',
+            note: inheritedShareNote(
+              l,
+              entry.level,
+              from: inheritedFrom,
+              fromType: sheet.inheritedFromType,
             ),
             dimmed: true,
           ),
@@ -392,6 +399,23 @@ class ShareLevelMenu extends StatelessWidget {
     );
   }
 }
+
+/// Where an inherited share comes from, with its level: "write · inherited from
+/// Family". Without a name on the device, its kind of container in words — never its
+/// type's code.
+String inheritedShareNote(
+  L l,
+  AccessLevel level, {
+  required String? from,
+  required String? fromType,
+}) =>
+    '${shareLevelLabel(l, level)} · ${switch ((from, fromType)) {
+      (final String name, _) => l.shareInherited(name),
+      (null, EntityTypes.todoList) => l.shareFromList,
+      (null, EntityTypes.calendar) => l.shareFromCalendar,
+      (null, EntityTypes.wikiPage) => l.shareFromPage,
+      _ => l.shareFromAbove,
+    }}';
 
 /// "read", "check off", "write".
 String shareLevelLabel(L l, AccessLevel level) => switch (level) {

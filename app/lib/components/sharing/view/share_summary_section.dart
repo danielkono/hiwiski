@@ -75,9 +75,12 @@ class _ShareSummaryBody extends StatelessWidget {
     String modeOf(ShareEntry entry) => switch (entry.source) {
       .owner => l.shareOwner,
       .assigned => l.shareAssigned,
-      .inherited =>
-        '${shareLevelLabel(l, entry.level)} · '
-            '${l.shareInherited(value?.inheritedFromName ?? value?.inheritedFromType ?? '')}',
+      .inherited => inheritedShareNote(
+        l,
+        entry.level,
+        from: state?.inheritedFrom,
+        fromType: value?.inheritedFromType,
+      ),
       _ => shareLevelLabel(l, entry.level),
     };
 
