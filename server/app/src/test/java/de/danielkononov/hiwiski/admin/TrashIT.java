@@ -217,6 +217,61 @@ class TrashIT {
                 .isEqualTo(false);
     }
 
+    /**
+     * A folder brings back what went with it: its subpages came back one by one, sixty
+     * of them after a family's imported household folder. What was deleted on its own
+     * before stays in the trash.
+     */
+    @Test
+    void aFolderComesBackWithTheSubpagesDeletedWithIt() {
+        var session = Family.setUp(rest);
+        var device = new SyncClient(rest, session);
+
+        UUID folderId = UUID.randomUUID();
+        UUID childId = UUID.randomUUID();
+        UUID grandchildId = UUID.randomUUID();
+        UUID earlierId = UUID.randomUUID();
+        var folder = device.push(SyncClient.mutation(
+                "WIKI_PAGE", folderId, null, Map.of("title", "Haushalt", "kind", "PAGE", "content", "")));
+        for (var page : List.of(
+                Map.entry(childId, folderId), Map.entry(grandchildId, childId), Map.entry(earlierId, folderId))) {
+            device.push(SyncClient.withContainer(
+                    SyncClient.mutation(
+                            "WIKI_PAGE", page.getKey(), null, Map.of("title", "Seite", "kind", "PAGE", "content", "")),
+                    "WIKI_PAGE",
+                    page.getValue()));
+        }
+        long earlierVersion = version(device, earlierId);
+        device.push(SyncClient.deletion("WIKI_PAGE", earlierId, earlierVersion));
+        device.push(SyncClient.deletion("WIKI_PAGE", folderId, ((Number) folder.get(0).get("version")).longValue()));
+
+        rest.post()
+                .uri("/api/v1/trash/WIKI_PAGE/" + folderId + "/restore")
+                .headers(session.auth())
+                .exchange()
+                .expectStatus()
+                .isNoContent();
+
+        rest.get()
+                .uri("/api/v1/trash?itemType=WIKI_PAGE")
+                .headers(session.auth())
+                .exchange()
+                .expectBody()
+                .jsonPath("$.entries.length()")
+                .isEqualTo(1)
+                .jsonPath("$.entries[0].itemId")
+                .isEqualTo(earlierId.toString());
+    }
+
+    private static long version(SyncClient device, UUID pageId) {
+        device.setLastSeq(0);
+        return device.pullAll().stream()
+                .filter(change -> pageId.toString().equals(change.get("entityId")))
+                .map(change -> ((Number) change.get("version")).longValue())
+                .reduce((first, last) -> last)
+                .orElseThrow();
+    }
+
     @Test
     void aTopLevelPageComesBack() {
         var session = Family.setUp(rest);
