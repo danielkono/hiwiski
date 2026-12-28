@@ -202,6 +202,10 @@ class HiwiskiFailure implements Exception {
       case .sendTimeout:
       case .receiveTimeout:
         return const HiwiskiFailure.network();
+      // Half a JSON answer: the connection dropped while it came in. That is the way
+      // to the server, as when nothing came — not an error of the server's.
+      case .unknown when error.error is FormatException:
+        return const HiwiskiFailure.network();
       default:
         break;
     }

@@ -161,6 +161,10 @@ docs/releasing.md).
 
 ### Fixed
 
+- **An answer cut off on its way counts as offline, not as a server error.** On a poor
+  connection that dropped mid-answer, the history, the trash or a sync said the
+  server had failed, and the app log recorded it as a bug. It now waits for the
+  connection like any other time it is offline.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
