@@ -1927,6 +1927,8 @@
   "@importImageCount": {"placeholders": {"count": {"type": "int"}}},
   "importTags": "Tags: {names}",
   "@importTags": {"placeholders": {"names": {"type": "String"}}},
+  "importTagsShareTitle": "Share new tags with",
+  "importTagsShareHint": "The import lands on the top level, which only you see. Tags you already have keep their sharing.",
   "importSkippedTitle": "Not imported",
   "importSkipUnsupported": "neither a Markdown file nor a zip archive",
   "importSkipBrokenArchive": "the archive cannot be opened",

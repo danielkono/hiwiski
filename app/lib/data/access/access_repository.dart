@@ -160,14 +160,24 @@ class AccessRepository {
     required String itemType,
     required String itemId,
     required List<WriteShare> shares,
+  }) => queueSharesOfAll(itemType: itemType, itemIds: [itemId], shares: shares);
+
+  /// Like [queueShares], for several new items at once — the tags an import
+  /// created — with one sync run for all of them.
+  Future<void> queueSharesOfAll({
+    required String itemType,
+    required List<String> itemIds,
+    required List<WriteShare> shares,
   }) async {
-    if (shares.isEmpty) return;
-    await _pendingShares.queue(
-      itemType: itemType,
-      itemId: itemId,
-      shares: shares,
-    );
-    // Don't wait for the next occasion: the outbox has just received the item.
+    if (shares.isEmpty || itemIds.isEmpty) return;
+    for (final itemId in itemIds) {
+      await _pendingShares.queue(
+        itemType: itemType,
+        itemId: itemId,
+        shares: shares,
+      );
+    }
+    // Don't wait for the next occasion: the outbox has just received the items.
     try {
       await _sync.syncNow();
     } on HiwiskiFailure catch (failure) {

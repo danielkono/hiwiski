@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/experimental/mutation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/generated/export.dart';
+import '../../../core/common/wire.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/theme/hiwiski_metrics.dart';
 import '../../../core/theme/hiwiski_symbols.dart';
@@ -11,6 +13,7 @@ import '../../../core/ui/list_kind_tile.dart';
 import '../../../core/ui/loading_strip.dart';
 import '../../../core/ui/notice_bar.dart';
 import '../../../domain/transfer/transfer_models.dart';
+import '../../sharing/view/share_draft_section.dart';
 import '../import_view_model.dart';
 import 'import_keys.dart';
 
@@ -25,12 +28,23 @@ Future<void> showImportSheet(
   builder: (context) => _ImportBody(source: source),
 );
 
-class _ImportBody extends ConsumerWidget {
+class _ImportBody extends ConsumerStatefulWidget {
   const _ImportBody({required this.source});
 
   final ImportSource source;
 
-  Future<void> _take(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<_ImportBody> createState() => _ImportBodyState();
+}
+
+class _ImportBodyState extends ConsumerState<_ImportBody> {
+  /// Who the new tags are shared with — nobody at first: the import lands on the
+  /// top level, which only the importer sees.
+  List<WriteShare> _tagShares = const [];
+
+  ImportSource get source => widget.source;
+
+  Future<void> _take() async {
     // A second tap while it ran created everything twice.
     if (ref.read(takeImportMutation).isPending) return;
     final l = L.of(context);
@@ -40,7 +54,9 @@ class _ImportBody extends ConsumerWidget {
     try {
       result = await takeImportMutation.run(
         ref,
-        (tsx) => tsx.get(importViewModelProvider(source).notifier).take(),
+        (tsx) => tsx
+            .get(importViewModelProvider(source).notifier)
+            .take(tagShares: _tagShares),
       );
     } on Object {
       // Shown by the sheet, from the mutation.
@@ -55,7 +71,7 @@ class _ImportBody extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = L.of(context);
     final plan = ref.watch(importViewModelProvider(source));
     final taking = ref.watch(takeImportMutation);
@@ -102,6 +118,22 @@ class _ImportBody extends ConsumerWidget {
               ),
             ),
           ),
+        if (tags.isNotEmpty) ...[
+          const SizedBox(height: HiwiskiMetrics.space16),
+          ShareDraftSection(
+            key: ImportKeys.tagShares,
+            itemType: EntityTypes.tag,
+            title: l.importTagsShareTitle,
+            shares: _tagShares,
+            onChanged: (next) => setState(() => _tagShares = next),
+          ),
+          Text(
+            l.importTagsShareHint,
+            style: context.texts.bodySmall?.copyWith(
+              color: context.scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
         if (plan.skipped.isNotEmpty) ...[
           _Heading(l.importSkippedTitle, key: ImportKeys.skipped),
           for (final file in plan.skipped)
@@ -125,9 +157,7 @@ class _ImportBody extends ConsumerWidget {
             ),
             FilledButton(
               key: ImportKeys.take,
-              onPressed: plan.isEmpty || taking.isPending
-                  ? null
-                  : () => _take(context, ref),
+              onPressed: plan.isEmpty || taking.isPending ? null : _take,
               child: Text(l.importTake),
             ),
           ],

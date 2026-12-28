@@ -4,6 +4,7 @@ import 'package:riverpod/experimental/mutation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../app/repositories.dart';
+import '../../core/api/generated/export.dart' hide Mutation;
 import '../../core/common/command.dart';
 import '../../core/common/wire.dart';
 import '../../data/media/media_repository.dart';
@@ -43,15 +44,24 @@ class ImportViewModel extends _$ImportViewModel {
       readImport(source.files, place: source.place);
 
   /// Creates everything in the preview and says how much that was.
+  ///
+  /// The tags the reader did not have yet are shared with [tagShares]: like every
+  /// new tag they were the importer's alone, and the family saw the imported pages
+  /// without their tags and could not filter by them. Tags the reader has keep
+  /// their sharing.
   @command
-  Future<ImportResult> take() async {
+  Future<ImportResult> take({List<WriteShare> tagShares = const []}) async {
     // All taken before the first wait: the sheet only reads this ViewModel, and it
     // may be gone before the last page is written.
     final plan = state;
     final todo = ref.read(todoRepositoryProvider);
     final wiki = ref.read(wikiRepositoryProvider);
     final media = ref.read(mediaRepositoryProvider);
-    final tags = await _tagIds(ref.read(tagRepositoryProvider), plan.tagNames);
+    final access = ref.read(accessRepositoryProvider);
+    final (:tags, :created) = await _tagIds(
+      ref.read(tagRepositoryProvider),
+      plan.tagNames,
+    );
 
     for (final list in plan.lists) {
       await _createList(todo, list, tags);
@@ -85,25 +95,39 @@ class ImportViewModel extends _$ImportViewModel {
         imageIds: imageIds,
       );
     }
+    // Last, once everything is in the outbox: one sync run takes it all, and the
+    // shares follow once the server knows the tags.
+    await access.queueSharesOfAll(
+      itemType: EntityTypes.tag,
+      itemIds: created,
+      shares: tagShares,
+    );
     return ImportResult(lists: plan.lists.length, pages: plan.pageCount);
   }
 }
 
-/// The ids of the tags called [names], by their name in lower case. A tag the
-/// reader has under that name is taken; one they do not have is created.
-Future<Map<String, String>> _tagIds(
+/// The ids of the tags called [names], by their name in lower case, and those of
+/// the tags that had to be [created]. A tag the reader has under that name is taken;
+/// one they do not have is created.
+Future<({Map<String, String> tags, List<String> created})> _tagIds(
   TagRepository tags,
   Set<String> names,
 ) async {
-  if (names.isEmpty) return const {};
+  if (names.isEmpty) {
+    return (tags: const <String, String>{}, created: const <String>[]);
+  }
   final ids = {
     for (final tag in await tags.watchTags().first)
       tag.name.toLowerCase(): tag.id,
   };
+  final created = <String>[];
   for (final name in names) {
-    ids[name.toLowerCase()] ??= await tags.createTag(name);
+    if (ids.containsKey(name.toLowerCase())) continue;
+    final id = await tags.createTag(name);
+    ids[name.toLowerCase()] = id;
+    created.add(id);
   }
-  return ids;
+  return (tags: ids, created: created);
 }
 
 List<String> _tagsOf(List<String> names, Map<String, String> ids) => [

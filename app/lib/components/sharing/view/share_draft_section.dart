@@ -28,10 +28,14 @@ class ShareDraftSection extends ConsumerWidget {
     required this.itemType,
     required this.shares,
     required this.onChanged,
+    this.title,
   });
 
   /// The type of the item to be — it decides whether *check off* is on offer.
   final String itemType;
+
+  /// The heading — "Sharing" unless said otherwise.
+  final String? title;
   final List<WriteShare> shares;
   final ValueChanged<List<WriteShare>> onChanged;
 
@@ -50,6 +54,7 @@ class ShareDraftSection extends ConsumerWidget {
                 shares: shares,
                 itemType: itemType,
                 directory: directory,
+                title: title,
               ),
             );
 }
@@ -60,12 +65,14 @@ class _ShareDraftBody extends StatelessWidget {
     required this.shares,
     required this.itemType,
     required this.directory,
+    required this.title,
   });
 
   final ValueChanged<List<WriteShare>> onChanged;
   final List<WriteShare> shares;
   final String itemType;
   final ShareDraftState directory;
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +95,7 @@ class _ShareDraftBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        Text(l.shareTitle, style: context.tokens.text.sectionLabel),
+        Text(title ?? l.shareTitle, style: context.tokens.text.sectionLabel),
         const SizedBox(height: HiwiskiMetrics.space4),
         if (me != null)
           _ShareRow(
