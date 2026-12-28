@@ -728,7 +728,12 @@ class SyncEngine implements SyncTrigger {
         ? const {}
         : jsonDecode(entry.fields) as Map<String, dynamic>;
 
+    final server = result.serverFields ?? const {};
     for (final field in fields) {
+      // An older server reports a field someone else changed even when both sides
+      // set the same value: no conflict to show — ticking off the same task, or
+      // moving a card to the same column, raised one between two equal values.
+      if (sameWireValue(mine[field], server[field])) continue;
       await _db
           .into(_db.conflicts)
           .insertOnConflictUpdate(
@@ -738,7 +743,7 @@ class SyncEngine implements SyncTrigger {
               entityId: result.entityId?.toString() ?? '',
               field: field,
               mine: jsonEncode(mine[field]),
-              theirs: jsonEncode((result.serverFields ?? const {})[field]),
+              theirs: jsonEncode(server[field]),
               base: switch (result.baseFields) {
                 final Map<String, dynamic> base when base.containsKey(field) =>
                   jsonEncode(base[field]),
@@ -749,6 +754,25 @@ class SyncEngine implements SyncTrigger {
           );
     }
   }
+
+  /// Whether two wire values are the same: a number by its value, a map whatever its
+  /// order.
+  @visibleForTesting
+  static bool sameWireValue(Object? a, Object? b) => switch ((a, b)) {
+    (final num x, final num y) => x == y,
+    (final Map<Object?, Object?> x, final Map<Object?, Object?> y) =>
+      x.length == y.length &&
+          x.entries.every(
+            (entry) =>
+                y.containsKey(entry.key) &&
+                sameWireValue(entry.value, y[entry.key]),
+          ),
+    (final List<Object?> x, final List<Object?> y) =>
+      x.length == y.length &&
+          [for (int i = 0; i < x.length; i++) sameWireValue(x[i], y[i])]
+              .every((same) => same),
+    _ => a == b,
+  };
 
   /// Sets the discarded fields locally to the server state.
   ///

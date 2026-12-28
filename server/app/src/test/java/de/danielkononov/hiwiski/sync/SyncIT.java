@@ -190,6 +190,37 @@ class SyncIT {
         assertThat(merged(laptop.pullAll(), todoId)).containsEntry("title", "Bins out tonight");
     }
 
+    /**
+     * Both devices set the same value while apart: nothing collided. Two who ticked off
+     * the same task, or moved a card to the same place, were shown a conflict between
+     * two equal values; a value the other device changed differently still is one.
+     */
+    @Test
+    void theSameValueFromBothSidesIsNoConflict() {
+        twoDevices();
+        UUID listId = UUID.randomUUID();
+        UUID todoId = UUID.randomUUID();
+        phone.push(SyncClient.mutation(LIST, listId, null, Map.of("name", "Household")));
+        long base = version(phone.push(SyncClient.withContainer(
+                SyncClient.mutation(TODO, todoId, null, Map.of("title", "Bins", "status", "OPEN", "position", 1000)),
+                LIST,
+                listId)).get(0));
+        laptop.pullAll();
+
+        var laptopChange = laptop.push(SyncClient.mutation(
+                TODO, todoId, base, Map.of("status", "DONE", "position", 4096, "title", "Bins out")));
+        assertThat(laptopChange.get(0).get("status")).isEqualTo("applied");
+
+        // The phone, still at the old base: the same status, the same position spelled
+        // as a decimal, and another title.
+        var same = phone.push(SyncClient.mutation(TODO, todoId, base, Map.of("status", "DONE", "position", 4096.0)));
+        var other = phone.push(SyncClient.mutation(TODO, todoId, base, Map.of("title", "Bins in")));
+
+        assertThat(same.get(0).get("status")).isEqualTo("applied");
+        assertThat(other.get(0).get("status")).isEqualTo("conflict");
+        assertThat((List<Object>) other.get(0).get("conflictFields")).containsExactly("title");
+    }
+
     @Test
     void aRetriedMutationDoesNotCreateADuplicate() {
         twoDevices();

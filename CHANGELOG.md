@@ -161,6 +161,11 @@ docs/releasing.md).
 
 ### Fixed
 
+- **No conflict when both sides chose the same.** Two people who ticked off the same
+  task, moved a card to the same column or set the same value while one was offline
+  were shown a conflict between two equal values — "Status", "Column", "Placement" —,
+  one card restored offline raised eleven of them. A value the item holds already
+  now goes through without one.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the
