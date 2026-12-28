@@ -339,6 +339,7 @@ Keep the two the same.
 | Play: `Only releases with status draft may be created on draft app` | The app was never rolled out: `fastlane internal status:draft`, then roll out in the console. |
 | Play: `The caller does not have permission` at *Validating all changes*, in `fastlane metadata` | The app has never been published (a draft app): the service account needs *Edit and delete draft apps* as well as *Manage store presence*. |
 | Play: `Release in track targeting no countries`, in `fastlane testers` | The closed track has no countries yet: Play Console → the track → *Countries / regions*, the same as the other test's. |
+| Play refuses the upload over a permission it restricts (exact alarms, say), in `fastlane internal` | The permission needs its declaration under *App content*, and the console offers it only for a release made there: upload that run's bundle by hand with the run's build number, declare, roll out. The run cannot upload the same version code again: the other channels get the next candidate. Better, declare such a permission before the first tag whose build asks for it. |
 | TestFlight: `No group … in TestFlight`, in `fastlane testers` | The group's name in App Store Connect differs from `TESTER_GROUPS` in `app/ios/fastlane/Fastfile`. |
 | `App Store Connect API key JSON is missing field(s): key` | The file was given as `api_key_path`; the lane reads the format above itself. |
 | `android/key.properties is missing` | No upload key on this machine. |
