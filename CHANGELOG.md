@@ -161,6 +161,11 @@ docs/releasing.md).
 
 ### Fixed
 
+- **An inherited share names where it comes from.** The share sheet read "inherited
+  from CALENDAR" or "from WIKI_PAGE", and in the sheet itself without the level. It
+  now names the calendar, list or page and the level: *write · inherited from
+  Family*. A refused change to a start page tile is named by the tile's kind
+  instead of its code.
 - **Deleting a task no longer takes the one below it out of sight.** Deleted from its
   row in a task list, a task took the row that moved up into its place with it: that
   task was still there, only no longer shown, until *Undo* brought both back or the

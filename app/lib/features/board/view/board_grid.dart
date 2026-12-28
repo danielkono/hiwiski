@@ -1,22 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/theme/hiwiski_metrics.dart';
-import '../../../domain/board/widget_kinds.dart';
-
-/// The name of a tile kind — in the add menu, on the start screen and on a tile.
-String widgetKindLabel(L l, WidgetKind kind) => switch (kind) {
-  .clock => l.widgetClock,
-  .calendar => l.widgetCalendar,
-  .calendarWeek => l.widgetCalendarWeek,
-  .todoLists => l.widgetTodoLists,
-  .todoList => l.widgetTodoList,
-  .kanbanBoard => l.widgetKanban,
-  .shoppingList => l.widgetShoppingList,
-  .recipe => l.widgetRecipe,
-  .wikiPage => l.widgetWikiPage,
-  _ => l.widgetNote,
-};
 
 /// Where a tile sits on the grid, in cells.
 typedef GridPlace = ({int x, int y, int width, int height});

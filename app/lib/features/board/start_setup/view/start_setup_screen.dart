@@ -10,11 +10,11 @@ import '../../../../core/theme/hiwiski_tokens.dart';
 import '../../../../core/ui/page_header.dart';
 import '../../../../core/ui/hiwiski_page.dart';
 import '../../../../domain/board/widget_kinds.dart';
-import '../../view/board_grid.dart';
 import '../../view/board_pinboard_field.dart';
 import '../../view/start_greeting.dart';
 import '../../view/start_tiles.dart';
 import '../start_setup_view_model.dart';
+import '../../../../core/ui/widget_kind_label.dart';
 
 /// Setting up the start page — under *Customise*, so that the start page itself shows
 /// only what it is for: a pinboard instead of the tiles, or the tiles, added,

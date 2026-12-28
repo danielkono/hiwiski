@@ -8,10 +8,10 @@ import '../../../core/theme/hiwiski_tokens.dart';
 import '../../../domain/board/board_items.dart';
 import '../../../domain/board/widget_kinds.dart';
 import '../widget_config/view/widget_config_sheet.dart';
-import 'board_grid.dart';
 import 'start_tile_frame.dart';
 import '../widget_tile/view/widget_summary.dart';
 import '../widget_tile/view/widget_tile.dart';
+import '../../../core/ui/widget_kind_label.dart';
 
 /// The start board's tiles — on the start page, where a tap leads into the module a
 /// tile shows, and in its setup, where a tap configures it and [onDelete] takes it

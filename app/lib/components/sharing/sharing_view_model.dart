@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../app/repositories.dart';
 import '../../app/stores.dart';
 import '../../core/api/generated/export.dart';
+import '../../core/common/wire.dart';
 import '../../domain/common/item_ref.dart';
 
 part 'sharing_view_model.g.dart';
@@ -24,6 +25,11 @@ class const ShareDraftState({
 class const SharingState({
   required final ShareSheet sheet,
   required final ShareDraftState directory,
+
+  /// The name of what the item inherits its share from — the server's, or else the
+  /// one on the device. The server sent the type alone, and "inherited from
+  /// CALENDAR" stood there.
+  final String? inheritedFrom,
 });
 
 @riverpod
@@ -56,10 +62,34 @@ class SharingViewModel extends _$SharingViewModel {
   Future<SharingState> build(ItemRef item) async {
     final members = ref.watch(_membersProvider).value ?? const <Member>[];
     final groups = ref.watch(_groupsProvider).value ?? const <Group>[];
+    final sheet = await ref.watch(_sheetProvider(item).future);
     return SharingState(
-      sheet: await ref.watch(_sheetProvider(item).future),
+      sheet: sheet,
       directory: ShareDraftState(members: members, groups: groups),
+      inheritedFrom: switch (sheet.inheritedFromName?.trim()) {
+        final String name when name.isNotEmpty => name,
+        _ => await _nameOf(sheet.inheritedFromType, sheet.inheritedFromId),
+      },
     );
+  }
+
+  /// The name of the container [type] [id] on this device — `null` where it is not
+  /// here.
+  Future<String?> _nameOf(String? type, String? id) async {
+    if (type == null || id == null) return null;
+    final name = switch (type) {
+      EntityTypes.todoList =>
+        (await ref.read(todoRepositoryProvider).watchList(id).first)?.name,
+      EntityTypes.wikiPage =>
+        (await ref.read(wikiRepositoryProvider).watchPage(id).first)?.title,
+      EntityTypes.calendar =>
+        (await ref.read(calendarRepositoryProvider).watchCalendars().first)
+            .where((calendar) => calendar.id == id)
+            .firstOrNull
+            ?.name,
+      _ => null,
+    };
+    return name == null || name.trim().isEmpty ? null : name;
   }
 
   /// Writes the shares; the sheet shows what the server now sees.

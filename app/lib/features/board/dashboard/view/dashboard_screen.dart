@@ -22,6 +22,7 @@ import '../../view/board_pinboard_field.dart';
 import '../../widget_config/view/widget_config_sheet.dart';
 import '../../widget_tile/view/widget_tile.dart';
 import '../dashboard_view_model.dart';
+import '../../../../core/ui/widget_kind_label.dart';
 
 /// Setting up the dashboard — **in the app**; it is shown in the browser.
 ///
