@@ -173,6 +173,9 @@ void main() {
     final wiki = container.read(wikiRepositoryProvider);
     final a = await wiki.createPage(title: 'A');
     final b = await wiki.createPage(title: 'B');
+    // On the server already: a page still being created here has no share from
+    // anyone else, and its sheet is not asked for until it has gone out.
+    await db.delete(db.outboxEntries).go();
     final subscription = container.listen(wikiAreaViewModelProvider, (_, _) {});
     addTearDown(subscription.close);
     await container.read(wikiAreaViewModelProvider.future);

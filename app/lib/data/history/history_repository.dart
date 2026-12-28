@@ -1,5 +1,7 @@
 import '../../core/api/generated/export.dart';
 import '../../core/api/hiwiski_api.dart';
+import '../../core/api/hiwiski_failure.dart';
+import '../../core/sync/outbox.dart';
 import '../../domain/common/item_ref.dart';
 import '../query.dart';
 
@@ -10,15 +12,23 @@ import '../query.dart';
 /// it. So it does not exist offline — and the UI says so instead of showing an empty
 /// list.
 class HistoryRepository {
-  HistoryRepository(this._api);
+  HistoryRepository(this._api, {this._outbox});
 
   final HiwiskiApi _api;
 
+  /// What is still being created here: not asked for until the server has it.
+  final Outbox? _outbox;
+
   late final _history = Query<ItemRef, History>(of);
 
-  Future<History> of(ItemRef item) => HiwiskiApi.run(
-    () => _api.search.getHistory(itemType: item.type, itemId: item.id),
-  );
+  Future<History> of(ItemRef item) async {
+    if (await _outbox?.holdsCreation(item.id) ?? false) {
+      throw const HiwiskiFailure.notOnServerYet();
+    }
+    return HiwiskiApi.run(
+      () => _api.search.getHistory(itemType: item.type, itemId: item.id),
+    );
+  }
 
   /// The history of [item] while it is shown — one request for every section that
   /// shows it, fetched afresh whenever it is shown again.

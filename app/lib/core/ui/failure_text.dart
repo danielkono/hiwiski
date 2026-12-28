@@ -30,6 +30,7 @@ String failureTextForCode(
   final l = L.of(context);
   return switch (code) {
     FailureCodes.networkUnreachable => l.errorNetwork,
+    FailureCodes.syncNotOnServerYet => l.errorNotOnServerYet,
     FailureCodes.authRequired => l.errorAuthRequired,
     FailureCodes.authInvalidCredentials => l.errorAuthInvalidCredentials,
     FailureCodes.authCurrentPasswordWrong => l.errorAuthCurrentPasswordWrong,

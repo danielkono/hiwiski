@@ -365,6 +365,23 @@ class Outbox {
     _db.outboxEntries,
   )..where((entry) => entry.state.isIn(_stuck))).go();
 
+  /// Whether [entityId] is still being created: its first change, the one without a
+  /// base version, has not gone through. Until it has, the server knows nothing of
+  /// the item.
+  Future<bool> holdsCreation(String entityId) async {
+    final row =
+        await (_db.select(_db.outboxEntries)
+              ..where(
+                (entry) =>
+                    entry.entityId.equals(entityId) &
+                    entry.op.equals(SyncOps.upsert) &
+                    entry.baseVersion.isNull(),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
   /// The last still-open mutation for this item — the new one hangs off it.
   Future<String?> lastPendingFor(String entityId) async {
     final row =

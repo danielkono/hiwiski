@@ -111,6 +111,7 @@ class _ShareSummaryBody extends StatelessWidget {
         final error when HiwiskiFailure.from(error).isNetwork =>
           l.historyOffline,
         // Created here, not on the server yet: nothing to say until it is.
+        final error when HiwiskiFailure.from(error).isNotOnServerYet => ' ',
         final error when HiwiskiFailure.from(error).status == 404 => ' ',
         final error => failureText(context, HiwiskiFailure.from(error)),
       },
