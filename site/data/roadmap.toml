@@ -26,22 +26,6 @@
 
 
 [[items]]
-priority = 'now'
-status = 'preview'
-de.title = 'Pinnwand als Dashboard'
-de.text = 'Du kannst eine Pinnwand als Dashboard wählen.'
-en.title = 'A pinboard as the dashboard'
-en.text = 'You can choose a pinboard as a dashboard.'
-
-[[items]]
-priority = 'now'
-status = 'preview'
-de.title = 'Protokoll der App'
-de.text = 'Du kannst das Protokoll der App exportieren und so helfen, Fehler zu finden.'
-en.title = "The app's log"
-en.text = "You can export the app's log and so help to find bugs."
-
-[[items]]
 priority = 'next'
 status = 'planned'
 de.title = 'Lesemodus'

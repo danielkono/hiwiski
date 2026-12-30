@@ -89,6 +89,11 @@ tags:
     The wall tablet board under its own address -- without login.
   name: dashboard
 - description: |
+    The images of what a board shows, under the board's address. Excluded from the
+    Dart generation for the same reason as `images`: a binary body becomes
+    `dart:io File` there.
+  name: boardImages
+- description: |
     Search across everything the asker may see -- and the history of an item.
   name: search
 - description: |
@@ -2149,6 +2154,103 @@ paths:
       summary: Import an ICS file or address into a calendar
       tags:
       - calendar
+  /api/v1/calendars/{calendarId}/links:
+    get:
+      description: |
+        For the calendar's owner: whose calendar links (ICS addresses) take this calendar
+        along, while its owner lets members publish it (`publishable`). The owner's own
+        links are not listed -- they are among the owner's synced feeds. A calendar the
+        reader does not see answers like a missing one; one they see but do not own is
+        refused.
+      operationId: listCalendarLinks
+      parameters:
+      - in: path
+        name: calendarId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarLinks"
+          description: "The links, newest first"
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Not logged in
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Not shared -- or `auth.password_change_required`: a session whose password
+            has to be changed first may call almost nothing (`Session.mustChangePassword`).
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Does not exist **or** is not visible. The same answer for both -- a `403` would
+            give away that it exists.
+      summary: The other members' calendar links that publish this calendar
+      tags:
+      - calendar
+  /api/v1/calendars/{calendarId}/links/{feedId}:
+    delete:
+      description: |
+        For the calendar's owner: the link stops carrying this calendar at once, and its
+        maker's devices learn of it with the next sync. The link itself stays, with
+        whatever else it publishes. A link that does not carry the calendar answers like a
+        missing one.
+      operationId: removeCalendarFromLink
+      parameters:
+      - in: path
+        name: calendarId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - in: path
+        name: feedId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "204":
+          description: Taken out
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Not logged in
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Not shared -- or `auth.password_change_required`: a session whose password
+            has to be changed first may call almost nothing (`Session.mustChangePassword`).
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Does not exist **or** is not visible. The same answer for both -- a `403` would
+            give away that it exists.
+      summary: Take this calendar out of another member's calendar link
+      tags:
+      - calendar
   /api/v1/calendar/agenda:
     get:
       description: |
@@ -2404,6 +2506,43 @@ paths:
       tags:
       - wiki
   /api/v1/images:
+    get:
+      description: |
+        The ids of every stored image whose carrier the member can see, newest first.
+        A member's picture counts for the whole family, as when it is fetched. The app
+        keeps the thumbnail of each (`/api/v1/images/{id}/thumbnail`), so that offline
+        a picture it has never shown still shows something.
+
+        With `since`, only the images stored since then. `asOf` is what to pass as
+        `since` the next time: it lies a few minutes before the answer, so an upload
+        whose row was still being written while the list was read comes again in the
+        next list instead of never. An image whose carrier became visible only later —
+        shared afterwards — is only in a list without `since`; the app asks for the
+        whole list now and then.
+      operationId: listImages
+      parameters:
+      - in: query
+        name: since
+        required: false
+        schema:
+          format: date-time
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageList"
+          description: The images
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Not logged in
+      summary: The images the member can see — for keeping their thumbnails
+      tags:
+      - images
     post:
       description: |
         **There is no upload without a target**: `ownerType` and `ownerItemId` are
@@ -2576,6 +2715,60 @@ paths:
             Does not exist **or** is not visible. The same answer for both -- a `403` would
             give away that it exists.
       summary: The preview (longest edge 640)
+      tags:
+      - images
+  /api/v1/images/{id}/thumbnail:
+    get:
+      description: |
+        A small JPEG of the image, made from its preview the first time it is asked for
+        in that size and kept from then on. The app keeps one of every image it can see
+        (`listImages`), to show offline in place of a picture it never fetched; each
+        device chooses the size. In the largest size it is the preview itself.
+
+        Visible when the carrier is visible, like the image. An image without a preview
+        (a format the server could not read) has no thumbnail either and answers
+        `404 media.image_not_found`: unlike the preview, the thumbnail does not fall back
+        to the original, which may be many megabytes.
+      operationId: getImageThumbnail
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - description: |
+          One of `Handshake.imageThumbnailEdges`; left out, the smallest. Another edge
+          gets the nearest one the server makes — an app holding an older handshake
+          still gets a thumbnail.
+        in: query
+        name: edge
+        required: false
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            image/jpeg:
+              schema:
+                format: binary
+                type: string
+          description: The bytes
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Not logged in
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Does not exist **or** is not visible. The same answer for both -- a `403` would
+            give away that it exists.
+      summary: A thumbnail (longest edge one of `Handshake.imageThumbnailEdges`)
       tags:
       - images
   /api/v1/catalog/products:
@@ -2951,6 +3144,13 @@ paths:
         every data tile on the kiosk was empty, or showed whatever member happened to be
         signed in on that browser.
 
+        A board that shows a pinboard (`pinboardId`) delivers the pinboard instead: its
+        page, its elements and connections, and what they show -- the items its link
+        elements point to (a list with its tasks, a task with its list, a page, an event
+        with its calendar) and the calendars of its weeks with their events. With it come
+        `access`, what the board may tick off, and `members`, whom its member elements and
+        the tasks' assignees name.
+
         Only what the board's owner may see, as a pull would deliver it to them: the same
         envelopes, so the device stores them the way it stores synced items.
       operationId: getPublicBoardContent
@@ -2979,6 +3179,140 @@ paths:
       summary: What this board's tiles show
       tags:
       - dashboard
+  /api/v1/boards/{token}/push:
+    post:
+      description: |
+        The wall tablet's one way to change something: it ticks a task off or back on, and
+        moves a card to another column of a board -- the *check off* level, in the board
+        owner's name, and only on what the board's pinboard shows.
+
+        The mutations are the sync's own (`Mutation`) and go through the same checks a
+        push does: visibility, the owner's level, conflicts field by field, the archive.
+        On top of them, a mutation is applied only when it changes an existing task (`TODO`,
+        `upsert`) whose list one of the pinboard's link elements points to -- or the task
+        itself --, and only its check-off fields (`status`, `columnId`, `doneAt`,
+        `doneBy`). Anything else is `rejected` with `access.denied`, a task the owner cannot
+        see as well: the same answer as for a task that does not exist. A board that shows
+        no pinboard ticks nothing off.
+
+        At most 200 mutations per call; more is a `400` for the whole call. An unknown or
+        regenerated address is a `404` (`dashboard.board_not_found`).
+      operationId: pushToBoard
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BoardPush"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushResponse"
+          description: "One result per mutation, in their order"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Invalid in domain terms
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Does not exist **or** is not visible. The same answer for both -- a `403` would
+            give away that it exists.
+      security: []
+      summary: Ticks off what a board's pinboard shows
+      tags:
+      - dashboard
+  /api/v1/boards/{token}/images/{id}:
+    get:
+      description: |
+        The wall tablet has no session to fetch images with. Under the board's address it
+        gets an image when its carrier is among what the board's content delivers (the
+        pinboard's page, a page, list, task or event it shows) and its owner may see that
+        carrier, or when it is a member's picture. Anything else answers as an image that
+        does not exist (`404`, `media.image_not_found`), as does an unknown or regenerated
+        address (`dashboard.board_not_found`).
+      operationId: getBoardImage
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            image/*:
+              schema:
+                format: binary
+                type: string
+          description: The bytes
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Does not exist **or** is not visible. The same answer for both -- a `403` would
+            give away that it exists.
+      security: []
+      summary: "An image of what the board shows, the original"
+      tags:
+      - boardImages
+  /api/v1/boards/{token}/images/{id}/preview:
+    get:
+      description: The same rules as `getBoardImage`.
+      operationId: getBoardImagePreview
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            image/*:
+              schema:
+                format: binary
+                type: string
+          description: The bytes
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: |
+            Does not exist **or** is not visible. The same answer for both -- a `403` would
+            give away that it exists.
+      security: []
+      summary: "An image of what the board shows, the preview (longest edge 640)"
+      tags:
+      - boardImages
   /api/v1/search:
     get:
       description: |
@@ -3588,6 +3922,10 @@ components:
         setupCompleted: true
         setupCodeRequired: true
         restoring: true
+        imageThumbnailEdges:
+        - 384
+        - 512
+        - 640
         cleartext: true
         instanceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         legalNoticeUrl: https://hiwiski.example.org/impressum
@@ -3631,6 +3969,21 @@ components:
             Absent or
             `false` otherwise.
           type: boolean
+        imageThumbnailEdges:
+          description: |
+            The longest edges the server makes an image's thumbnail in
+            (`/api/v1/images/{id}/thumbnail`), in pixels, smallest first — the sizes S, M
+            and L a device chooses from. The largest is the preview's edge: a thumbnail of
+            it is the preview itself. The app keeps a thumbnail of every image it can see,
+            to show offline. Absent from a server older than thumbnails: the app then keeps
+            none and asks for none.
+          example:
+          - 384
+          - 512
+          - 640
+          items:
+            type: integer
+          type: array
         cleartext:
           description: |
             The connection runs without TLS. The app says plainly what applies right now,
@@ -4855,6 +5208,54 @@ components:
       - importedCount
       - updatedCount
       type: object
+    CalendarLinks:
+      example:
+        links:
+        - feedId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          ownerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: name
+          lastAccessAt: 2000-01-23T04:56:07.000+00:00
+        - feedId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          ownerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: name
+          lastAccessAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        links:
+          items:
+            $ref: "#/components/schemas/CalendarLinkInfo"
+          type: array
+      required:
+      - links
+      type: object
+    CalendarLinkInfo:
+      description: Another member's calendar link that publishes the calendar -- never
+        its address.
+      example:
+        feedId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        ownerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        name: name
+        lastAccessAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        feedId:
+          format: uuid
+          type: string
+        ownerId:
+          description: The member who made the link.
+          format: uuid
+          type: string
+        name:
+          description: The name the link was given.
+          type: string
+        lastAccessAt:
+          description: When a calendar program last fetched it.
+          format: date-time
+          nullable: true
+          type: string
+      required:
+      - feedId
+      - name
+      - ownerId
+      type: object
     Agenda:
       description: |
         The coming occurrences for a home screen widget.
@@ -5144,6 +5545,28 @@ components:
       - itemId
       - itemType
       - title
+      type: object
+    ImageList:
+      description: The images a member can see (`listImages`).
+      example:
+        ids:
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        asOf: 2000-01-23T04:56:07.000+00:00
+      properties:
+        ids:
+          description: Newest first.
+          items:
+            format: uuid
+            type: string
+          type: array
+        asOf:
+          description: What to pass as `since` for the images stored after this list.
+          format: date-time
+          type: string
+      required:
+      - asOf
+      - ids
       type: object
     ImageInfo:
       description: A stored image (`media`).
@@ -5444,6 +5867,12 @@ components:
           gridW: 5
           gridH: 5
           position: 2
+        pinboardId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        pinboardArea:
+          x: 7
+          "y": 9
+          width: 1
+          height: 1
       properties:
         boardId:
           format: uuid
@@ -5464,6 +5893,18 @@ components:
           items:
             $ref: "#/components/schemas/WidgetView"
           type: array
+        pinboardId:
+          description: |
+            The pinboard the board shows instead of its tiles: a page of the kind
+            `PINBOARD`, chosen in the board's settings (the synced field `pinboardId` of the
+            `BOARD`). The tiles stay on the board for when it is taken off. Absent, the
+            board shows its tiles; an app that does not know the field shows them too. A
+            page the owner cannot see (any more) or that is gone shows a notice instead,
+            not the tiles: the board was set up to show the pinboard.
+          format: uuid
+          type: string
+        pinboardArea:
+          $ref: "#/components/schemas/PinboardArea"
       required:
       - boardId
       - columns
@@ -5513,6 +5954,38 @@ components:
       - kind
       - position
       type: object
+    PinboardArea:
+      description: |
+        The part of a board's pinboard the board opens on, and its button goes back to:
+        chosen in the board's settings as what a screen showed (the synced field
+        `pinboardArea` of the `BOARD`, this object or `null`), and shown as large as the
+        board's screen allows, more of the pinboard beside it where the screen is shaped
+        otherwise. In the pinboard's units, as an element's place and size. Absent, the
+        board opens on the whole pinboard; an app that does not know the field does too.
+      example:
+        x: 7
+        "y": 9
+        width: 1
+        height: 1
+      properties:
+        x:
+          description: "The left edge, in logical pixels at a zoom of 1."
+          type: integer
+        "y":
+          description: The top edge.
+          type: integer
+        width:
+          minimum: 1
+          type: integer
+        height:
+          minimum: 1
+          type: integer
+      required:
+      - height
+      - width
+      - x
+      - "y"
+      type: object
     DashboardTicket:
       example:
         ticket: ticket
@@ -5555,14 +6028,186 @@ components:
           version: 6
           entityKey: TD-14
           ownerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        access:
+        - itemType: itemType
+          itemId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          level: READ
+        - itemType: itemType
+          itemId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          level: READ
+        members:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          username: anna
+          displayName: Anna
+          isAdmin: true
+          colorToken: BLUE
+          groupIds:
+          - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          disabled: true
+          createdAt: 2000-01-23T04:56:07.000+00:00
+          avatarImageId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          username: anna
+          displayName: Anna
+          isAdmin: true
+          colorToken: BLUE
+          groupIds:
+          - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          disabled: true
+          createdAt: 2000-01-23T04:56:07.000+00:00
+          avatarImageId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
       properties:
         items:
           description: Containers before their content -- a calendar before its events.
           items:
             $ref: "#/components/schemas/ChangeEnvelope"
           type: array
+        access:
+          description: |
+            What the board may do with the lists and tasks a pinboard shows: `CHECK` where
+            its owner may tick their tasks off (`pushToBoard`), `READ` where they may only
+            see them. Never more than `CHECK`: a board is looked at and ticked off, nothing on
+            it is edited. Only for a board that shows a pinboard; its page and everything
+            else it shows are `READ`.
+          items:
+            $ref: "#/components/schemas/BoardItemAccess"
+          type: array
+        members:
+          description: |
+            The family's members, as its member list shows them to the board's owner -- whom
+            a pinboard's member elements and the tasks' assignees name. Only for a board
+            that shows a pinboard.
+          items:
+            $ref: "#/components/schemas/Member"
+          type: array
       required:
       - items
+      type: object
+    BoardItemAccess:
+      example:
+        itemType: itemType
+        itemId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        level: READ
+      properties:
+        itemType:
+          type: string
+        itemId:
+          format: uuid
+          type: string
+        level:
+          $ref: "#/components/schemas/AccessLevel"
+      required:
+      - itemId
+      - itemType
+      - level
+      type: object
+    BoardPush:
+      example:
+        mutations:
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          entityType: entityType
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          containerType: containerType
+          containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          op: upsert
+          baseVersion: 0
+          fields:
+            key: ""
+          entityKey: entityKey
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          entityType: entityType
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          containerType: containerType
+          containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          op: upsert
+          baseVersion: 0
+          fields:
+            key: ""
+          entityKey: entityKey
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          entityType: entityType
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          containerType: containerType
+          containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          op: upsert
+          baseVersion: 0
+          fields:
+            key: ""
+          entityKey: entityKey
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          entityType: entityType
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          containerType: containerType
+          containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          op: upsert
+          baseVersion: 0
+          fields:
+            key: ""
+          entityKey: entityKey
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          entityType: entityType
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          containerType: containerType
+          containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          op: upsert
+          baseVersion: 0
+          fields:
+            key: ""
+          entityKey: entityKey
+      properties:
+        mutations:
+          description: "At most 200 per call, as for a push; more is a `400` for the\
+            \ call."
+          items:
+            $ref: "#/components/schemas/Mutation"
+          maxItems: 200
+          type: array
+      required:
+      - mutations
+      type: object
+    PushResponse:
+      example:
+        results:
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          status: applied
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          version: 0
+          entityKey: entityKey
+          conflictFields:
+          - conflictFields
+          - conflictFields
+          serverFields:
+            key: ""
+          baseFields:
+            key: ""
+          code: todo.list_not_found
+        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          status: applied
+          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          version: 0
+          entityKey: entityKey
+          conflictFields:
+          - conflictFields
+          - conflictFields
+          serverFields:
+            key: ""
+          baseFields:
+            key: ""
+          code: todo.list_not_found
+        latestSeq: 6
+      properties:
+        results:
+          items:
+            $ref: "#/components/schemas/MutationResult"
+          type: array
+        latestSeq:
+          format: int64
+          type: integer
+      required:
+      - latestSeq
+      - results
       type: object
     SearchResult:
       example:
@@ -5870,45 +6515,50 @@ components:
           containerType: containerType
           containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           op: upsert
-          baseVersion: 6
+          baseVersion: 0
           fields:
             key: ""
+          entityKey: entityKey
         - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           entityType: entityType
           entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           containerType: containerType
           containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           op: upsert
-          baseVersion: 6
+          baseVersion: 0
           fields:
             key: ""
+          entityKey: entityKey
         - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           entityType: entityType
           entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           containerType: containerType
           containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           op: upsert
-          baseVersion: 6
+          baseVersion: 0
           fields:
             key: ""
+          entityKey: entityKey
         - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           entityType: entityType
           entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           containerType: containerType
           containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           op: upsert
-          baseVersion: 6
+          baseVersion: 0
           fields:
             key: ""
+          entityKey: entityKey
         - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           entityType: entityType
           entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           containerType: containerType
           containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           op: upsert
-          baseVersion: 6
+          baseVersion: 0
           fields:
             key: ""
+          entityKey: entityKey
       properties:
         deviceId:
           format: uuid
@@ -5931,48 +6581,6 @@ components:
       required:
       - deviceId
       - mutations
-      type: object
-    PushResponse:
-      example:
-        results:
-        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          status: applied
-          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          version: 0
-          entityKey: entityKey
-          conflictFields:
-          - conflictFields
-          - conflictFields
-          serverFields:
-            key: ""
-          baseFields:
-            key: ""
-          code: todo.list_not_found
-        - mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          status: applied
-          entityId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          version: 0
-          entityKey: entityKey
-          conflictFields:
-          - conflictFields
-          - conflictFields
-          serverFields:
-            key: ""
-          baseFields:
-            key: ""
-          code: todo.list_not_found
-        latestSeq: 6
-      properties:
-        results:
-          items:
-            $ref: "#/components/schemas/MutationResult"
-          type: array
-        latestSeq:
-          format: int64
-          type: integer
-      required:
-      - latestSeq
-      - results
       type: object
     EventTicket:
       description: |
@@ -6520,11 +7128,6 @@ components:
       - seq
       - version
       type: object
-    TodoStatus:
-      enum:
-      - OPEN
-      - DONE
-      type: string
     Mutation:
       example:
         mutationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -6533,9 +7136,10 @@ components:
         containerType: containerType
         containerId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         op: upsert
-        baseVersion: 6
+        baseVersion: 0
         fields:
           key: ""
+        entityKey: entityKey
       properties:
         mutationId:
           description: |
@@ -6570,6 +7174,14 @@ components:
           additionalProperties: true
           description: Only the changed fields. Never whole objects.
           type: object
+        entityKey:
+          description: |
+            The readable key the item had on this server before a restore -- sent with the
+            creation of an item the device brings back. The server gives it again if the
+            restore lost it (issued after the backup) and no item holds it: the mentions
+            written since lead to the item again. Otherwise the item gets the next key, as
+            any new one; on anything but a creation it is ignored.
+          type: string
       required:
       - entityId
       - entityType
@@ -6634,6 +7246,11 @@ components:
       - mutationId
       - status
       type: object
+    TodoStatus:
+      enum:
+      - OPEN
+      - DONE
+      type: string
     TodoListKind:
       description: |
         Cannot be changed after creation: a shopping list has amounts and aisles, a task
@@ -6741,6 +7358,11 @@ components:
         changes lie *before* their position -- they would never receive them. So
         `access_granted` triggers a full catch-up of the container, `access_revoked` a
         local deletion.
+
+        `access_granted` also comes when the level of someone who sees the item already
+        changes -- from reading to writing, or back. An app that has the item needs no
+        catch-up then: it asks for the item's share sheet again, so that a screen left
+        open offers what may be done now.
       enum:
       - upsert
       - delete
